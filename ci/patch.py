@@ -2565,7 +2565,7 @@ def check_upstream(tree, c):
     for rel in (EDITED + brand_edited() + links_edited() + login_code_edited() + no_ai_editor_edited()
                 + call_parameters_edited() + service_account_edited() + group_calls_e2e_edited()
                 + call_colors_edited() + cdn_https_edited() + edges_edited() + paths_edited()
-                + maplibre_picker_edited() + ui_polish_edited()):
+                + maplibre_picker_edited() + ui_polish_edited() + mention_all_edited()):
         tree.lf_only(rel)
 
 
@@ -2754,6 +2754,7 @@ def patch(tree, c):
     paths(tree, c)
     maplibre_picker(tree)
     ui_polish(tree)
+    mention_all(tree)
 
     address = c.ipv4 + (f", {c.ipv6}" if c.ipv6 else "")
     tree.write(MARKER, f"Patched by pluma-desktop ci/patch.py: {c.app_id} \"{name}\", layer {c.layer}, "
@@ -2908,6 +2909,7 @@ def verify(tree, c):
     verify_paths(tree, c)
     verify_maplibre_picker(tree)
     verify_ui_polish(tree)
+    verify_mention_all(tree)
 
 
 
@@ -9460,6 +9462,440 @@ def ui_polish_edited():
     """The text files ui_polish() edits."""
     return tuple(dict.fromkeys(tuple(rel for rel, _, _ in UI_POLISH_EDITS)
                                + (LANG_HARDCODED, LANG, EXPORT_CSS, EXPORT_RICH_CSS)))
+
+
+# --- @all in groups -----------------------------------------------------------
+# Task 119 (ADR 0076): "@all" in a group or a megagroup mentions every member.
+# The server makes it a messageEntityMention without a user and stores who may
+# write it in chatBannedRights: mention_all (bit 31) restricts it, and
+# mention_all_known (bit 30), which the server neither stores nor returns,
+# marks every chatBannedRights of an app that knows bit 31 (an app without
+# the mark keeps the stored bit). The app: the two flags in its schema, the
+# mark in every chatBannedRights it sends, the row "@all" first in the
+# mentions where the user may mention everyone, a click on "@all" opening
+# nothing, the right in the permissions of a group and of a member, the line
+# of the admin log, and the text of the server's refusal.
+PARTICIPANT_STATUS_H = SOURCES + "/data/data_chat_participant_status.h"
+PARTICIPANT_STATUS = SOURCES + "/data/data_chat_participant_status.cpp"
+FIELD_AUTOCOMPLETE_H = SOURCES + "/chat_helpers/field_autocomplete.h"
+PERMISSIONS_BOX = SOURCES + "/boxes/peers/edit_peer_permissions_box.cpp"
+ADMIN_LOG_ITEM = SOURCES + "/history/admin_log/history_admin_log_item.cpp"
+API_CHAT_PARTICIPANTS = SOURCES + "/api/api_chat_participants.cpp"
+APIWRAP = SOURCES + "/apiwrap.cpp"
+CHAT_SECTION = SOURCES + "/history/view/history_view_chat_section.cpp"
+SCHEDULED_SECTION = SOURCES + "/history/view/history_view_scheduled_section.cpp"
+EDIT_CAPTION_BOX = SOURCES + "/boxes/edit_caption_box.cpp"
+SEND_FILES_BOX = SOURCES + "/boxes/send_files_box.cpp"
+
+# The server's refusal of "@all" to a member without the right, or in a
+# megagroup above pluma_mention_all_max_members (ADR 0076, 7).
+MENTION_ALL_ERROR = "CHAT_SEND_MENTION_ALL_FORBIDDEN"
+# The keys, with their English (pkg/langpack/own.json of the server has them
+# in every language), after the entry MENTION_ALL_STRINGS_AFTER.
+MENTION_ALL_STRINGS_AFTER = '"lng_rights_group_pin" = "Pin messages";\n'
+MENTION_ALL_STRINGS = {
+    "lng_pluma_mention_all": "Mention everyone",
+    "lng_pluma_mention_all_right": "Mention Everyone (@all)",
+    "lng_pluma_mention_all_forbidden": "Only admins can mention everyone in this group.",
+}
+# The constructor of layer 233 and Pluma's flags on it (the server's
+# tools/tllayergen/schema/pluma.tl). A flag "?true" takes no bytes and is
+# not in the constructor's id (generate_tl.py of lib_tl drops it from the
+# line it hashes), so an app without them reads the same bytes.
+MENTION_ALL_TL = ("manage_linked_peers:flags.28?true until_date:int = ChatBannedRights;\n",
+                  "manage_linked_peers:flags.28?true mention_all_known:flags.30?true "
+                  "mention_all:flags.31?true until_date:int = ChatBannedRights;\n")
+
+
+def mention_all_error_branch(indent, *lines):
+    """The branch of an edit's failure for the refusal of "@all": indent is
+    the depth of its "} else if", lines the statements in it."""
+    t = "\t" * indent
+    return (f'{t}}} else if (error == u"{MENTION_ALL_ERROR}"_q) {{\n'
+            f'{t}\t// pluma: "@all" only for admins (task 119).\n'
+            + "".join(f"{t}\t{line}\n" for line in lines))
+
+
+MENTION_ALL_EDITS = (
+    (API_TL,) + MENTION_ALL_TL,
+    # ChatRestriction mirrors the bits of chatBannedRights.
+    (PARTICIPANT_STATUS_H,
+     "\tManageLinkedPeers = (1 << 28),\n};\ninline constexpr bool is_flag_type(ChatRestriction) { return true; }\n",
+     "\tManageLinkedPeers = (1 << 28),\n"
+     "\t// pluma: chatBannedRights.mention_all, \"@all\" in groups (task 119).\n"
+     "\tMentionAll = int(1U << 31),\n"
+     "};\ninline constexpr bool is_flag_type(ChatRestriction) { return true; }\n"),
+    (PARTICIPANT_STATUS_H,
+     "[[nodiscard]] SendError RestrictionError(\n"
+     "\tnot_null<PeerData*> peer,\n"
+     "\tChatRestriction restriction);\n",
+     "[[nodiscard]] SendError RestrictionError(\n"
+     "\tnot_null<PeerData*> peer,\n"
+     "\tChatRestriction restriction);\n"
+     "\n"
+     "// pluma: whether the user may mention everyone with \"@all\" there\n"
+     "// (task 119); threadTop is the message the thread starts with, if any.\n"
+     "[[nodiscard]] bool CanMentionAll(\n"
+     "\tnot_null<PeerData*> peer,\n"
+     "\tMsgId threadTop = MsgId());\n"
+     "\n"),
+    (PARTICIPANT_STATUS,
+     '#include "main/main_session.h"\n',
+     '#include "main/main_session.h"\n'
+     '#include "main/main_app_config.h" // pluma: CanMentionAll\n'
+     '#include "data/data_session.h" // pluma: CanMentionAll\n'
+     '#include "history/history_item.h" // pluma: CanMentionAll\n'),
+    (PARTICIPANT_STATUS,
+     "\t\t\t| (data.is_manage_linked_peers()\n"
+     "\t\t\t\t? Flag::ManageLinkedPeers\n"
+     "\t\t\t\t: Flag());\n"
+     "\t});\n"
+     "}\n"
+     "\n"
+     "[[nodiscard]] TimeId ChatBannedRightsUntilDate(\n",
+     "\t\t\t| (data.is_manage_linked_peers()\n"
+     "\t\t\t\t? Flag::ManageLinkedPeers\n"
+     "\t\t\t\t: Flag())\n"
+     "\t\t\t// pluma: \"@all\" in groups (task 119).\n"
+     "\t\t\t| (data.is_mention_all() ? Flag::MentionAll : Flag());\n"
+     "\t});\n"
+     "}\n"
+     "\n"
+     "[[nodiscard]] TimeId ChatBannedRightsUntilDate(\n"),
+    # Every chatBannedRights the app sends is made here (verify_mention_all),
+    # so every one has the mark.
+    (PARTICIPANT_STATUS,
+     "\t\t\t| ((flags & R::ManageLinkedPeers)\n"
+     "\t\t\t\t? Flag::f_manage_linked_peers\n"
+     "\t\t\t\t: Flag())),\n"
+     "\t\tMTP_int(info.until));\n",
+     "\t\t\t| ((flags & R::ManageLinkedPeers)\n"
+     "\t\t\t\t? Flag::f_manage_linked_peers\n"
+     "\t\t\t\t: Flag())\n"
+     "\t\t\t// pluma: \"@all\" in groups, and the mark that this app knows\n"
+     "\t\t\t// the bit: without it the server keeps the stored one (task 119).\n"
+     "\t\t\t| ((flags & R::MentionAll) ? Flag::f_mention_all : Flag())\n"
+     "\t\t\t| Flag::f_mention_all_known),\n"
+     "\t\tMTP_int(info.until));\n"),
+    # Who may write "@all", as the server checks it (ADR 0076): a group or a
+    # megagroup, not a monoforum, not the comments to a channel post (the top
+    # of the thread is a post's copy); the creator and the admins always
+    # (PeerData::amRestricted, data_peer.cpp), the others without the
+    # restriction of their own or of everyone; in a megagroup of at most
+    # pluma_mention_all_max_members members.
+    (PARTICIPANT_STATUS,
+     "ChatRestrictions AllSendRestrictions() {\n",
+     "// pluma: \"@all\" in groups (task 119).\n"
+     "bool CanMentionAll(not_null<PeerData*> peer, MsgId threadTop) {\n"
+     "\tconstexpr auto kMaxMembersDefault = 10000;\n"
+     "\tif (const auto chat = peer->asChat()) {\n"
+     "\t\treturn chat->amIn()\n"
+     "\t\t\t&& !chat->amRestricted(ChatRestriction::MentionAll);\n"
+     "\t}\n"
+     "\tconst auto channel = peer->asChannel();\n"
+     "\tif (!channel || !channel->isMegagroup() || channel->isMonoforum()) {\n"
+     "\t\treturn false;\n"
+     "\t} else if (threadTop) {\n"
+     "\t\tconst auto top = channel->owner().message(channel, threadTop);\n"
+     "\t\tif (top && top->isDiscussionPost()) {\n"
+     "\t\t\treturn false;\n"
+     "\t\t}\n"
+     "\t}\n"
+     "\tconst auto maxMembers = channel->session().appConfig().get<int>(\n"
+     "\t\tu\"pluma_mention_all_max_members\"_q,\n"
+     "\t\tkMaxMembersDefault);\n"
+     "\treturn channel->amIn()\n"
+     "\t\t&& (channel->membersCount() <= maxMembers)\n"
+     "\t\t&& !channel->amRestricted(ChatRestriction::MentionAll);\n"
+     "}\n"
+     "\n"
+     "ChatRestrictions AllSendRestrictions() {\n"),
+    # The unblocking of a member sends the empty rights with the mark too.
+    (API_CHAT_PARTICIPANTS,
+     "\t\tMTP_chatBannedRights(MTP_flags(0), MTP_int(0))\n",
+     "\t\tRestrictionsToMTP(ChatRestrictionsInfo()) // pluma: the mark (task 119)\n"),
+    # The right among the others, after pinning, in the permissions of a
+    # group and in the restrictions of a member (one list for both).
+    (PERMISSIONS_BOX,
+     "\t\t{ Flag::PinMessages, tr::lng_rights_group_pin(tr::now) },\n"
+     "\t\t{ Flag::EditRank, (options.isUserSpecific\n",
+     "\t\t{ Flag::PinMessages, tr::lng_rights_group_pin(tr::now) },\n"
+     "\t\t{ Flag::MentionAll, tr::lng_pluma_mention_all_right(tr::now) }, // pluma\n"
+     "\t\t{ Flag::EditRank, (options.isUserSpecific\n"),
+    (PERMISSIONS_BOX,
+     "\t\t| Flag::SendOther\n\t\t| Flag::EditRank);\n}\n",
+     "\t\t| Flag::SendOther\n\t\t| Flag::EditRank\n\t\t| Flag::MentionAll); // pluma: \"@all\" (task 119)\n}\n"),
+    (ADMIN_LOG_ITEM,
+     "\t\t{ Flag::PinMessages, tr::lng_admin_log_admin_pin_messages },\n"
+     "\t\t{ Flag::EditRank, isUserSpecific\n",
+     "\t\t{ Flag::PinMessages, tr::lng_admin_log_admin_pin_messages },\n"
+     "\t\t{ Flag::MentionAll, tr::lng_pluma_mention_all_right }, // pluma\n"
+     "\t\t{ Flag::EditRank, isUserSpecific\n"),
+    # The row "@all": a mention row without a user, the group's picture.
+    (FIELD_AUTOCOMPLETE_H,
+     "\tstruct MentionChosen {\n\t\tnot_null<UserData*> user;\n",
+     "\tstruct MentionChosen {\n\t\tUserData *user = nullptr; // pluma: none for \"@all\" (task 119)\n"),
+    (FIELD_AUTOCOMPLETE_H,
+     "\tvoid setModerateKeyActivateCallback(Fn<bool(int)> callback) {\n"
+     "\t\t_moderateKeyActivateCallback = std::move(callback);\n"
+     "\t}\n",
+     "\tvoid setModerateKeyActivateCallback(Fn<bool(int)> callback) {\n"
+     "\t\t_moderateKeyActivateCallback = std::move(callback);\n"
+     "\t}\n"
+     "\t// pluma: the thread the field writes to, for \"@all\" (task 119).\n"
+     "\tvoid setThreadTop(Fn<MsgId()> threadTop) {\n"
+     "\t\t_threadTop = std::move(threadTop);\n"
+     "\t}\n"),
+    (FIELD_AUTOCOMPLETE_H,
+     "\tFn<bool(int)> _moderateKeyActivateCallback;\n\n};\n",
+     "\tFn<bool(int)> _moderateKeyActivateCallback;\n"
+     "\tFn<MsgId()> _threadTop; // pluma: \"@all\" (task 119)\n\n};\n"),
+    (FIELD_AUTOCOMPLETE_H,
+     "\tFn<bool(int)> moderateKeyActivateCallback;\n};\nvoid InitFieldAutocomplete(\n",
+     "\tFn<bool(int)> moderateKeyActivateCallback;\n"
+     "\tFn<MsgId()> threadTop; // pluma: \"@all\" (task 119)\n"
+     "};\nvoid InitFieldAutocomplete(\n"),
+    (FIELD_AUTOCOMPLETE,
+     '#include "data/data_chat.h"\n#include "data/data_document.h"\n',
+     '#include "data/data_chat.h"\n'
+     '#include "data/data_chat_participant_status.h" // pluma: CanMentionAll\n'
+     '#include "data/data_document.h"\n'),
+    (FIELD_AUTOCOMPLETE,
+     "\tnot_null<UserData*> user;\n\tSource source = Source::MentionCandidate;\n"
+     "\tUi::Text::String name;\n\tUi::PeerUserpicView userpic;\n",
+     "\tUserData *user = nullptr; // pluma: none in the row \"@all\" (task 119)\n"
+     "\tSource source = Source::MentionCandidate;\n"
+     "\tUi::Text::String name;\n\tUi::PeerUserpicView userpic;\n"
+     "\tPeerData *group = nullptr; // pluma: the group of the row \"@all\"\n"),
+    (FIELD_AUTOCOMPLETE,
+     "\t} else if (_type == Type::Mentions) {\n\t\tusing Source = MentionRow::Source;\n",
+     "\t} else if (_type == Type::Mentions) {\n"
+     "\t\tusing Source = MentionRow::Source;\n"
+     "\t\t// pluma: \"@all\" first, where the user may mention everyone\n"
+     "\t\t// (task 119); typed in full it is hidden, as an exact username.\n"
+     "\t\tconst auto group = _chat\n"
+     "\t\t\t? static_cast<PeerData*>(_chat)\n"
+     "\t\t\t: static_cast<PeerData*>(_channel);\n"
+     "\t\tif (group\n"
+     "\t\t\t&& (_filter.size() < 3)\n"
+     "\t\t\t&& u\"all\"_q.startsWith(_filter, Qt::CaseInsensitive)\n"
+     "\t\t\t&& Data::CanMentionAll(\n"
+     "\t\t\t\tgroup,\n"
+     "\t\t\t\t_threadTop ? _threadTop() : MsgId())) {\n"
+     "\t\t\tmrows.push_back({\n"
+     "\t\t\t\t.userpic = group->activeUserpicView(),\n"
+     "\t\t\t\t.group = group,\n"
+     "\t\t\t});\n"
+     "\t\t}\n"),
+    (FIELD_AUTOCOMPLETE,
+     "\t\t\tauto &row = _mrows->at(i);\n"
+     "\t\t\tconst auto user = row.user;\n"
+     "\t\t\tconst auto username = PrimaryUsername(user);\n",
+     "\t\t\tauto &row = _mrows->at(i);\n"
+     "\t\t\tconst auto user = row.user;\n"
+     "\t\t\t// pluma: the row \"@all\" shows the group (task 119).\n"
+     "\t\t\tconst auto peer = user\n"
+     "\t\t\t\t? not_null<PeerData*>(user)\n"
+     "\t\t\t\t: not_null<PeerData*>(row.group);\n"
+     "\t\t\tconst auto username = user ? PrimaryUsername(user) : u\"all\"_q;\n"),
+    (FIELD_AUTOCOMPLETE,
+     "\t\t\t\trow.name.setText(\n"
+     "\t\t\t\t\tst::msgNameStyle,\n"
+     "\t\t\t\t\tuser->name(),\n",
+     "\t\t\t\trow.name.setText(\n"
+     "\t\t\t\t\tst::msgNameStyle,\n"
+     "\t\t\t\t\t(user // pluma: \"@all\"\n"
+     "\t\t\t\t\t\t? user->name()\n"
+     "\t\t\t\t\t\t: tr::lng_pluma_mention_all(tr::now)),\n"),
+    (FIELD_AUTOCOMPLETE,
+     "\t\t\tuser->loadUserpic();\n"
+     "\t\t\tuser->paintUserpicLeft(\n"
+     "\t\t\t\tp,\n"
+     "\t\t\t\trow.userpic,\n"
+     "\t\t\t\tst::mentionPadding.left(),\n"
+     "\t\t\t\ttop + st::mentionPadding.top(),\n"
+     "\t\t\t\twidth(),\n"
+     "\t\t\t\tst::mentionPhotoSize);\n"
+     "\n"
+     "\t\t\tp.setPen(selected ? st::mentionNameFgOver : st::mentionNameFg);\n"
+     "\t\t\trow.name.drawElided(p, mentionLeft, textTop, nameWidth);\n",
+     "\t\t\tpeer->loadUserpic(); // pluma: \"@all\"\n"
+     "\t\t\tpeer->paintUserpicLeft(\n"
+     "\t\t\t\tp,\n"
+     "\t\t\t\trow.userpic,\n"
+     "\t\t\t\tst::mentionPadding.left(),\n"
+     "\t\t\t\ttop + st::mentionPadding.top(),\n"
+     "\t\t\t\twidth(),\n"
+     "\t\t\t\tst::mentionPhotoSize);\n"
+     "\n"
+     "\t\t\tp.setPen(selected ? st::mentionNameFgOver : st::mentionNameFg);\n"
+     "\t\t\trow.name.drawElided(p, mentionLeft, textTop, nameWidth);\n"),
+    (FIELD_AUTOCOMPLETE,
+     "\t\t\tconst auto user = _mrows->at(index).user;\n"
+     "\t\t\t_mentionChosen.fire({ user, PrimaryUsername(user), method });\n",
+     "\t\t\tconst auto user = _mrows->at(index).user;\n"
+     "\t\t\t_mentionChosen.fire({\n"
+     "\t\t\t\tuser,\n"
+     "\t\t\t\tuser ? PrimaryUsername(user) : u\"all\"_q, // pluma: \"@all\"\n"
+     "\t\t\t\tmethod,\n"
+     "\t\t\t});\n"),
+    # "@all " in the field, as a typed username (insertTag adds the space).
+    (FIELD_AUTOCOMPLETE,
+     "\t) | rpl::on_next([=](FieldAutocomplete::MentionChosen data) {\n"
+     "\t\tconst auto user = data.user;\n",
+     "\t) | rpl::on_next([=](FieldAutocomplete::MentionChosen data) {\n"
+     "\t\tif (!data.user) {\n"
+     "\t\t\tfield->insertTag('@' + data.mention); // pluma: \"@all\" (task 119)\n"
+     "\t\t\treturn;\n"
+     "\t\t}\n"
+     "\t\tconst auto user = data.user;\n"),
+    (FIELD_AUTOCOMPLETE,
+     "\traw->setModerateKeyActivateCallback(\n"
+     "\t\tstd::move(descriptor.moderateKeyActivateCallback));\n",
+     "\traw->setModerateKeyActivateCallback(\n"
+     "\t\tstd::move(descriptor.moderateKeyActivateCallback));\n"
+     "\traw->setThreadTop(std::move(descriptor.threadTop)); // pluma\n"),
+    # The fields of a thread: the composer of a chat section (the comments to
+    # a post have the post's copy as their root), the caption of files sent
+    # into a thread, the caption of a message being edited.
+    (COMPOSE_CONTROLS,
+     "\t\t\t\treturn _moderateKeyActivateCallback(key);\n"
+     "\t\t\t})\n"
+     "\t\t\t: nullptr),\n"
+     "\t});\n",
+     "\t\t\t\treturn _moderateKeyActivateCallback(key);\n"
+     "\t\t\t})\n"
+     "\t\t\t: nullptr),\n"
+     "\t\t.threadTop = [=] { return _topicRootId; }, // pluma: \"@all\" (task 119)\n"
+     "\t});\n"),
+    (SEND_FILES_BOX,
+     "\t\t.sendMenuDetails = _sendMenuDetails,\n\t});\n",
+     "\t\t.sendMenuDetails = _sendMenuDetails,\n"
+     "\t\t.threadTop = [=] { return _replyTo.topicRootId; }, // pluma: \"@all\"\n"
+     "\t});\n"),
+    (EDIT_CAPTION_BOX,
+     "\t\t.peer = _historyItem->history()->peer,\n"
+     "\t\t.features = [=] {\n"
+     "\t\t\tauto result = ChatHelpers::ComposeFeatures();\n"
+     "\t\t\tresult.autocompleteCommands = false;\n"
+     "\t\t\tresult.suggestStickersByEmoji = false;\n"
+     "\t\t\treturn result;\n"
+     "\t\t},\n"
+     "\t});\n",
+     "\t\t.peer = _historyItem->history()->peer,\n"
+     "\t\t.features = [=] {\n"
+     "\t\t\tauto result = ChatHelpers::ComposeFeatures();\n"
+     "\t\t\tresult.autocompleteCommands = false;\n"
+     "\t\t\tresult.suggestStickersByEmoji = false;\n"
+     "\t\t\treturn result;\n"
+     "\t\t},\n"
+     "\t\t.threadTop = [=] { return _historyItem->replyToTop(); }, // pluma\n"
+     "\t});\n"),
+    # A mention "@all" opens nothing: no user is "all" (a username has at
+    # least 5 characters), and the mention is of the group.
+    (CLICK_HANDLER_TYPES,
+     "void MentionClickHandler::onClick(ClickContext context) const {\n"
+     "\tconst auto button = context.button;\n",
+     "void MentionClickHandler::onClick(ClickContext context) const {\n"
+     "\tif (!_tag.mid(1).compare(u\"all\"_q, Qt::CaseInsensitive)) {\n"
+     "\t\treturn; // pluma: \"@all\" mentions everyone of a group (task 119)\n"
+     "\t}\n"
+     "\tconst auto button = context.button;\n"),
+    # The server's refusal: of a message, and of an edit (the text of an
+    # edit's other errors is "This message can't be edited").
+    (APIWRAP,
+     '\t} else if (error == u"PREMIUM_ACCOUNT_REQUIRED"_q) {\n',
+     f'\t}} else if (show && error == u"{MENTION_ALL_ERROR}"_q) {{\n'
+     '\t\t// pluma: "@all" only for admins (task 119).\n'
+     '\t\tshow->showToast(tr::lng_pluma_mention_all_forbidden(tr::now));\n'
+     '\t} else if (error == u"PREMIUM_ACCOUNT_REQUIRED"_q) {\n'),
+    (HISTORY_WIDGET,
+     '\t\t\t\tcontroller()->showToast(tr::lng_edit_error(tr::now));\n'
+     '\t\t\t} else if (error == u"MESSAGE_NOT_MODIFIED"_q) {\n'
+     '\t\t\t\tcancelEdit();\n',
+     '\t\t\t\tcontroller()->showToast(tr::lng_edit_error(tr::now));\n'
+     + mention_all_error_branch(3, "controller()->showToast(tr::lng_pluma_mention_all_forbidden(tr::now));")
+     + '\t\t\t} else if (error == u"MESSAGE_NOT_MODIFIED"_q) {\n'
+     '\t\t\t\tcancelEdit();\n'),
+    (CHAT_SECTION,
+     '\t\t\t\tcontroller()->showToast(tr::lng_edit_error(tr::now));\n'
+     '\t\t\t} else if (error == u"MESSAGE_NOT_MODIFIED"_q) {\n'
+     '\t\t\t\t_composeControls->cancelEditMessage();\n',
+     '\t\t\t\tcontroller()->showToast(tr::lng_edit_error(tr::now));\n'
+     + mention_all_error_branch(3, "controller()->showToast(tr::lng_pluma_mention_all_forbidden(tr::now));")
+     + '\t\t\t} else if (error == u"MESSAGE_NOT_MODIFIED"_q) {\n'
+     '\t\t\t\t_composeControls->cancelEditMessage();\n'),
+    (SCHEDULED_SECTION,
+     '\t\t\tcontroller()->showToast(tr::lng_edit_error(tr::now));\n'
+     '\t\t} else if (error == u"MESSAGE_NOT_MODIFIED"_q) {\n'
+     '\t\t\t_composeControls->cancelEditMessage();\n',
+     '\t\t\tcontroller()->showToast(tr::lng_edit_error(tr::now));\n'
+     + mention_all_error_branch(2, "controller()->showToast(tr::lng_pluma_mention_all_forbidden(tr::now));")
+     + '\t\t} else if (error == u"MESSAGE_NOT_MODIFIED"_q) {\n'
+     '\t\t\t_composeControls->cancelEditMessage();\n'),
+    (EDIT_CAPTION_BOX,
+     '\t\t\t_error = tr::lng_edit_error(tr::now);\n'
+     '\t\t\tupdate();\n'
+     '\t\t} else if (error == u"MESSAGE_NOT_MODIFIED"_q) {\n'
+     '\t\t\tcloseAfterSave();\n',
+     '\t\t\t_error = tr::lng_edit_error(tr::now);\n'
+     '\t\t\tupdate();\n'
+     + mention_all_error_branch(2, "_error = tr::lng_pluma_mention_all_forbidden(tr::now);", "update();")
+     + '\t\t} else if (error == u"MESSAGE_NOT_MODIFIED"_q) {\n'
+     '\t\t\tcloseAfterSave();\n'),
+)
+# The places the refusal is shown: the failure of a message and of an edit
+# in the main section, a chat section, the scheduled section, the caption box.
+MENTION_ALL_ERROR_PLACES = {APIWRAP: 1, HISTORY_WIDGET: 1, CHAT_SECTION: 1, SCHEDULED_SECTION: 1,
+                            EDIT_CAPTION_BOX: 1}
+# A chatBannedRights is made in one place only, which sets the mark.
+MAKES_BANNED_RIGHTS = re.compile(r"\bMTP_chatBannedRights\(")
+# An enumerator of ChatRestriction on bit 31 other than MentionAll.
+BIT_31 = re.compile(r"\b1U?\s*<<\s*31\b")
+
+
+def mention_all_strings():
+    return "".join(f'"{key}" = "{value}";\n' for key, value in MENTION_ALL_STRINGS.items())
+
+
+def mention_all(tree):
+    for rel, old, new in MENTION_ALL_EDITS:
+        tree.replace(rel, old, new)
+    tree.replace(LANG, MENTION_ALL_STRINGS_AFTER, MENTION_ALL_STRINGS_AFTER + mention_all_strings())
+
+
+def verify_mention_all(tree):
+    entries = [(m["key"], m["value"]) for m in lang_entries(tree.read(LANG))]
+    for key, value in MENTION_ALL_STRINGS.items():
+        if entries.count((key, value)) != 1 or [k for k, _ in entries].count(key) != 1:
+            raise PatchError(f"{LANG}: {key} is not the text of task 119")
+    for rel, old, new in MENTION_ALL_EDITS:
+        text = tree.read(rel)
+        if text.count(new) != 1 or old in text.replace(new, ""):
+            raise PatchError(f"{rel}: the edit of task 119 is not there")
+    tl = [line for line in tree.read(API_TL).splitlines(keepends=True) if line.startswith("chatBannedRights#")]
+    if len(tl) != 1 or not tl[0].endswith(MENTION_ALL_TL[1]):
+        raise PatchError(f"{API_TL}: chatBannedRights is not the one with mention_all of task 119")
+    status = tree.read(PARTICIPANT_STATUS_H)
+    restriction = status[status.index("enum class ChatRestriction {"):]
+    restriction = restriction[:restriction.index("\n};\n")]
+    if len(BIT_31.findall(restriction)) != 1 or restriction.count("MentionAll = ") != 1:
+        raise PatchError(f"{PARTICIPANT_STATUS_H}: ChatRestriction has bit 31 other than MentionAll (task 119)")
+    for rel in tree.sources():
+        text = tree.scan(rel)
+        made = len(MAKES_BANNED_RIGHTS.findall(text))
+        if made != (1 if rel == PARTICIPANT_STATUS else 0):
+            raise PatchError(f"{rel}: {made} chatBannedRights made outside RestrictionsToMTP, "
+                             "which sets the mark of \"@all\" (task 119)")
+        shown = text.count(f'u"{MENTION_ALL_ERROR}"_q')
+        if shown != MENTION_ALL_ERROR_PLACES.get(rel, 0):
+            raise PatchError(f"{rel}: {shown} refusals of \"@all\", expected "
+                             f"{MENTION_ALL_ERROR_PLACES.get(rel, 0)} (task 119)")
+
+
+def mention_all_edited():
+    """The text files mention_all() edits."""
+    return tuple(dict.fromkeys(tuple(rel for rel, _, _ in MENTION_ALL_EDITS) + (LANG,)))
 
 
 def main(argv=None):

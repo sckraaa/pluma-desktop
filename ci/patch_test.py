@@ -1568,7 +1568,7 @@ class UpstreamTest(unittest.TestCase):
             self.assertNotIn('"https://t.me/', tree.read(rel), rel)
         # Each file differs from the pinned upstream by its edits alone (and
         # by the other edits there: plm:// in place of tg://, the tags of
-        # Saved Messages, the colour of QR codes, the name).
+        # Saved Messages, the colour of QR codes, the name, "@all").
         for rel in patch.links_edited():
             if rel == patch.TEXT_ENTITY:
                 continue  # its plm, which the brand's checks cover
@@ -1576,7 +1576,8 @@ class UpstreamTest(unittest.TestCase):
             edits = ([(o, n) for r, o, n in patch.LINK_HOSTS + patch.SAVED_TAGS + patch.QR_COLORS + patch.BIRTHDAY_GIFTS if r == rel]
                      + [(o, n) for r, o, n, _ in patch.PREMIUM_STICKERS if r == rel]
                      + [(o, n.replace("{name}", "Pluma")) for r, o, n, _ in patch.CODE_NAMES if r == rel]
-                     + [(o, o.replace("t.me", patch.LINK_HOST)) for r, o, _ in patch.LINK_BUILDERS if r == rel])
+                     + [(o, o.replace("t.me", patch.LINK_HOST)) for r, o, _ in patch.LINK_BUILDERS if r == rel]
+                     + [(o, n) for r, o, n in patch.MENTION_ALL_EDITS if r == rel])
             for old, new in edits:
                 text = text.replace(old, new)
             self.assertEqual(tree.read(rel).replace("plm://", "tg://"), text, rel)
