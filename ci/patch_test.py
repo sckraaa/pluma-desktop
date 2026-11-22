@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import base64
+import binascii
 import io
 import json
 import os
@@ -777,6 +778,20 @@ DAMAGE = (
      "\t_specialLoader = std::make_unique<SpecialConfigRequest>(nullptr, false, QString(), QString());\n"),
     (INSTANCE, "void Instance::Private::start() {\n",
      "void Instance::Private::start() {\n\t_domainResolver.reset(new details::DomainResolver(nullptr));\n"),
+    # "@all" (task 119): a layer that takes the bits of Pluma's flags, the
+    # places of the edits moved.
+    (patch.API_TL, "manage_linked_peers:flags.28?true until_date:int = ChatBannedRights;",
+     "manage_linked_peers:flags.28?true send_all:flags.30?true until_date:int = ChatBannedRights;"),
+    (patch.PARTICIPANT_STATUS, "\t\tMTP_int(info.until));\n", "\t\tMTP_int(info.until)\n\t);\n"),
+    (patch.FIELD_AUTOCOMPLETE, "\t\t\t_mentionChosen.fire({ user, PrimaryUsername(user), method });\n",
+     "\t\t\t_mentionChosen.fire({ user, user->username(), method });\n"),
+    (patch.CLICK_HANDLER_TYPES, "void MentionClickHandler::onClick(ClickContext context) const {\n",
+     "void MentionClickHandler::onClick(ClickContext context) const { // \n"),
+    (patch.API_CHAT_PARTICIPANTS, "\t\tMTP_chatBannedRights(MTP_flags(0), MTP_int(0))\n",
+     "\t\tMTP_chatBannedRights(MTP_flags(0), MTP_int(1))\n"),
+    # A chatBannedRights made elsewhere would go without the mark.
+    (S + "/api/api_updates.cpp", "namespace Api {\n",
+     "namespace Api {\nconst auto kNone = MTP_chatBannedRights(MTP_flags(0), MTP_int(0));\n"),
 )
 
 
@@ -2713,6 +2728,103 @@ class UpstreamTest(unittest.TestCase):
                  "lng_pluma_unknown_error"),
                 (patch.LANG, lambda t: t + '"lng_pluma_nowhere" = "Nowhere";\n', "lng_pluma_nowhere is used by no"),
                 (S + "/apiwrap.cpp", lambda t: t + "// tr::lng_pluma_missing(tr::now)\n", "lng_pluma_missing is not in")):
+            with self.subTest(rel=rel, message=message):
+                stops(rel, text, message)
+        patch.verify(tree, c)
+
+    def test_mention_all(self):
+        """"@all" in groups (task 119): Pluma's flags of chatBannedRights, the
+        mark in everything the app sends, the row first among the mentions,
+        the right after pinning, the refusal's text, no peer behind "@all"."""
+        tree, _ = self.run_patch()
+        entries = {m["key"]: m["value"] for m in patch.lang_entries(tree.read(patch.LANG))}
+        for key, value in patch.MENTION_ALL_STRINGS.items():
+            self.assertEqual(entries[key], value, key)
+        # The flags of the server's pluma.tl; "?true" flags are not hashed
+        # (lib_tl generate_tl.py), so the id stays and old apps read it.
+        line = next(line for line in tree.read(patch.API_TL).splitlines()
+                    if line.startswith("chatBannedRights#"))
+        self.assertIn(" manage_linked_peers:flags.28?true mention_all_known:flags.30?true "
+                      "mention_all:flags.31?true until_date:int = ChatBannedRights;", line)
+        m = re.match(r"([a-zA-Z0-9_]+)#([0-9a-f]+)([^=]*)= ([^;]+);", line)
+        clean = re.sub(r" [a-zA-Z0-9_]+:flags2?\.[0-9]+\?true", "", m.group(1) + m.group(3) + "= " + m.group(4))
+        self.assertEqual(clean, "chatBannedRights flags:# until_date:int = ChatBannedRights")
+        self.assertEqual(f"{binascii.crc32(clean.encode()):x}", m.group(2))
+        status_h = tree.read(patch.PARTICIPANT_STATUS_H)
+        self.assertIn("\tManageLinkedPeers = (1 << 28),\n"
+                      "\t// pluma: chatBannedRights.mention_all, \"@all\" in groups (task 119).\n"
+                      "\tMentionAll = int(1U << 31),\n};\n", status_h)
+        status = tree.read(patch.PARTICIPANT_STATUS)
+        to_mtp = status[status.index("MTPChatBannedRights RestrictionsToMTP("):]
+        to_mtp = to_mtp[:to_mtp.index("\n}\n")]
+        self.assertIn("\t\t\t| ((flags & R::MentionAll) ? Flag::f_mention_all : Flag())\n"
+                      "\t\t\t| Flag::f_mention_all_known),\n", to_mtp)
+        self.assertIn("| (data.is_mention_all() ? Flag::MentionAll : Flag());", status)
+        self.assertIn("\t\tRestrictionsToMTP(ChatRestrictionsInfo()) // pluma: the mark (task 119)\n",
+                      tree.read(patch.API_CHAT_PARTICIPANTS))
+        # Who may: as the server checks it.
+        can = status[status.index("bool CanMentionAll("):]
+        can = can[:can.index("\n}\n")]
+        for s in ("!chat->amRestricted(ChatRestriction::MentionAll)", "channel->isMonoforum()",
+                  "top->isDiscussionPost()", 'u"pluma_mention_all_max_members"_q',
+                  "kMaxMembersDefault = 10000;", "!channel->amRestricted(ChatRestriction::MentionAll)"):
+            self.assertIn(s, can)
+        # The row: first, before the bots and the members, without a user.
+        field = tree.read(patch.FIELD_AUTOCOMPLETE)
+        mentions = field[field.index("\t} else if (_type == Type::Mentions) {\n"):]
+        self.assertLess(mentions.index("Data::CanMentionAll("), mentions.index("const auto guestChatBots"))
+        self.assertIn("\t\t\tfield->insertTag('@' + data.mention); // pluma: \"@all\" (task 119)\n", field)
+        self.assertNotIn("not_null<UserData*> user;\n\tSource source", field)
+        self.assertIn("\t\t.threadTop = [=] { return _topicRootId; }, // pluma: \"@all\" (task 119)\n",
+                      tree.read(patch.COMPOSE_CONTROLS))
+        # The right right after pinning, in the one list of both screens.
+        box = tree.read(patch.PERMISSIONS_BOX)
+        self.assertIn("\t\t{ Flag::PinMessages, tr::lng_rights_group_pin(tr::now) },\n"
+                      "\t\t{ Flag::MentionAll, tr::lng_pluma_mention_all_right(tr::now) }, // pluma\n", box)
+        self.assertIn("\t\t| Flag::MentionAll); // pluma: \"@all\" (task 119)\n}\n", box)
+        # A click on "@all" returns before it resolves a username.
+        types = tree.read(patch.CLICK_HANDLER_TYPES)
+        click = types[types.index("void MentionClickHandler::onClick("):]
+        self.assertLess(click.index('compare(u"all"_q, Qt::CaseInsensitive)'), click.index("showPeerByLink"))
+        # The refusal has Pluma's text wherever an error of sending or of an
+        # edit is shown.
+        for rel in patch.MENTION_ALL_ERROR_PLACES:
+            text = tree.read(rel)
+            branch = text[text.index('u"CHAT_SEND_MENTION_ALL_FORBIDDEN"_q'):]
+            self.assertIn("tr::lng_pluma_mention_all_forbidden(tr::now)", branch[:branch.index("} else if")], rel)
+
+    def test_mention_all_is_verified(self):
+        """verify() stops a tree where an edit of task 119 is undone, a
+        chatBannedRights is made without the mark, the refusal is handled
+        elsewhere, another restriction takes bit 31, or a key is missing."""
+        tree, c = self.run_patch()
+        patch.verify_mention_all(tree)
+
+        def stops(rel, text, message):
+            patched = tree.read_bytes(rel)
+            self.written.add(rel)
+            tree.write_bytes(rel, text(patched.decode("utf-8")).encode("utf-8"))
+            try:
+                with self.assertRaisesRegex(patch.PatchError, re.escape(pathlib.PurePath(rel).name) + ".*" + message):
+                    patch.verify_mention_all(tree)
+            finally:
+                tree.write_bytes(rel, patched)
+
+        for i, (rel, old, new) in enumerate(patch.MENTION_ALL_EDITS):
+            with self.subTest(edit=i):
+                stops(rel, lambda t: t.replace(new, old), "task 119")
+        for rel, text, message in (
+                (S + "/api/api_updates.cpp",
+                 lambda t: t + "auto x = MTP_chatBannedRights(MTP_flags(0), MTP_int(0));\n", "the mark"),
+                (S + "/history/history_item.cpp",
+                 lambda t: t + 'auto y = u"CHAT_SEND_MENTION_ALL_FORBIDDEN"_q;\n', "refusals"),
+                (patch.PARTICIPANT_STATUS_H,
+                 lambda t: t.replace("\tManageLinkedPeers = (1 << 28),\n",
+                                     "\tSomething = (1 << 31),\n\tManageLinkedPeers = (1 << 28),\n"), "bit 31"),
+                (patch.API_TL, lambda t: t + "chatBannedRights#1 flags:# until_date:int = ChatBannedRights;\n",
+                 "chatBannedRights"),
+                (patch.LANG, lambda t: t.replace('"lng_pluma_mention_all" = "Mention everyone";\n', ""),
+                 "lng_pluma_mention_all")):
             with self.subTest(rel=rel, message=message):
                 stops(rel, text, message)
         patch.verify(tree, c)
