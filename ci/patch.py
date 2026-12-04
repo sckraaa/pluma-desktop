@@ -9711,6 +9711,9 @@ MENTION_ALL_EDITS = (
      "\tMentionAll = int(1U << 31),\n"
      "};\ninline constexpr bool is_flag_type(ChatRestriction) { return true; }\n"),
     (PARTICIPANT_STATUS_H,
+     "#pragma once\n\nclass PeerData;\n",
+     "#pragma once\n\n#include \"data/data_msg_id.h\" // pluma: CanMentionAll\n\nclass PeerData;\n"),
+    (PARTICIPANT_STATUS_H,
      "[[nodiscard]] SendError RestrictionError(\n"
      "\tnot_null<PeerData*> peer,\n"
      "\tChatRestriction restriction);\n",
