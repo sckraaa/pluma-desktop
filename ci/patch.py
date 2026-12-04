@@ -4796,6 +4796,11 @@ def service_account_edited():
 #   GroupCallOrigin::VideoStream call is made, is left out as a story of an
 #   unknown type. tdesktop starts no live story itself (it has no
 #   stories.startLive).
+# - The engine is tgcalls' own, GroupInstanceCustomImpl, as before 7.5 and as
+#   on Android. Upstream's default since 7.5, GroupInstanceReferenceImpl, sends
+#   H264 unless confcall_use_vp8 says VP8, whatever codecs the join response
+#   lists (outgoingVideoSendsVp8), and Pluma's SFU forwards VP8 alone.
+#   tdesktop_voip_legacy_calls of the app config still switches it.
 # Messages in a call (calls_group_call.cpp 2451-2484, calls_group_messages.cpp
 # 132, 173) stay upstream's: the server does not serve them.
 GROUP_CALL = SOURCES + "/calls/group/calls_group_call.cpp"
@@ -4804,6 +4809,7 @@ GROUP_CALL_MEMBERS = SOURCES + "/calls/group/calls_group_members.cpp"
 GROUP_CALL_MENU = SOURCES + "/calls/group/calls_group_menu.cpp"
 GROUP_CALL_SETTINGS = SOURCES + "/calls/group/calls_group_settings.cpp"
 GROUP_CALL_RTMP = SOURCES + "/calls/group/calls_group_rtmp."
+GROUP_CALL_ENGINE = SOURCES + "/calls/group/calls_group_engine.cpp"
 CHOOSE_JOIN_AS = SOURCES + "/calls/group/calls_choose_join_as.cpp"
 CALLS_INSTANCE = SOURCES + "/calls/calls_instance.cpp"
 CALLS_INSTANCE_H = SOURCES + "/calls/calls_instance.h"
@@ -4854,6 +4860,9 @@ E2E_REJOIN_RULES = {
 }
 
 GROUP_CALLS_E2E_EDITS = (
+    (GROUP_CALL_ENGINE,
+     "\t\tu\"tdesktop_voip_legacy_calls\"_q,\n\t\tfalse);\n",
+     "\t\tu\"tdesktop_voip_legacy_calls\"_q,\n\t\ttrue); // pluma: the engine Pluma's SFU is checked with\n"),
     # e2e(), next to conference().
     (GROUP_CALL_H,
      "\t[[nodiscard]] bool conference() const;\n",
@@ -6032,6 +6041,7 @@ def group_calls_e2e(tree):
 # conference() or joins, creates or streams a call stops the patch until it is
 # read.
 GROUP_CALLS_E2E_GUARDS = (
+    (GROUP_CALL_ENGINE, "make_unique<tgcalls::GroupInstance", 2),
     (GROUP_CALL, "conference()", 10),
     (GROUP_CALL, "e2e()", 5),
     (GROUP_CALL, "initConferenceE2E();", 5),
