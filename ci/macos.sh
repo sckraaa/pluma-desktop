@@ -106,10 +106,23 @@ libraries)
 	"$dir/Telegram/build/prepare/mac.sh" silent
 	;;
 trim)
-	# The upstream CI's "Free up some disk space" step.
-	find "$root/Libraries" '(' '(' ! '(' -name '*.a' -o -name '*.h' -o -name '*.hpp' -o -name '*.inc' \
-		-o -name '*.cmake' -o -path '*/include/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' \
-		-o -path '*/patches/*' -o -path '*/src/wallet_engine/*' -o -perm +111 ')' -type f ')' -o -empty ')' -delete
+	# The Qt of an earlier release, from a restored cache.
+	for d in "$root/Libraries" "$root/Libraries/local"; do
+		if [ -d "$d" ]; then
+			find "$d" -maxdepth 1 -name '[Qq]t[-_][0-9]*' ! -name "*$QT_VERSION" -exec rm -rf {} +
+		fi
+	done
+	# The upstream CI's "Free up some disk space" step. The Rust checkouts
+	# keep their sources: tdesktop_rust is built again from them.
+	(
+		cd "$root/Libraries"
+		rust=('(' -path './tlottie/*' -o -path './wallet-engine/*' -o -path './tinyasr/*' -o -path './tinylid/*' ')'
+			! -path '*/target/*' ! -path '*/.git/*')
+		find . '(' '(' ! '(' -name '*.a' -o -name '*.h' -o -name '*.hpp' -o -name '*.inc' \
+			-o -name '*.cmake' -o -name '*.pc' -o -path '*/include/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' \
+			-o -path '*/patches/*' -o -path '*/src/wallet_engine/*' -o -perm +111 -o '(' "${rust[@]}" ')' ')' -type f ')' \
+			-o '(' -empty ! '(' -type f "${rust[@]}" ')' ')' ')' -delete
+	)
 	# What each stage leaves, in MB, the largest last.
 	du -sm "$root"/Libraries/* "$root"/Libraries/local/* 2>/dev/null | sort -n | tail -n 12 || true
 	du -sh "$root/Libraries" "$root/ThirdParty"

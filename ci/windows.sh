@@ -2,7 +2,7 @@
 # Builds on Windows (Git Bash), with the Visual Studio environment of the
 # toolset and the SDK upstream.env names, as the upstream CI does:
 #   windows.sh libraries  the libraries, with Telegram/build/prepare/prepare.py
-#                         (Qt 6, the release and the debug builds) into
+#                         (Qt, the release and the debug builds) into
 #                         ../Libraries/win64 and ../ThirdParty next to the
 #                         checkout; a stage built already is skipped;
 #   windows.sh trim       removes what the client build does not need from
@@ -96,16 +96,30 @@ libraries)
 	# shellcheck disable=SC2016 # CMake's variables, not the shell's
 	sed -i '/CMAKE_${lang}_FLAGS_DEBUG_INIT/s/${_Zi}//' "$PROGRAMFILES"/CMake/share/cmake*/Modules/Platform/Windows-MSVC.cmake
 	df -h "$root"
+	# No breakpad dump_syms: it makes symbol files for Telegram's crash
+	# reports, which Pluma compiles out, and needs ATL, which the image's
+	# MSVC 14.44 toolset does not have.
+	export SKIP_DUMPSYMS=1
+	# As the upstream CI: what cargo would build again is not kept.
+	export CARGO_INCREMENTAL=0
 	in_vcvars "cd /d \"$windir\"" \
-		"call Telegram\\build\\prepare\\win.bat silent qt6"
+		"call Telegram\\build\\prepare\\win.bat silent"
 	;;
 trim)
-	# The upstream CI's "Free up some disk space" step.
-	find "$libs" '(' '(' ! '(' -name '*.lib' -o -name '*.a' -o -name '*.exe' -o -name '*.h' -o -name '*.hpp' \
-		-o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' -o -path '*/include/*' -o -path '*/objects-*' \
-		-o -path '*/cache_keys/*' -o -path '*/patches/*' -o -path '*/nv-codec-headers/*' \
-		-o -path '*/src/wallet_engine/*' ')' -type f ')' \
-		-o -empty ')' -delete
+	# The Qt of an earlier release, from a restored cache.
+	find "$libs" -maxdepth 1 -iname 'qt[-_0-9]*' ! -iname "qt*$QT_VERSION" ! -name 'qt6_windows7' -exec rm -rf {} +
+	# The upstream CI's "Free up some disk space" step. The Rust checkouts
+	# keep their sources: tdesktop_rust is built again from them.
+	(
+		cd "$libs"
+		rust=('(' -path './tlottie/*' -o -path './wallet-engine/*' -o -path './tinyasr/*' -o -path './tinylid/*' ')'
+			! -path '*/target/*' ! -path '*/.git/*')
+		find . '(' '(' ! '(' -name '*.lib' -o -name '*.a' -o -name '*.exe' -o -name '*.h' -o -name '*.hpp' \
+			-o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' -o -path '*/include/*' -o -path '*/objects-*' \
+			-o -path '*/cache_keys/*' -o -path '*/patches/*' -o -path '*/nv-codec-headers/*' \
+			-o -path '*/src/wallet_engine/*' -o '(' "${rust[@]}" ')' ')' -type f ')' \
+			-o '(' -empty ! '(' -type f "${rust[@]}" ')' ')' ')' -delete
+	)
 	du -sh "$libs" "$root/ThirdParty"
 	df -h "$root"
 	;;
@@ -145,7 +159,7 @@ client)
 	export QT_RCC_SOURCE_DATE_OVERRIDE
 	start=$(date +%s)
 	in_vcvars ${check[@]+"${check[@]}"} "cd /d \"$windir\\Telegram\"" \
-		"call configure.bat -G \"Ninja Multi-Config\" qt6 -D TDESKTOP_API_ID=$PLUMA_API_ID -D TDESKTOP_API_HASH=$PLUMA_API_HASH -D CMAKE_CONFIGURATION_TYPES=Release -D CMAKE_MSVC_DEBUG_INFORMATION_FORMAT= -D DESKTOP_APP_DISABLE_AUTOUPDATE=OFF -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON $cache" \
+		"call configure.bat -G \"Ninja Multi-Config\" -D TDESKTOP_API_ID=$PLUMA_API_ID -D TDESKTOP_API_HASH=$PLUMA_API_HASH -D CMAKE_CONFIGURATION_TYPES=Release -D CMAKE_MSVC_DEBUG_INFORMATION_FORMAT= -D DESKTOP_APP_DISABLE_AUTOUPDATE=OFF -D DESKTOP_APP_DISABLE_CRASH_REPORTS=ON $cache" \
 		"cmake --build ..\\out --config Release --parallel"
 	echo "windows: the client took $((($(date +%s) - start) / 60)) min"
 	exe="$dir/out/Release/Telegram.exe"
