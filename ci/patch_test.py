@@ -151,7 +151,7 @@ def config(**over):
 class ConfigTest(unittest.TestCase):
     def test_repository_config(self):
         c = config(server_ipv6="2001:db8::1")
-        self.assertEqual((c.app_name, c.app_id, c.api_id, c.layer), ("Pluma", "chat.pluma.desktop", 10003, 233))
+        self.assertEqual((c.app_name, c.app_id, c.api_id, c.layer), ("Pluma", "chat.pluma.desktop", 10003, 236))
         self.assertEqual(c.ipv6, "2001:0db8:0000:0000:0000:0000:0000:0001")
         self.assertEqual(c.aumid, "Pluma.PlumaDesktop")
         self.assertEqual(len({c.app_guid, c.instance_guid, c.toast_clsid}), 3)
@@ -613,9 +613,9 @@ BIRTHDAY = patch.BIRTHDAY_CONTACTS
 # pinned upstream, replacement): every one must stop the patch with an error
 # that names the file.
 DAMAGE = (
-    (patch.API_TL, "// LAYER 233\n", "// LAYER 234\n"),
-    (patch.VERSION_H, 'AppVersionStr = "7.4.1";', 'AppVersionStr = "7.4.2";'),
-    (patch.QT_VERSION_PY, "os.environ['QT'] = '6.11.2'", "os.environ['QT'] = '6.12.0'"),
+    (patch.API_TL, "// LAYER 236\n", "// LAYER 237\n"),
+    (patch.VERSION_H, 'AppVersionStr = "7.5";', 'AppVersionStr = "7.5.1";'),
+    (patch.QT_VERSION_PY, "os.environ['QT'] = '6.12.0'", "os.environ['QT'] = '6.12.1'"),
     (patch.BUILDING_WIN, "**10.0.26100.0** SDK version", "**10.0.26200.0** SDK version"),
     (patch.BUILDING_WIN, "-vcvars_ver=14.44", "-vcvars_ver=14.50"),
     (patch.LINUX_WORKFLOW, "/download/v4.13.6/ccache-4.13.6-", "/download/v4.14.0/ccache-4.14.0-"),
@@ -625,8 +625,10 @@ DAMAGE = (
     (patch.PREPARE, "        elif arg == 'silent':\n", "        elif arg == 'quiet':\n"),
     # Back to packages MSYS2 has removed.
     (patch.PREPARE, "        mingw-w64-ucrt-x86_64-gperf ^\n", "        mingw-w64-x86_64-gperf ^\n"),
-    (patch.PREPARE, "optionsList = [\n    'qt5',\n", "optionsList = [\n"),
-    (patch.PREPARE, "    gyp dump_syms.gyp --format=msvs\n", "    gyp dump_syms.gyp --format=msvs --depth=.\n"),
+    (patch.PREPARE, '    if not "%SKIP_DUMPSYMS%"=="1" msbuild', '    if not "%SKIP_DUMP%"=="1" msbuild'),
+    (patch.HELPER_CMAKE, "com.tdesktop.Telegram.WidgetHelper", "com.tdesktop.Telegram.Widgets"),
+    (patch.HELPER_ENTITLEMENTS, "hardened-heap", "hardened-heaps"),
+    (patch.HELP_LOGOUT[0], "\t\t\tst::logoutIconContactSupport,\n", "\t\t\tst::logoutIconSupport,\n"),
     # The macOS release variants: a Qt stage with another scope in between
     # (as a later upstream has), a tg_owt that joins its Debug builds otherwise.
     (patch.PREPARE, "    CONFIGURATIONS=-debug-and-release\nmac_asserts:\n",
@@ -906,6 +908,9 @@ DAMAGE += tuple((rel, old, old.replace("premium", "promium").replace("Premium", 
 # Every edit of the AI editor, damaged in the pinned upstream, stops the patch
 # with the file's name.
 DAMAGE += tuple((rel, old, old.replace("\t", "    ", 1)) for rel, old, _ in patch.NO_AI_EDITOR_EDITS)
+# News and speech recognition; the text of the dictation goes after rebrand().
+DAMAGE += tuple((rel, old, old[:-2] + "~" + old[-1]) for rel, old, _ in patch.NEWS_AND_SPEECH_EDITS if rel != patch.LANG)
+DAMAGE += ((patch.LANG, "like Enhance, sends the text to Telegram.", "like Enhance, sends it to Telegram."),)
 # Every edit of the call parameters, damaged in the pinned upstream (tdesktop
 # and its tgcalls), stops the patch with the file's name.
 DAMAGE += tuple((rel, old, old[:-2] + "~" + old[-1]) for rel, old, _ in patch.CALL_PARAMETERS_EDITS)
@@ -1036,9 +1041,9 @@ class UpstreamTest(unittest.TestCase):
         tree, c = self.run_patch()
         version = tree.read(patch.VERSION_H)
         # AppVersion stays upstream's; the updater compares the build number.
-        self.assertIn("constexpr auto AppVersion = 7004001;\n", version)
+        self.assertIn("constexpr auto AppVersion = 7005000;\n", version)
         self.assertIn("constexpr auto PlumaBuild = 57; // pluma: the build number, which the updater compares\n", version)
-        self.assertEqual(c.release_version, "7.4.1.00057")
+        self.assertEqual(c.release_version, "7.5.0.00057")
         self.assertIn('\treturn AutoupdatePrefix("https://pluma.chat/dl/desktop"); // pluma: the Pluma server\n',
                       tree.read(patch.LOCAL_STORAGE))
         self.assertEqual(tree.read_bytes(patch.UPDATE_ROOT), UPDATE_KEYS[0])
@@ -1168,8 +1173,6 @@ class UpstreamTest(unittest.TestCase):
         self.assertIn("    'ThirdParty\\\\msys64\\\\ucrt64\\\\bin',\n", prepare)
         self.assertIn("msys2-base-x86_64-20260927.sfx.exe", prepare)
         self.assertEqual(prepare.count("        mingw-w64-ucrt-x86_64-"), 5)
-        self.assertNotIn("dump_syms.vcxproj", prepare)
-        self.assertIn("xcodebuild -project dump_syms.xcodeproj", prepare)
         # macOS: Qt and tg_owt in their release variants alone; Windows
         # builds both, Qt with debug information, as before.
         self.assertIn('release:\n    CONFIGURATIONS=-release\nmac_asserts:\n    ASSERTS=-force-asserts\nmac:\n    rm -rf "$USED_PREFIX/Qt-$QT"\n'
@@ -1178,7 +1181,7 @@ class UpstreamTest(unittest.TestCase):
         self.assertNotIn("Debug.x86_64/libtg_owt.a", prepare)
         self.assertIn("lipo -create Release.arm64/libtg_owt.a Release.x86_64/libtg_owt.a", prepare)
         self.assertIn("    SET CONFIGURATIONS=-debug-and-release\n", prepare)
-        self.assertEqual(prepare.count("-force-debug-info"), 2)
+        self.assertEqual(prepare.count("-force-debug-info"), 1)
 
     def test_brand(self):
         tree, _ = self.run_patch()
@@ -1854,6 +1857,29 @@ class UpstreamTest(unittest.TestCase):
         tree.write(other, tree.read(other) + "// tr::lng_status_support(tr::now)\n")
         with self.assertRaisesRegex(patch.PatchError, "history_view_top_bar_widget.cpp: another use of lng_status_support"):
             patch.verify_service_account(tree)
+
+    def test_news_and_speech(self):
+        """News shows only when the app config says so; voice messages are
+        recognised on the device unless the user chose the cloud."""
+        tree, _ = self.run_patch()
+        self.assertIn('u"news_feed"_q,\n\t\tu"disabled"_q);', tree.read(patch.NEWS_FEED))
+        self.assertIn("readPref<bool>(kVoiceCloudKey, false);", tree.read(patch.SPEECH_SETTINGS))
+        lang = tree.read(patch.LANG)
+        self.assertIn('"lng_dictation_info_private_text" = "Transcription is done on your device.";\n', lang)
+        self.assertIn('"lng_dictation_info_models_title" = "Models by Telegram";\n', lang)
+        # Every entry of News asks NewsAvailable.
+        for rel in ("/window/window_main_menu.cpp", "/window/window_session_controller.cpp"):
+            self.assertIn("Api::NewsAvailable", tree.read(S + rel))
+        # Another reader of either stops the check.
+        for rel, s, message in (("/window/window_main_menu.cpp", 'u"news_feed"_q', "news_feed"),
+                                ("/api/api_transcribes.cpp", "kVoiceCloudKey", "the device and the cloud")):
+            self.written.add(S + rel)
+            text = tree.read(S + rel)
+            tree.write(S + rel, text + f"// {s}\n")
+            with self.assertRaisesRegex(patch.PatchError, message):
+                patch.verify_news_and_speech(tree)
+            tree.write(S + rel, text)
+        patch.verify_news_and_speech(tree)
 
     def test_group_calls_e2e(self):
         """Every group call is end to end (task 094): a chat's call takes the
@@ -2550,7 +2576,7 @@ class UpstreamTest(unittest.TestCase):
         self.assertLess(error.index("delete base::take(_mapButton);"), error.index("base::take(_webview);"))
         self.assertLess(error.index("base::take(_webview);"), error.index("showWebviewError();"))
         # Every place that opens the picker passes the server's styles.
-        for rel in (patch.BOT_ATTACH_WEB_VIEW, patch.IV_EDITOR_SESSION, patch.CREATE_POLL_BOX, patch.BUSINESS_LOCATION):
+        for rel in (patch.LOCATION_PICKER, patch.CREATE_POLL_BOX, patch.BUSINESS_LOCATION):
             self.assertEqual(tree.read(rel).count('u"pluma_maps_styles"_q'), 1, rel)
         self.assertIn("\tstd::vector<QString> mapsStyles;", tree.read(patch.LOCATION_PICKER_H))
         qrc = tree.read(patch.PICKER_QRC)
@@ -2670,7 +2696,7 @@ class UpstreamTest(unittest.TestCase):
                 if new:
                     self.assertEqual(prepare_scopes(patched, new), old_scopes, new[:60])
                 scopes.append(old_scopes.pop())
-        self.assertEqual(scopes, ["win", "mac", "mac"])
+        self.assertEqual(scopes, ["mac", "mac"])
 
     def test_dev_server(self):
         dev = patch.load_env(ROOT / "config/dev/server.env")
@@ -3054,11 +3080,12 @@ class UpstreamTest(unittest.TestCase):
         self.assertNotIn('"Error: "', tree.read(patch.LOCAL_URL_HANDLERS))
         self.assertNotIn('"Error: "', tree.read(patch.SESSION_CONTROLLER))
         self.assertNotIn('"Error: " + id', tree.read(patch.CHECKOUT_PROCESS))
-        self.assertNotIn("ShowErrorFallback", tree.read(patch.CREDITS_GRAPHICS))
+        # MTP::ShowErrorFallback, which the fails of requests call.
+        self.assertIn("\t\tshow->showToast(Lang::ErrorText(error.type())); // pluma", tree.read(patch.MTP_RESPONSE_H))
         # The login code screen of task 076 too.
         self.assertIn("\t\tshowCodeError(rpl::single(Lang::ErrorText(type))); // pluma", tree.read(patch.INTRO_CODE))
-        # verify() finds a place that shows a code again, a new one, the
-        # fallback called again, or a key gone.
+        # verify() finds a place that shows a code again, a new one, or a key
+        # gone.
         cases = [(rel, lambda t, call=call: t.replace(patch.error_text_wrap(call), call), "task 118")
                  for rel, call, _ in patch.ERROR_TEXT_CALLS[::7]]
         cases += [(rel, lambda t, old=old, new=new: t.replace(new, old), "task 118")
@@ -3068,8 +3095,6 @@ class UpstreamTest(unittest.TestCase):
              "show the code of an error: 1"),
             (S + "/history/history_widget.cpp", lambda t: t + 'void F() { showToast(u"Error: "_q + type); }\n',
              "show the code of an error: 1"),
-            (S + "/apiwrap.cpp", lambda t: t + "void F() { MTP::ShowErrorFallback(show, error); }\n",
-             "ShowErrorFallback"),
             (patch.LANG, lambda t: t.replace('"lng_pluma_error_privacy" =', '"lng_pluma_error_privacies" ='),
              "lng_pluma_error_privacy"),
             (patch.LANG_INSTANCE, lambda t: t.replace('Known{ "PEER_ID_INVALID"', 'Known{ "PEER_ID_INVALIDATED"'),
@@ -3479,9 +3504,10 @@ class CallParametersTest(unittest.TestCase):
         for rel, old, new in patch.CALL_PARAMETERS_EDITS:
             patched[rel] = patched[rel].replace(old, new)
         for rel, s, count in patch.CALL_PARAMETERS_GUARDS:
-            missing = count - patched[rel].count(s)
+            missing = count - patched.get(rel, "").count(s)
             self.assertGreaterEqual(missing, 0, s)
-            files[rel] += (s + "\n") * missing
+            files[rel] = files.get(rel, "") + (s + "\n") * missing
+            patched[rel] = patched.get(rel, "") + (s + "\n") * missing
         for rel, text in files.items():
             (root / rel).parent.mkdir(parents=True, exist_ok=True)
             (root / rel).write_text(text, encoding="utf-8")
@@ -3519,11 +3545,12 @@ class CallParametersTest(unittest.TestCase):
                            "int _videoMaxBitrateBps = 1000 * 1024;", "int _screencastMaxBitrateBps = 0;",
                            "int _startBitrateBps = 0;", "int _videoFps = 0;"):
                 self.assertIn(f"    {member}", v2)
-            # The camera keeps upstream's 25 unless the call sets a rate; the
+            # The camera keeps upstream's 30 unless the call sets a rate; the
             # screen keeps upstream's size and rate unless the call sets limits.
             self.assertIn("                if (_videoFps != 0) {\n", v2)
-            self.assertIn("    int _adaptationFramerate = 25;", tree.read(patch.TGCALLS_CAPTURE_HEADER))
-            self.assertEqual(tree.read(patch.TGCALLS_CAPTURE).count(", _adaptationFramerate);\n"), 2)
+            self.assertIn("    int _adaptationFramerate = 0;", tree.read(patch.TGCALLS_CAPTURE_HEADER))
+            self.assertEqual(tree.read(patch.TGCALLS_CAPTURE).count(
+                ", _adaptationFramerate ? _adaptationFramerate : kMaxCaptureFramerate);\n"), 2)
             self.assertIn("SetCallScreenCaptureLimits(this, screenMaxSidePx, screenFps);\n", v2)
             helper = tree.read(patch.TGCALLS_SCREEN_HELPER)
             self.assertIn("std::atomic<int> CallScreenMaxSide{ 0 };\nstd::atomic<int> CallScreenFps{ 0 };\n", helper)
@@ -3534,12 +3561,11 @@ class CallParametersTest(unittest.TestCase):
             self.assertIn("            if (_startBitrateBps != 0) {\n", v2)
             self.assertIn("        if (audioMinBitrateBps != 0 && audioMinBitrateBps <= _audioMaxBitrateBps) {\n", v2)
             trials = re.search(r'std::string fieldTrials =\n((?:            "[^"]*";?\n)+)', v2)
-            pinned_old = next(old for _, old, _ in patch.CALL_PARAMETERS_EDITS if "InitFieldTrialsFromString(\n" in old)
-            pinned = re.search(r'InitFieldTrialsFromString\(\n((?:            "[^"]*"\n)+)        \);', pinned_old)
+            pinned_old = next(old for _, old, _ in patch.CALL_PARAMETERS_EDITS if "DeprecatedGlobalFieldTrials::Set(\n" in old)
+            pinned = re.search(r'DeprecatedGlobalFieldTrials::Set\(\n((?:            "[^"]*"\n)+)        \);', pinned_old)
             self.assertIsNotNone(trials)
             self.assertIsNotNone(pinned)
             self.assertEqual(re.findall(r'"([^"]*)"', trials.group(1)), re.findall(r'"([^"]*)"', pinned.group(1)))
-            self.assertIn(".customParameters = (call.vcustom_parameters()\n", tree.read(patch.CALLS_CALL))
 
     def test_keys(self):
         # The keys the edits read are the server's (pkg/phonecalls/parameters.go
@@ -3987,8 +4013,8 @@ class MapLibrePickerTest(unittest.TestCase):
 
     def test_lf_only_covers_the_edits(self):
         self.assertEqual(set(patch.maplibre_picker_edited()),
-                         {patch.LOCATION_PICKER, patch.LOCATION_PICKER_H, patch.BOT_ATTACH_WEB_VIEW,
-                          patch.IV_EDITOR_SESSION, patch.CREATE_POLL_BOX, patch.BUSINESS_LOCATION, patch.PICKER_QRC})
+                         {patch.LOCATION_PICKER, patch.LOCATION_PICKER_H, patch.CREATE_POLL_BOX,
+                          patch.BUSINESS_LOCATION, patch.PICKER_QRC})
 
 
 if __name__ == "__main__":

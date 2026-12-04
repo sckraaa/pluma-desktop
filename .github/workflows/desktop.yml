@@ -2,7 +2,7 @@
 # tdesktop release upstream.env pins.
 #
 #   check         the patch on a sparse checkout of the pinned upstream
-#                 (layer 228, the server key, no Telegram address or fallback;
+#                 (the layer, the server key, no Telegram address or fallback;
 #                 for the development server, and for the server of the
 #                 repository variables when they are set), and lint: seconds,
 #                 on Linux;

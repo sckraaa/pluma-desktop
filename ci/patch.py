@@ -96,6 +96,8 @@ CMAKE_APP = "Telegram/CMakeLists.txt"
 CMAKE_OPTIONS = "Telegram/cmake/telegram_options.cmake"
 PLIST = "Telegram/Telegram.plist"
 ENTITLEMENTS = "Telegram/Telegram/Telegram.entitlements"
+HELPER_ENTITLEMENTS = "Telegram/Telegram/TelegramWidgetHelperDirect.entitlements"
+HELPER_CMAKE = "Telegram/cmake/telegram_widget_helper.cmake"
 DESKTOP_FILE = "lib/xdg/org.telegram.desktop.desktop"
 # Telegram's root key and manifest of its update packages (update system v2),
 # which Pluma's take the place of.
@@ -250,8 +252,8 @@ MARKER = "pluma-patch.txt"
 
 # Everything the patch reads, edits or checks: the check job fetches only
 # these (ci/fetch-upstream.sh sparse). verify() scans all the sources.
-UPSTREAM_PATHS = (".gitmodules", SOURCES, CMAKE_APP, CMAKE_OPTIONS, PLIST, ENTITLEMENTS, WIN_RC, DESKTOP_FILE,
-                  UPDATE_RESOURCES, QT_VERSION_PY, PREPARE, DOCKER_ENV, BUILDING_WIN, LINUX_WORKFLOW,
+UPSTREAM_PATHS = (".gitmodules", SOURCES, CMAKE_APP, CMAKE_OPTIONS, PLIST, ENTITLEMENTS, HELPER_ENTITLEMENTS,
+                  HELPER_CMAKE, WIN_RC, DESKTOP_FILE, UPDATE_RESOURCES, QT_VERSION_PY, PREPARE, DOCKER_ENV, BUILDING_WIN, LINUX_WORKFLOW,
                   LANG, NIGHT_THEME, DAY_BLUE_THEME, NIGHT_GREEN_THEME, DAY_BASE_THEME, NIGHT_BASE_THEME, EXPORT_CSS,
                   EXPORT_RICH_CSS, SHELL_PAGE, CUSTOM_SHORTCUTS, "Telegram/Resources/picker_html",
                   "Telegram/Resources/qrc/telegram/picker.qrc") + tuple(path for path, _ in ASSETS)
@@ -268,7 +270,10 @@ SUBMODULE_PATHS = (("cmake", "variables.cmake"), ("Telegram/lib_ui", "ui/colors.
                    ("Telegram/ThirdParty/tgcalls", "tgcalls/platform/tdesktop/VideoCapturerInterfaceImpl.cpp"),
                    ("Telegram/ThirdParty/tgcalls", "tgcalls/platform/darwin/DesktopSharingCapturer.mm"),
                    ("Telegram/ThirdParty/tgcalls", "tgcalls/group/GroupInstanceCustomImpl.cpp"),
-                   ("Telegram/ThirdParty/tgcalls", "tgcalls/group/GroupInstanceCustomImpl.h"))
+                   ("Telegram/ThirdParty/tgcalls", "tgcalls/group/GroupInstanceCustomImpl.h"),
+                   ("Telegram/ThirdParty/tgcalls", "tgcalls/group/GroupInstanceImpl.h"),
+                   ("Telegram/ThirdParty/tgcalls", "tgcalls/group/GroupInstanceReferenceImpl.cpp"),
+                   ("Telegram/ThirdParty/tgcalls", "tgcalls/group/GroupInstanceReferenceImpl.h"))
 
 SOURCE_SUFFIXES = (".cpp", ".h", ".mm", ".m", ".c", ".cc", ".hpp")
 # What the scans of verify() leave out: upstream's own test harness and unit
@@ -632,7 +637,7 @@ class Config:
 #   update (update_checker.cpp 2116). AppVersion stays upstream's: tdesktop
 #   keys its local data (streamAppVersion gates of the serializers) and its
 #   settings migrations by it, and a Pluma version above a later upstream's
-#   would make the next upstream misread them. The release is 7.4.1.NNNNN, the
+#   would make the next upstream misread them. The release is 7.5.0.NNNNN, the
 #   package's version is <N> << 32, its inner version <N>.
 # - The updater asks the feed every hour or so, where upstream waits 8 to 16
 #   hours (config.h 27-28, read by Updater::start, update_checker.cpp
@@ -859,7 +864,7 @@ CMAKE_DEFINITIONS = "target_compile_definitions(Telegram PRIVATE TDESKTOP_DISABL
 
 # The files the patch edits; it refuses CRLF in any of them.
 EDITED = (DC_OPTIONS, INSTANCE_H, INSTANCE, CONFIG_LOADER, SPECIAL_CONFIG, PROXY_DATA, APPLICATION, LAUNCHER,
-          LINUX, WIN_APP_ID, WIN_TOAST, WIN_SPECIFIC, WIN_RC, VERSION_H, CONFIG_H, CMAKE_APP, CMAKE_OPTIONS,
+          LINUX, WIN_APP_ID, WIN_TOAST, WIN_SPECIFIC, WIN_RC, VERSION_H, CONFIG_H, CMAKE_APP, CMAKE_OPTIONS, HELPER_CMAKE,
           PLIST, DESKTOP_FILE, PREPARE, BIRTHDAY_CONTACTS, HISTORY_WIDGET, PROFILE_ACTIONS,
           MAIN_SESSION_H, MAIN_SESSION, SECTION_WIDGET, VIEW_ELEMENT, REACTIONS_SELECTOR,
           SEARCH_TAGS, UPDATE_CHECKER, UPDATE_CHANNEL, UPDATE_VERIFY, UPDATE_UNPACK, LOCAL_STORAGE, UPDATER_OSX, UPDATER_WIN,
@@ -870,25 +875,13 @@ EDITED = (DC_OPTIONS, INSTANCE_H, INSTANCE, CONFIG_LOADER, SPECIAL_CONFIG, PROXY
 # pinned upstream's text, the fixed text), byte for byte as upstream wrote
 # them. Once upstream.env pins a release that has a fix, its edit no longer
 # matches and the patch stops: the backport goes then. None at the pinned
-# release: the MSYS2 packages of b244f1b3 are upstream's since 7.4.1.
+# release.
 BACKPORTS = ()
 
 
 # Pluma's own edits of the build scripts, as (file, the pinned upstream's
 # text, the edited text).
 BUILD_EDITS = (
-    # prepare.py builds breakpad's dump_syms in the release variant on
-    # Windows: symbol files for Telegram's crash reports, which Pluma compiles
-    # out. It needs ATL, which the image's MSVC 14.44 toolset does not have
-    # ("Cannot open include file: 'atlbase.h'"); the upstream CI, building
-    # Debug only, never reaches it.
-    (PREPARE, "    ninja -C out/Release%FolderPostfix% common crash_generation_client exception_handler\n"
-              "    cd tools\\\\windows\\\\dump_syms\n"
-              "    gyp dump_syms.gyp --format=msvs\n"
-              "    msbuild -m dump_syms.vcxproj /property:Configuration=Release /property:Platform=\"x64\" %ToolsetProp%\n"
-              "win:\n",
-     "    ninja -C out/Release%FolderPostfix% common crash_generation_client exception_handler\n"
-     "win:\n"),
     # macOS: the Release client links the release variants of the libraries
     # alone (cmake_helpers picks them by $<CONFIG>). The libraries took 20 GB
     # after trimming, 4.8 GB in the cache, above all the debug builds of Qt
@@ -1124,10 +1117,24 @@ HELP_ROUTES = (
      "\t// pages and support.\n\n"),
 )
 
+# "Contact Support" among the alternatives to logging out.
+HELP_LOGOUT = (SOURCES + "/window/window_logout_box.cpp",
+               '\t\taddRow(\n'
+               '\t\t\ttr::lng_logout_contact_support(),\n'
+               '\t\t\ttr::lng_logout_contact_support_about(),\n'
+               '\t\t\tst::logoutIconContactSupport,\n'
+               '\t\t\t[=] {\n'
+               '\t\t\t\twindow->invokeForSessionController(\n'
+               '\t\t\t\t\t&session->account(),\n'
+               '\t\t\t\t\tnullptr,\n'
+               '\t\t\t\t\tSettings::OpenAskQuestionConfirm);\n'
+               '\t\t\t});\n',
+               "\t\t// pluma: no \"Contact Support\": it leads to Telegram's support.\n")
+
 # Who may open Telegram's help (its definitions and the declarations, and
 # OpenFaq inside OpenAskQuestionConfirm, which nothing calls), and the links
 # into the gift box.
-HELP_OPENERS = re.compile(r"\b(?:OpenFaq|OpenFeatures|OpenAskQuestionConfirm)\(")
+HELP_OPENERS = re.compile(r"\b(?:OpenFaq|OpenFeatures|OpenAskQuestionConfirm)\b")
 HELP_OPENERS_KEPT = {"settings/sections/settings_main.cpp": 4, "settings/sections/settings_main.h": 3}
 GIFT_OPENERS = re.compile(r"\bUi::(?:ChooseStarGiftRecipient|ShowStarGiftBox)\(")
 
@@ -1315,8 +1322,8 @@ CODE_NAMES = (
     (SOURCES + "/intro/intro_start.cpp", 'setTitleText(rpl::single(u"Telegram Desktop"_q));',
      'setTitleText(rpl::single(u"{name}"_q));', 1),
     (ABOUT_BOX, 'box->setTitle(u"Telegram Desktop"_q);', 'box->setTitle(u"{name}"_q);', 1),
-    (SOURCES + "/window/main_window.cpp", '(user.isEmpty() ? u"Telegram"_q : user)',
-     '(user.isEmpty() ? u"{name}"_q : user)', 1),
+    (SOURCES + "/window/main_window.cpp", 'user.isEmpty() ? u"Telegram"_q : user;',
+     'user.isEmpty() ? u"{name}"_q : user;', 1),
     # The title of a window restored without a name, and of a saved window.
     (SOURCES + "/window/window_restore_shell.cpp", 'title.isEmpty() ? u"Telegram"_q : title',
      'title.isEmpty() ? u"{name}"_q : title', 1),
@@ -1439,7 +1446,12 @@ CODE_TELEGRAM = {
 LANG_ENTRY = re.compile(r'^"(?P<key>[A-Za-z0-9_#]+)" = +"(?P<value>(?:[^"\\\n]|\\.)*)";$', re.M)
 LANG_LINK = re.compile(r"(?:https?://)?(?:[\w-]+\.)*(?:telegram\.org|telegram\.me|t\.me|fragment\.com)"
                        r"(?:/[^\s\"<>)\]]*)?", re.I)
-LANG_KEEP = {"lng_about_text1_api": "Telegram API"}
+# The models of speech recognition are Telegram's (tinyasr).
+LANG_KEEP = {
+    "lng_about_text1_api": "Telegram API",
+    "lng_dictation_info_models_title": "Models by Telegram",
+    "lng_dictation_info_models_text": "Custom speech-to-text AI models trained in-house by Telegram.",
+}
 
 # plm:// links in place of tg://, with how many "tg://" each file of the
 # sources holds: the app opens, recognises in texts and creates plm:// links
@@ -1449,13 +1461,14 @@ LANG_KEEP = {"lng_about_text1_api": "Telegram API"}
 SCHEME_FILES = {
     "api/api_single_message_search.cpp": 3,
     "boxes/connection_box.cpp": 3,
-    "core/application.cpp": 4,
+    "core/application.cpp": 3,
     "core/click_handler_types.cpp": 2,
     "core/deep_links/deep_links_settings.cpp": 2,
-    "core/local_url_handlers.cpp": 35,
+    "core/local_url_handlers.cpp": 36,
     "core/ui_integration.cpp": 1,
     "data/data_cloud_themes.cpp": 1,
     "data/data_story.cpp": 1,
+    "dialogs/dialogs_widget.cpp": 1,
     "history/history_drag_area.cpp": 3,
     "history/view/media/history_view_theme_document.cpp": 1,
     "history/view/media/history_view_userpic_suggestion.cpp": 1,
@@ -2389,6 +2402,7 @@ def rebrand(tree, c):
                                     "OpenAskQuestionConfirm(controller);"))
     for old, new in HELP_ROUTES:
         tree.replace(DEEP_LINKS_SETTINGS, old, new)
+    tree.replace(*HELP_LOGOUT)
     tree.replace(SETTINGS_INTRO, "\tUi::AddDivider(result);\n\tUi::AddSkip(result);\n\n"
                                  "\tAddButtonWithIcon(\n\t\tresult,\n\t\ttr::lng_settings_faq(),\n"
                                  "\t\tst::settingsButtonNoIcon\n\t)->addClickHandler([] {\n"
@@ -2525,8 +2539,8 @@ def verify_brand(tree):
             raise PatchError(f"{rel}: still has tg:// links")
     application = tree.read(APPLICATION)
     if (application.count("base::Platform::RegisterUrlScheme(") != 1 or '.protocol = u"plm"_q' not in application
-            or "if (!OptionSkipUrlSchemeRegister.value()) {\n\t\tInvokeQueued(this, [] { RegisterUrlScheme(); });"
-            not in application):
+            or "if (!OptionSkipUrlSchemeRegister.value()\n\t\t&& Test::AllowAutomaticUrlRegistration()) {\n"
+            "\t\tInvokeQueued(this, [] { RegisterUrlScheme(); });" not in application):
         raise PatchError(f"{APPLICATION}: does not register plm:// alone at the first start")
     if ("\t\t\t\t<string>plm</string>\n\t\t\t</array>" not in tree.read(PLIST)
             or "MimeType=x-scheme-handler/plm;\n" not in tree.read(DESKTOP_FILE)):
@@ -2724,9 +2738,9 @@ def check_upstream(tree, c):
     layers = re.findall(r"^// LAYER (\d+)$", tree.read(API_TL), re.M)
     if layers != [str(c.layer)]:
         raise PatchError(f"{API_TL}: layer {', '.join(layers) or 'none'}, upstream.env says {c.layer}")
-    tree.expect(VERSION_H, f'constexpr auto AppVersionStr = "{c.version}";\n')
-    # macOS, and Windows with qt6.
-    tree.expect(QT_VERSION_PY, f"os.environ['QT'] = '{c.qt}'\n", count=2)
+    # Upstream leaves out a patch version of 0 (Telegram/build/set_version.py).
+    tree.expect(VERSION_H, f'constexpr auto AppVersionStr = "{re.sub(r"[.]0$", "", c.version)}";\n')
+    tree.expect(QT_VERSION_PY, f"os.environ['QT'] = '{c.qt}'\n")
     tree.expect(BUILDING_WIN, f"**{c.windows_sdk}** SDK version")
     tree.expect_some(BUILDING_WIN, f"-vcvars_ver={c.msvc_toolset}")
     tree.expect_some(LINUX_WORKFLOW, f"/ccache/releases/download/v{c.ccache}/ccache-{c.ccache}-linux-x86_64-glibc.tar.xz")
@@ -2736,16 +2750,19 @@ def check_upstream(tree, c):
     tree.expect(DOCKER_ENV + "/gen_dockerfile.py", 'DEBUG=checkEnv("DEBUG", True),\n')
     tree.expect(DOCKER_ENV + "/gen_dockerfile.py", 'LTO=checkEnv("LTO", True),\n')
     # ci/windows.sh and ci/macos.sh: prepare.py builds the release libraries
-    # without questions with "silent", Qt 6 on Windows with "qt6".
-    tree.expect(PREPARE, "optionsList = [\n    'qt5',\n    'qt6',\n")
+    # without questions with "silent", and no dump_syms on Windows with
+    # SKIP_DUMPSYMS.
+    tree.expect(PREPARE, '    if not "%SKIP_DUMPSYMS%"=="1" msbuild -m dump_syms.vcxproj ')
     tree.expect(PREPARE, "        elif arg == 'silent':\n            rebuildStale = True\n")
     # The options the build passes are still the upstream's.
     tree.expect(CMAKE_VARIABLES, 'option(DESKTOP_APP_DISABLE_AUTOUPDATE "Disable autoupdate."')
     tree.expect(CMAKE_VARIABLES, 'option(DESKTOP_APP_DISABLE_CRASH_REPORTS "Disable crash report generation."')
     # ci/sign-macos.sh signs with upstream's entitlements, which it copies.
-    if tree.read(ENTITLEMENTS) != (BRAND.parent / "ci" / "macos.entitlements").read_text():
-        raise PatchError(f"{ENTITLEMENTS}: not ci/macos.entitlements; upstream changed what the app may use")
+    for rel, copy in ((ENTITLEMENTS, "macos.entitlements"), (HELPER_ENTITLEMENTS, "macos-widget-helper.entitlements")):
+        if tree.read(rel) != (BRAND.parent / "ci" / copy).read_text():
+            raise PatchError(f"{rel}: not ci/{copy}; upstream changed what the app may use")
     for rel in (EDITED + brand_edited() + links_edited() + login_code_edited() + no_ai_editor_edited()
+                + news_and_speech_edited()
                 + call_parameters_edited() + service_account_edited() + group_calls_e2e_edited()
                 + call_colors_edited() + cdn_https_edited() + edges_edited() + paths_edited()
                 + maplibre_picker_edited() + ui_polish_edited() + mention_all_edited()):
@@ -2897,6 +2914,10 @@ def patch(tree, c):
     tree.replace(CMAKE_APP, '        set(bundle_identifier "com.tdesktop.Telegram$<$<CONFIG:Debug>:Debug>")\n',
                  f'        set(bundle_identifier "{c.app_id}$<$<CONFIG:Debug>:.debug>")\n')
     tree.replace(CMAKE_APP, '        set(bundle_identifier "com.tdesktop.Telegram")\n', f'        set(bundle_identifier "{c.app_id}")\n')
+    # The helper of bots' HTML widgets, which ci/sign-macos.sh signs by this
+    # identifier; the app starts no other.
+    tree.replace(HELPER_CMAKE, "    set(widget_helper_identifier com.tdesktop.Telegram.WidgetHelper)\n",
+                 f"    set(widget_helper_identifier {c.app_id}.WidgetHelper)\n")
     tree.replace(PLIST, "\t<key>CFBundleName</key>\n\t<string>@output_name@</string>\n",
                  f"\t<key>CFBundleName</key>\n\t<string>{name}</string>\n")
     tree.replace(PLIST, "\t<key>CFBundleGetInfoString</key>\n\t<string>Telegram Desktop messaging app</string>\n",
@@ -2925,6 +2946,7 @@ def patch(tree, c):
     business(tree)
     transcription(tree)
     no_ai_editor(tree)
+    news_and_speech(tree)
     # After rebrand(): the texts name the real Telegram.
     login_code_screens(tree)
     call_parameters(tree)
@@ -3045,6 +3067,7 @@ def verify(tree, c):
                         (WIN_SPECIFIC, ("Telegram.lnk",)),
                         (WIN_RC, ("Telegram FZ-LLC", "Telegram Desktop")),
                         (CMAKE_APP, ("com.tdesktop.Telegram",)),
+                        (HELPER_CMAKE, ("com.tdesktop",)),
                         (PLIST, ("<string>tg</string>", "<string>tonsite</string>", "<string>ton</string>", "Telegram Desktop"))):
         text = tree.read(rel)
         for s in traces:
@@ -3053,8 +3076,6 @@ def verify(tree, c):
     prepare = tree.read(PREPARE)
     if "mingw-w64-x86_64-" in prepare or "msys64\\\\mingw64" in prepare:
         raise PatchError(f"{PREPARE}: still asks MSYS2 for the msvcrt-based packages it removed")
-    if "dump_syms.vcxproj" in prepare:
-        raise PatchError(f"{PREPARE}: still builds breakpad's dump_syms on Windows")
     # The macOS configure of Qt, up to the blank line after it.
     start = prepare.find('    rm -rf "$USED_PREFIX/Qt-$QT"\n    ./configure -prefix "$USED_PREFIX/Qt-$QT"')
     mac_qt = prepare[start:prepare.find("\n\n", start)] if start >= 0 else ""
@@ -3083,6 +3104,7 @@ def verify(tree, c):
     verify_business(tree)
     verify_transcription(tree)
     verify_no_ai_editor(tree)
+    verify_news_and_speech(tree)
     verify_login_code_screens(tree)
     verify_call_parameters(tree)
     verify_service_account(tree)
@@ -3247,10 +3269,11 @@ def verify_business(tree):
 TRANSCRIBE_TTL_CHECKS = (
     (SOURCES + "/history/view/media/history_view_document.cpp",
      "\t\tconst auto media = _parent->data()->media();\n"
+     "\t\tconst auto restricted = !session->premium()\n\t\t\t&& !transcribes->onDevice(_realParent);\n"
      "\t\tif ((media && media->ttlSeconds())\n\t\t\t|| IsHostedInstantViewMedia(_parent)\n"
      "\t\t\t|| _realParent->isScheduled()\n\t\t\t|| _realParent->isAdminLogEntry()\n"
-     "\t\t\t|| (!session->premium()\n\t\t\t\t&& !transcribes->freeFor(_realParent)\n"
-     "\t\t\t\t&& !transcribes->trialsSupport())\n\t\t\t|| (!session->premium()\n"
+     "\t\t\t|| (restricted\n\t\t\t\t&& !transcribes->freeFor(_realParent)\n"
+     "\t\t\t\t&& !transcribes->trialsSupport())\n\t\t\t|| (restricted\n"
      "\t\t\t\t&& _data->duration() > transcribes->trialsMaxLengthMs())) {\n"
      "\t\t\tvoice->transcribe = nullptr;\n\t\t\tvoice->transcribeText = {};\n\t\t} else {\n"),
     (SOURCES + "/history/view/media/history_view_gif.cpp",
@@ -3308,6 +3331,8 @@ def verify_transcription(tree):
 AI_BUTTON_FACTORY = SOURCES + "/ui/controls/compose_ai_button_factory.cpp"
 AI_IV_EDITOR = SOURCES + "/iv/editor/iv_editor_box.cpp"
 AI_SHORTCUTS = SOURCES + "/settings/sections/settings_shortcuts.cpp"
+AI_DICTATION = SOURCES + "/history/view/controls/history_view_voice_live_text.cpp"
+AI_BOT_INFO = SOURCES + "/boxes/peers/edit_bot_info_box.cpp"
 NO_AI_EDITOR_EDITS = (
     (AI_BUTTON_FACTORY,
      "\tif (HideAiButtonOption.value()\n\t\t|| session->data().aiComposeTones().list().empty()) {\n\t\treturn false;\n\t}\n",
@@ -3320,6 +3345,15 @@ NO_AI_EDITOR_EDITS = (
     (AI_SHORTCUTS,
      "\t\t{ C::ComposeAiApplyInPlace, tr::lng_shortcuts_ai_compose_apply() },\n",
      "\t\t// pluma: no AI editor to bind a tone in (task 079).\n"),
+    # The styles of a dictated text, and the button by the texts of a bot's
+    # profile.
+    (AI_DICTATION,
+     "\tconst auto enhance = _paused && (has || _original || _styling);\n",
+     "\tconst auto enhance = false // pluma: no AI editor (task 079)\n"
+     "\t\t&& _paused && (has || _original || _styling);\n"),
+    (AI_BOT_INFO,
+     "\t\t.addAiButton = hideAi ? AddAi() : addAiButton,\n",
+     "\t\t.addAiButton = (true || hideAi) ? AddAi() : addAiButton, // pluma: no AI editor (task 079)\n"),
 )
 # The other ways to the editor, each of which the edits above close: the
 # buttons that ask HasEnoughLinesForAi and the pill. Upstream adding one stops
@@ -3333,6 +3367,23 @@ NO_AI_EDITOR_GUARDS = (
     (AI_IV_EDITOR, "ShowComposeAiBox(", 2),
     (AI_IV_EDITOR, "ShowCreateAiBox(", 1),
 )
+
+
+# Every place that opens the editor, {file: how many}: one in another file is
+# a new way into it.
+AI_OPENERS = re.compile(r"\b(?:ShowComposeAiBox|ShowCreateAiBox)\(|\bBox\(ComposeAiBox\b")
+AI_OPENERS_KEPT = {
+    "boxes/compose_ai_box.cpp": 2,
+    "boxes/compose_ai_box.h": 1,
+    "boxes/create_ai_box.cpp": 1,
+    "boxes/create_ai_box.h": 1,
+    "boxes/peers/edit_bot_info_box.cpp": 1,
+    "history/history_widget.cpp": 1,
+    "history/view/controls/history_view_compose_controls.cpp": 1,
+    "history/view/controls/history_view_voice_live_text.cpp": 1,
+    "iv/editor/iv_editor_box.cpp": 3,
+    "ui/controls/compose_ai_button_factory.cpp": 1,
+}
 
 
 def no_ai_editor(tree):
@@ -3349,11 +3400,65 @@ def verify_no_ai_editor(tree):
         found = tree.read(rel).count(s)
         if found != count:
             raise PatchError(f"{rel}: {found} occurrences of {s!r}, expected {count}; another way into the AI editor")
+    for rel in tree.sources():
+        found = len(AI_OPENERS.findall(tree.scan(rel)))
+        if found > AI_OPENERS_KEPT.get(rel[len(SOURCES) + 1:], 0):
+            raise PatchError(f"{rel}: {found} places open the AI editor; another way into the AI editor")
 
 
 def no_ai_editor_edited():
     """The files no_ai_editor() edits."""
     return tuple(sorted({rel for rel, _, _ in NO_AI_EDITOR_EDITS}))
+
+
+# --- News and speech recognition -----------------------------------------------
+# The owner's decisions on tdesktop 7.5. News (the posts of one's channels and
+# recommended ones, dialogs/dialogs_news_*) stays in the app and shows only when
+# news_feed of the app config says "enabled" or "premium"; upstream shows it
+# without the key, so also before the first app config. NewsAvailable is the one
+# reader of the key, and every entry asks it: the main menu, "Add to News" of a
+# channel and of an article, and a channel's membership (UsesNewsSubscription).
+# Voice messages are recognised on the device by default for everybody, as they
+# are upstream without Premium, which every user has; the cloud is the choice of
+# the settings (speech_settings.cpp, VoiceCloudInEffect), and the server's while
+# it lists no models or speech_to_text of the app config turns them off.
+NEWS_FEED = SOURCES + "/api/api_news_feed.cpp"
+SPEECH_SETTINGS = SOURCES + "/speech/speech_settings.cpp"
+NEWS_AND_SPEECH_EDITS = (
+    # No AI editor, no "AI rewrite" of a dictated text (task 079).
+    (LANG, "Transcription is done on your device. Only an AI rewrite you choose, like Enhance, sends the text to Pluma.",
+     "Transcription is done on your device."),
+    (NEWS_FEED,
+     "\t\tu\"news_feed\"_q,\n\t\tu\"enabled\"_q);\n",
+     "\t\tu\"news_feed\"_q,\n\t\tu\"disabled\"_q); // pluma: only when the server says so\n"),
+    (SPEECH_SETTINGS,
+     "\t\t&& Core::App().settings().readPref<bool>(kVoiceCloudKey, true);\n",
+     "\t\t// pluma: on the device unless the user chose the cloud.\n"
+     "\t\t&& Core::App().settings().readPref<bool>(kVoiceCloudKey, false);\n"),
+)
+
+
+def news_and_speech(tree):
+    for rel, old, new in NEWS_AND_SPEECH_EDITS:
+        tree.replace(rel, old, new)
+
+
+def verify_news_and_speech(tree):
+    for rel, old, new in NEWS_AND_SPEECH_EDITS:
+        text = tree.read(rel)
+        if text.count(new) != 1 or old in text:
+            raise PatchError(f"{rel}: not Pluma's default ({new.splitlines()[-1].strip()})")
+    for rel in tree.sources():
+        text = tree.scan(rel)
+        if text.count('u"news_feed"_q') != (rel == NEWS_FEED):
+            raise PatchError(f"{rel}: another reader of news_feed; News shows only when the server says so")
+        if "kVoiceCloudKey" in text and (rel != SPEECH_SETTINGS or text.count("readPref<bool>(kVoiceCloudKey") != 1):
+            raise PatchError(f"{rel}: another reader of the choice between the device and the cloud")
+
+
+def news_and_speech_edited():
+    """The files news_and_speech() edits."""
+    return tuple(rel for rel, _, _ in NEWS_AND_SPEECH_EDITS)
 
 
 
@@ -4000,12 +4105,12 @@ def verify_login_code_screens(tree):
 # --- Call parameters from the server (task 077) ------------------------------
 # The quality of a 1:1 call is set in tgcalls by literals that no setting
 # reaches (docs/tasks/077-research of the server repository, audio.md and
-# video.md, read at the tgcalls commit 1c236c09 this release pins). The server
+# video.md, read again at the tgcalls commit 26bf14d0 this release pins). The server
 # sends values in phoneCall.custom_parameters, a JSON object; tgcalls already
 # parses it into a map for its network_* keys (v2/InstanceV2Impl.cpp, the
-# constructor), but tdesktop, unlike Android and iOS, never passed it
-# (calls_call.cpp, createAndStartController). Each key replaces one literal
-# where tgcalls sets it today. A key that is absent, not a number or outside
+# constructor), and tdesktop passes it since 7.5 (calls_call.cpp,
+# createAndStartController, which CALL_PARAMETERS_GUARDS checks). Each key
+# replaces one literal where tgcalls sets it today. A key that is absent, not a number or outside
 # the range the server accepts (pkg/phonecalls/parameters.go) keeps
 # upstream's value, so a server that sends nothing gets Telegram's behaviour,
 # for an A/B comparison. The server's kbit/s count 1000 bit/s, while upstream
@@ -4029,8 +4134,8 @@ def verify_login_code_screens(tree):
 #   start_bitrate_kbps      the start of the bandwidth estimate (CallConfig
 #                           bitrate_config); upstream sets none, WebRTC starts
 #                           at 300 kbit/s (30-20000);
-#   video_fps               the rate the camera is adapted to, 25 upstream
-#                           (VideoCaptureInterfaceImpl.cpp 129, 131), set on
+#   video_fps               the rate the camera is adapted to, 30 upstream
+#                           (VideoCaptureInterfaceImpl.cpp, kMaxCaptureFramerate), set on
 #                           the capture when the call takes the camera, as on
 #                           iOS (1-60). It acts on macOS only: there
 #                           adaptVideoSource drops frames of the 30 the camera
@@ -4081,15 +4186,6 @@ TGCALLS_SCREEN_WINDOWS_LINUX = TGCALLS + "/tgcalls/platform/tdesktop/VideoCaptur
 TGCALLS_SCREEN_MACOS = TGCALLS + "/tgcalls/platform/darwin/DesktopSharingCapturer.mm"
 CALLS_CALL = SOURCES + "/calls/calls_call.cpp"
 CALL_PARAMETERS_EDITS = (
-    (CALLS_CALL,
-     "\t\t\t.maxApiLayer = protocol.vmax_layer().v,\n\t\t},\n",
-     "\t\t\t.maxApiLayer = protocol.vmax_layer().v,\n"
-     "\t\t\t// pluma: the call's parameters from the server, which tgcalls\n"
-     "\t\t\t// reads (task 077); upstream does not pass them.\n"
-     "\t\t\t.customParameters = (call.vcustom_parameters()\n"
-     "\t\t\t\t? call.vcustom_parameters()->c_dataJSON().vdata().v.toStdString()\n"
-     "\t\t\t\t: std::string()),\n"
-     "\t\t},\n"),
     (TGCALLS_CUSTOM_PARAMETERS,
      "} // namespace tgcalls\n\n#endif\n",
      "// pluma: an integer key read against upstream's own value. An absent key, a\n"
@@ -4124,24 +4220,14 @@ CALL_PARAMETERS_EDITS = (
      "#include <random>\n#include <sstream>\n"
      "// pluma: the field trials, the noise suppression and the screen limits of a\n"
      "// call (task 077).\n"
-     "#include <cmath>\n"
-     "#include <cstring>\n"
      "#include <mutex>\n"
      "#include <set>\n"
-     "#include \"modules/audio_processing/include/audio_processing.h\"\n"
      "#include \"desktop_capturer/DesktopCaptureSourceHelper.h\"\n"
-     "\n"
-     "#ifndef USE_RNNOISE\n"
-     "#define USE_RNNOISE 1\n"
-     "#endif\n"
-     "\n"
-     "#if USE_RNNOISE\n"
-     "#include \"rnnoise.h\"\n"
-     "#endif\n"),
+     "#include \"group/GroupAudioCapturePostProcessor.h\"\n"),
     (TGCALLS_V2,
-     "class OutgoingAudioChannel : public sigslot::has_slots<> {\n",
+     "class OutgoingAudioChannel {\n",
      "// pluma: WebRTC keeps the pointer to the field trial string it is given\n"
-     "// (field_trial::InitFieldTrialsFromString) and reads it until the next\n"
+     "// (DeprecatedGlobalFieldTrials::Set) and reads it until the next\n"
      "// call replaces it, which may come from another engine. Each distinct\n"
      "// string a call builds therefore stays allocated for the life of the\n"
      "// process; the server sends a few distinct values at most.\n"
@@ -4153,44 +4239,30 @@ CALL_PARAMETERS_EDITS = (
      "}\n"
      "\n"
      "#if USE_RNNOISE\n"
-     "// pluma: RNNoise on the captured voice, as group calls run it\n"
-     "// (group/GroupInstanceCustomImpl.cpp, AudioCapturePostProcessor), when\n"
-     "// the server asks for it with audio_rnnoise (task 077); the classic\n"
-     "// noise suppressor stays on before it, as there. RNNoise takes 10 ms at\n"
-     "// 48 kHz, the rate the capture is processed at for Opus; a buffer of\n"
-     "// another size or with more channels passes unchanged.\n"
+     "// pluma: RNNoise on the captured voice when the server asks for it with\n"
+     "// audio_rnnoise (task 077), by the processor group calls run it in; the\n"
+     "// classic noise suppressor stays on before it, as there. Upstream's own\n"
+     "// processor of a call follows: it adds the sound of a shared screen.\n"
      "class RnnoiseCapturePostProcessor : public webrtc::CustomProcessing {\n"
      "public:\n"
-     "    RnnoiseCapturePostProcessor() :\n"
-     "    _denoiseState(rnnoise_create(nullptr)),\n"
-     "    _frameSamples(rnnoise_get_frame_size()) {\n"
-     "    }\n"
-     "\n"
-     "    ~RnnoiseCapturePostProcessor() override {\n"
-     "        if (_denoiseState) {\n"
-     "            rnnoise_destroy(_denoiseState);\n"
-     "        }\n"
+     "    explicit RnnoiseCapturePostProcessor(std::unique_ptr<webrtc::CustomProcessing> next) :\n"
+     "    _denoise(std::make_unique<AudioCapturePostProcessor>(\n"
+     "        [](GroupLevelValue const &) {},\n"
+     "        std::make_shared<NoiseSuppressionConfiguration>(true),\n"
+     "        nullptr,\n"
+     "        nullptr)),\n"
+     "    _next(std::move(next)) {\n"
      "    }\n"
      "\n"
      "private:\n"
      "    void Initialize(int sample_rate_hz, int num_channels) override {\n"
+     "        _denoise->Initialize(sample_rate_hz, num_channels);\n"
+     "        _next->Initialize(sample_rate_hz, num_channels);\n"
      "    }\n"
      "\n"
      "    void Process(webrtc::AudioBuffer *buffer) override {\n"
-     "        if (!buffer || !_denoiseState || buffer->num_channels() != 1 || buffer->num_frames() != _frameSamples.size()) {\n"
-     "            return;\n"
-     "        }\n"
-     "        float *samples = buffer->channels()[0];\n"
-     "        float peak = 0.0f;\n"
-     "        for (size_t i = 0; i < _frameSamples.size(); i++) {\n"
-     "            peak = std::max(std::fabs(samples[i]), peak);\n"
-     "        }\n"
-     "        // Silence is left alone, as in group calls.\n"
-     "        if (peak < 0.01f) {\n"
-     "            return;\n"
-     "        }\n"
-     "        rnnoise_process_frame(_denoiseState, _frameSamples.data(), samples);\n"
-     "        std::memcpy(samples, _frameSamples.data(), _frameSamples.size() * sizeof(float));\n"
+     "        _denoise->Process(buffer);\n"
+     "        _next->Process(buffer);\n"
      "    }\n"
      "\n"
      "    std::string ToString() const override {\n"
@@ -4200,20 +4272,20 @@ CALL_PARAMETERS_EDITS = (
      "    void SetRuntimeSetting(webrtc::AudioProcessing::RuntimeSetting setting) override {\n"
      "    }\n"
      "\n"
-     "    DenoiseState *_denoiseState = nullptr;\n"
-     "    std::vector<float> _frameSamples;\n"
+     "    std::unique_ptr<webrtc::CustomProcessing> _denoise;\n"
+     "    std::unique_ptr<webrtc::CustomProcessing> _next;\n"
      "};\n"
      "#endif\n"
      "\n"
-     "class OutgoingAudioChannel : public sigslot::has_slots<> {\n"),
+     "class OutgoingAudioChannel {\n"),
     (TGCALLS_V2,
      "        std::shared_ptr<Threads> threads\n    ) :\n    _threads(threads),\n    _ssrc(mediaContent.ssrc),\n    _call(call),\n",
      "        std::shared_ptr<Threads> threads,\n"
      "        int packetTimeMs // pluma: the Opus packet time, upstream 60 ms\n"
      "    ) :\n    _threads(threads),\n    _ssrc(mediaContent.ssrc),\n    _call(call),\n"),
     (TGCALLS_V2,
-     "                codec.SetParam(cricket::kCodecParamPTime, 60);\n",
-     "                codec.SetParam(cricket::kCodecParamPTime, packetTimeMs); // pluma: upstream 60\n"),
+     "                codec.SetParam(webrtc::kCodecParamPTime, 60);\n",
+     "                codec.SetParam(webrtc::kCodecParamPTime, packetTimeMs); // pluma: upstream 60\n"),
     (TGCALLS_V2,
      "        std::function<void(float)> onAudioLevelUpdated,\n        std::shared_ptr<Threads> threads) :\n",
      "        std::function<void(float)> onAudioLevelUpdated,\n"
@@ -4223,8 +4295,7 @@ CALL_PARAMETERS_EDITS = (
      "        audioOptions.audio_jitter_buffer_min_delay_ms = 50;\n",
      "        audioOptions.audio_jitter_buffer_min_delay_ms = jitterBufferMinDelayMs; // pluma: upstream 50\n"),
     (TGCALLS_V2,
-     "        webrtc::field_trial::InitFieldTrialsFromString(\n"
-     "            \"WebRTC-DataChannel-Dcsctp/Enabled/\"\n"
+     "        webrtc::DeprecatedGlobalFieldTrials::Set(\n"
      "            \"WebRTC-Audio-MinimizeResamplingOnMobile/Enabled/\"\n"
      "            \"WebRTC-Audio-iOS-Holding/Enabled/\"\n"
      "            \"WebRTC-IceFieldTrials/skip_relay_to_non_relay_connections:true/\"\n"
@@ -4268,7 +4339,6 @@ CALL_PARAMETERS_EDITS = (
      "        SetCallScreenCaptureLimits(this, screenMaxSidePx, screenFps);\n"
      "\n"
      "        std::string fieldTrials =\n"
-     "            \"WebRTC-DataChannel-Dcsctp/Enabled/\"\n"
      "            \"WebRTC-Audio-MinimizeResamplingOnMobile/Enabled/\"\n"
      "            \"WebRTC-Audio-iOS-Holding/Enabled/\"\n"
      "            \"WebRTC-IceFieldTrials/skip_relay_to_non_relay_connections:true/\";\n"
@@ -4280,7 +4350,7 @@ CALL_PARAMETERS_EDITS = (
      "            fieldTrials += \"WebRTC-Audio-Allocation/min:\" + std::to_string(audioMinBitrateBps) + \"bps,max:\" "
      "+ std::to_string(_audioMaxBitrateBps) + \"bps/\";\n"
      "        }\n"
-     "        webrtc::field_trial::InitFieldTrialsFromString(PersistentFieldTrials(fieldTrials));\n"
+     "        webrtc::DeprecatedGlobalFieldTrials::Set(PersistentFieldTrials(fieldTrials));\n"
      "        RTC_LOG(LS_INFO) << \"Call quality: ptime \" << _audioPtimeMs << \" ms, audio \" << audioMinBitrateBps << \"-\" "
      "<< _audioMaxBitrateBps << \" bps, jitter floor \" << _audioJitterBufferMinDelayMs << \" ms, rnnoise \" "
      "<< _audioRnnoise << \", video \" << _videoMaxBitrateBps << \", screen \" << _screencastMaxBitrateBps "
@@ -4306,16 +4376,17 @@ CALL_PARAMETERS_EDITS = (
      "                            _audioJitterBufferMinDelayMs\n"
      "                        ));\n"),
     (TGCALLS_V2,
-     "        webrtc::AudioProcessingBuilder builder;\n"
-     "        peerConnectionFactoryDependencies.audio_processing = builder.Create();\n",
-     "        webrtc::AudioProcessingBuilder builder;\n"
+     "        audioProcessingBuilder.SetCapturePostProcessing(std::make_unique<AudioInjectionPostProcessor>("
+     "&_externalAudioSamples, &_externalAudioSamplesMutex));\n",
+     "        std::unique_ptr<webrtc::CustomProcessing> capturePostProcessor = std::make_unique<AudioInjectionPostProcessor>("
+     "&_externalAudioSamples, &_externalAudioSamplesMutex);\n"
      "#if USE_RNNOISE\n"
      "        // pluma: RNNoise on the captured voice when the server switches it on.\n"
      "        if (_audioRnnoise) {\n"
-     "            builder.SetCapturePostProcessing(std::make_unique<RnnoiseCapturePostProcessor>());\n"
+     "            capturePostProcessor = std::make_unique<RnnoiseCapturePostProcessor>(std::move(capturePostProcessor));\n"
      "        }\n"
      "#endif\n"
-     "        peerConnectionFactoryDependencies.audio_processing = builder.Create();\n"),
+     "        audioProcessingBuilder.SetCapturePostProcessing(std::move(capturePostProcessor));\n"),
     (TGCALLS_V2,
      "        if (_outgoingAudioChannel) {\n"
      "            _outgoingAudioChannel->setMaxBitrate(32 * 1024);\n"
@@ -4345,7 +4416,7 @@ CALL_PARAMETERS_EDITS = (
      "    int _videoMaxBitrateBps = 1000 * 1024;\n"
      "    int _screencastMaxBitrateBps = 0;\n"
      "    int _startBitrateBps = 0;\n"
-     "    int _videoFps = 0; // the capture's own adaptation, 25\n"),
+     "    int _videoFps = 0; // the capture's own adaptation, 30\n"),
     # The screen limits belong to the call that set them until it goes.
     (TGCALLS_V2,
      "    ~InstanceV2ImplInternal() {\n",
@@ -4356,7 +4427,7 @@ CALL_PARAMETERS_EDITS = (
      "                _videoCapture = videoCapture;\n                _screencastCapture = nullptr;\n",
      "                _videoCapture = videoCapture;\n"
      "                _screencastCapture = nullptr;\n"
-     "                // pluma: 25 upstream; phoneCall.custom_parameters may set it (task 077).\n"
+     "                // pluma: 30 upstream; phoneCall.custom_parameters may set it (task 077).\n"
      "                if (_videoFps != 0) {\n"
      "                    videoCaptureImpl->setAdaptationFramerate(_videoFps);\n"
      "                }\n"),
@@ -4367,7 +4438,7 @@ CALL_PARAMETERS_EDITS = (
     (TGCALLS_CAPTURE_HEADER,
      "    bool _isScreenCapture = false;\n",
      "    bool _isScreenCapture = false;\n"
-     "    int _adaptationFramerate = 25; // pluma: upstream's literal of updateAspectRateAdaptation (task 077)\n"),
+     "    int _adaptationFramerate = 0; // pluma: 0 is upstream's own rate, kMaxCaptureFramerate (task 077)\n"),
     (TGCALLS_CAPTURE,
      "void VideoCaptureInterfaceObject::setPreferredAspectRatio(float aspectRatio) {\n"
      "    _preferredAspectRatio = aspectRatio;\n"
@@ -4378,7 +4449,7 @@ CALL_PARAMETERS_EDITS = (
      "    updateAspectRateAdaptation();\n"
      "}\n"
      "\n"
-     "// pluma: the frame rate the camera is adapted to, 25 upstream (task 077).\n"
+     "// pluma: the frame rate the camera is adapted to, 30 upstream (task 077).\n"
      "void VideoCaptureInterfaceObject::setAdaptationFramerate(int framerate) {\n"
      "    if (_adaptationFramerate != framerate) {\n"
      "        _adaptationFramerate = framerate;\n"
@@ -4386,12 +4457,13 @@ CALL_PARAMETERS_EDITS = (
      "    }\n"
      "}\n"),
     (TGCALLS_CAPTURE,
-     "adaptVideoSource(_videoSource, (int)width, (int)height, 25);\n",
-     "adaptVideoSource(_videoSource, (int)width, (int)height, _adaptationFramerate);\n"),
+     "adaptVideoSource(_videoSource, (int)width, (int)height, kMaxCaptureFramerate);\n",
+     "adaptVideoSource(_videoSource, (int)width, (int)height, "
+     "_adaptationFramerate ? _adaptationFramerate : kMaxCaptureFramerate);\n"),
     (TGCALLS_CAPTURE,
-     "adaptVideoSource(_videoSource, _videoCapturerResolution.first, _videoCapturerResolution.second, 25);\n",
+     "adaptVideoSource(_videoSource, _videoCapturerResolution.first, _videoCapturerResolution.second, kMaxCaptureFramerate);\n",
      "adaptVideoSource(_videoSource, _videoCapturerResolution.first, _videoCapturerResolution.second, "
-     "_adaptationFramerate);\n"),
+     "_adaptationFramerate ? _adaptationFramerate : kMaxCaptureFramerate);\n"),
     # The screen limits of the private call in progress, read by the screen
     # capturers of calls on every frame.
     (TGCALLS_SCREEN_SOURCE,
@@ -4522,13 +4594,15 @@ CALL_PARAMETER_KEYS = ("audio_ptime_ms", "audio_max_bitrate_kbps", "audio_min_bi
 CALL_PARAMETERS_GUARDS = (
     (TGCALLS_V2, "kCodecParamPTime", 1),
     (TGCALLS_V2, "audio_jitter_buffer_min_delay_ms", 1),
-    (TGCALLS_V2, "InitFieldTrialsFromString(", 1),
+    (TGCALLS_V2, "DeprecatedGlobalFieldTrials::Set(", 1),
     (TGCALLS_V2, "->setMaxBitrate(", 3),
     (TGCALLS_V2, "SetCapturePostProcessing(", 1),
     (TGCALLS_V2, "bitrate_config", 1),
     (TGCALLS_V2, "new OutgoingAudioChannel(", 2),
     (TGCALLS_V2, "new IncomingV2AudioChannel(", 1),
     (CALLS_CALL, "tgcalls::Descriptor descriptor = {", 1),
+    (CALLS_CALL, "\t\t\t.customParameters = customParameters,\n", 1),
+    (CALLS_CALL, "call.vcustom_parameters()", 2),
     (TGCALLS_V2, "setAdaptationFramerate(", 1),
     (TGCALLS_V2, "SetCallScreenCaptureLimits(", 1),
     (TGCALLS_V2, "ClearCallScreenCaptureLimits(", 1),
@@ -4699,7 +4773,8 @@ def service_account_edited():
 #   KiB, which the server checks (E2E_STATUS_LIMITS). Upstream drops the
 #   result of every failed decryption (tde2e_api.cpp 91-100). No key,
 #   nonce, emoji or byte of a frame is in it (E2E_STATUS_FIELDS lists every
-#   field). tgcalls gains GroupInstanceCustomImpl::sendE2EStatus.
+#   field). tgcalls gains GroupInstanceInterface::sendE2EStatus, in both of
+#   its engines.
 # - No recording: the server does not record a call, which it cannot hear
 #   (phone.toggleGroupCallRecord is not served, ADR 0060 §4), so the menu
 #   of a call never offers it (calls_group_menu.cpp 510-512, 541-577); a
@@ -4739,6 +4814,9 @@ TDE2E_API = SOURCES + "/tde2e/tde2e_api.cpp"
 TDE2E_API_H = SOURCES + "/tde2e/tde2e_api.h"
 TGCALLS_GROUP = TGCALLS + "/tgcalls/group/GroupInstanceCustomImpl.cpp"
 TGCALLS_GROUP_H = TGCALLS + "/tgcalls/group/GroupInstanceCustomImpl.h"
+TGCALLS_GROUP_INTERFACE = TGCALLS + "/tgcalls/group/GroupInstanceImpl.h"
+TGCALLS_GROUP_REFERENCE = TGCALLS + "/tgcalls/group/GroupInstanceReferenceImpl.cpp"
+TGCALLS_GROUP_REFERENCE_H = TGCALLS + "/tgcalls/group/GroupInstanceReferenceImpl.h"
 
 # The built-in English, after this entry; other languages come from the
 # server's language pack of tdesktop.
@@ -5237,9 +5315,8 @@ GROUP_CALLS_E2E_EDITS = (
      "\t\t\t&st::menuIconReschedule);\n"
      "\t\t// pluma: no \"Stream with...\": no RTMP (task 094).\n"),
     (CALLS_INSTANCE,
-     ", _chooseJoinAs(std::make_unique<Group::ChooseJoinAsProcess>())\n"
-     ", _startWithRtmp(std::make_unique<Group::StartRtmpProcess>()) {\n",
-     ", _chooseJoinAs(std::make_unique<Group::ChooseJoinAsProcess>()) {\n"),
+     ", _startWithRtmp(std::make_unique<Group::StartRtmpProcess>())\n",
+     ""),
     (CALLS_INSTANCE,
      "void Instance::showStartWithRtmp(\n"
      "\t\tstd::shared_ptr<Ui::Show> show,\n"
@@ -5694,25 +5771,6 @@ GROUP_CALLS_E2E_EDITS = (
      "\tsetId({ uint64(id.value()) });\n"
      "\t_appliedBlock0 = StoredBlockPrefix(last.data); // pluma: task 094\n"),
     (TDE2E_API,
-     "\t\t\t\tconst auto result = tde2e_api::call_apply_block(\n"
-     "\t\t\t\t\tlibId(),\n"
-     "\t\t\t\t\tslice);\n"
-     "\t\t\t\tif (!result.is_ok()) {\n"
-     "\t\t\t\t\tLOG_AND_FAIL(result.error(), CallFailure::Unknown);\n"
-     "\t\t\t\t\treturn;\n"
-     "\t\t\t\t}\n"
-     "\t\t\t\t_participantsSet = ParseParticipantsSet(result.value());\n",
-     "\t\t\t\tconst auto result = tde2e_api::call_apply_block(\n"
-     "\t\t\t\t\tlibId(),\n"
-     "\t\t\t\t\tslice);\n"
-     "\t\t\t\tif (!result.is_ok()) {\n"
-     "\t\t\t\t\tLOG_AND_FAIL(result.error(), CallFailure::Unknown);\n"
-     "\t\t\t\t\treturn;\n"
-     "\t\t\t\t}\n"
-     "\t\t\t\t// pluma: task 094.\n"
-     "\t\t\t\t_appliedBlock0 = StoredBlockPrefix(waiting.begin()->second.data);\n"
-     "\t\t\t\t_participantsSet = ParseParticipantsSet(result.value());\n"),
-    (TDE2E_API,
      "\tExpects(subchain >= 0 && subchain < kSubChainsCount);\n"
      "\n"
      "\tif (!subchain && !blocks.empty() && indexAfterLast > _lastBlock0Height) {\n",
@@ -5848,7 +5906,48 @@ GROUP_CALLS_E2E_EDITS = (
      "\t}\n"
      "\treturn result;\n"
      "}\n"),
-    # tgcalls sends the report over its data channel to the SFU.
+    # tgcalls sends the report over its data channel to the SFU, by either of
+    # its engines of group calls (calls_group_engine.cpp): the one on WebRTC's
+    # PeerConnection, or the older one with tdesktop_voip_legacy_calls of the
+    # app config.
+    (TGCALLS_GROUP_INTERFACE,
+     "    virtual void internal_addCustomNetworkEvent(bool isRemoteConnected) = 0;\n",
+     "    virtual void internal_addCustomNetworkEvent(bool isRemoteConnected) = 0;\n"
+     "\n"
+     "    // pluma: a status report of the call's end-to-end key to the SFU over\n"
+     "    // the data channel, made only while it is open (task 094).\n"
+     "    virtual void sendE2EStatus(std::function<std::string()> makeReport) = 0;\n"),
+    (TGCALLS_GROUP_REFERENCE_H,
+     "    void internal_addCustomNetworkEvent(bool isRemoteConnected) override;\n",
+     "    void internal_addCustomNetworkEvent(bool isRemoteConnected) override;\n"
+     "    void sendE2EStatus(std::function<std::string()> makeReport) override; // pluma: task 094\n"),
+    (TGCALLS_GROUP_REFERENCE,
+     "    void internal_addCustomNetworkEvent(bool) {}\n",
+     "    void internal_addCustomNetworkEvent(bool) {}\n"
+     "\n"
+     "    // pluma: the status report of the end-to-end key (task 094, ADR 0060\n"
+     "    // §5). It is made only while the data channel is open: the frames it\n"
+     "    // counts stay for the next one otherwise.\n"
+     "    void sendE2EStatus(std::function<std::string()> const &makeReport) {\n"
+     "        if (!_dataChannel || !_isDataChannelOpen) {\n"
+     "            return;\n"
+     "        }\n"
+     "        const auto report = makeReport();\n"
+     "        if (report.empty()) {\n"
+     "            return;\n"
+     "        }\n"
+     "        _dataChannel->Send(webrtc::DataBuffer(webrtc::CopyOnWriteBuffer(std::span<const uint8_t>("
+     "reinterpret_cast<const uint8_t *>(report.data()), report.size())), false));\n"
+     "    }\n"),
+    (TGCALLS_GROUP_REFERENCE,
+     "void GroupInstanceReferenceImpl::internal_addCustomNetworkEvent(bool) {}\n",
+     "void GroupInstanceReferenceImpl::internal_addCustomNetworkEvent(bool) {}\n"
+     "\n"
+     "void GroupInstanceReferenceImpl::sendE2EStatus(std::function<std::string()> makeReport) {\n"
+     "    _internal->perform([makeReport = std::move(makeReport)](GroupInstanceReferenceInternal *unwrapped) {\n"
+     "        unwrapped->sendE2EStatus(makeReport);\n"
+     "    });\n"
+     "}\n"),
     (TGCALLS_GROUP_H,
      "    void internal_addCustomNetworkEvent(bool isRemoteConnected);\n"
      "\n"
@@ -5940,7 +6039,7 @@ GROUP_CALLS_E2E_GUARDS = (
     # A rejoin with a new key goes by the rules (scheduleE2ERejoin); the
     # rejoins left are those of the transport and of membership.
     (GROUP_CALL, "scheduleE2ERejoin(", 7),
-    (GROUP_CALL, "startRejoin();", 9),
+    (GROUP_CALL, "startRejoin();", 7),
     # The report goes over the main connection alone.
     (GROUP_CALL, "sendE2EStatus(", 3),
     (GROUP_CALL, "_instance->sendE2EStatus(", 1),
@@ -7132,7 +7231,7 @@ CDN_HTTPS_EDITS = (
     (DOWNLOAD_MANAGER,
      "\t\t\tLOG((\"API Error: Wrong cdnFileHash for offset %1.\"\n"
      "\t\t\t\t).arg(uncheckedData.offset));\n"
-     "\t\t\tcancelOnFail();\n"
+     "\t\t\tfailFinishedRequest(requestData, true);\n"
      "\t\t\treturn;\n",
      "\t\t\tLOG((\"API Error: Wrong cdnFileHash for offset %1.\"\n"
      "\t\t\t\t).arg(uncheckedData.offset));\n"
@@ -7141,20 +7240,20 @@ CDN_HTTPS_EDITS = (
      "\t\t\t\t// asked for may be in the file already (task 107).\n"
      "\t\t\t\tfallBackToMaster(uncheckedData);\n"
      "\t\t\t} else {\n"
-     "\t\t\t\tcancelOnFail();\n"
+     "\t\t\t\tfailFinishedRequest(requestData, true);\n"
      "\t\t\t}\n"
      "\t\t\treturn;\n"),
     (DOWNLOAD_MANAGER,
      "\t\t\t\"after getCdnFileHashes request.\"\n"
      "\t\t\t).arg(requestData.offset));\n"
-     "\t\tcancelOnFail();\n"
+     "\t\tfailFinishedRequest(requestData, true);\n"
      "\t\treturn;\n",
      "\t\t\t\"after getCdnFileHashes request.\"\n"
      "\t\t\t).arg(requestData.offset));\n"
      "\t\tif (!_cdnHttpsUrl.isEmpty()) {\n"
      "\t\t\tfallBackToMaster(requestData); // pluma: task 107\n"
      "\t\t} else {\n"
-     "\t\t\tcancelOnFail();\n"
+     "\t\t\tfailFinishedRequest(requestData, true);\n"
      "\t\t}\n"
      "\t\treturn;\n"),
     (DOWNLOAD_MANAGER,
@@ -7227,11 +7326,13 @@ CDN_HTTPS_EDITS = (
      "\t\t\tconst auto requestId = _sentRequests.begin()->first;\n"
      "\t\t\tabortRequest(requestId); // pluma: an HTTPS request too (task 107)\n"),
     (DOWNLOAD_MANAGER,
-     "\tmakeRequest(requestData);\n"
+     "\t\t_owner->checkSendNextAfterSuccess(this->dcId());\n"
+     "\t}\n"
      "}\n"
      "\n"
      "} // namespace Storage\n",
-     "\tmakeRequest(requestData);\n"
+     "\t\t_owner->checkSendNextAfterSuccess(this->dcId());\n"
+     "\t}\n"
      "}\n"
      "\n"
      "// pluma: the HTTPS CDN (task 107).\n"
@@ -7380,13 +7481,13 @@ CDN_HTTPS_EDITS = (
     # The loader's QNetworkAccessManager brings QtNetwork's DNS lookups into
     # the static Windows link, and they need the system's dnsapi.
     (CMAKE_APP,
-     "        target_link_libraries(Telegram PRIVATE desktop-app::win_directx_helper)\n"
-     "    endif()\n",
-     "        target_link_libraries(Telegram PRIVATE desktop-app::win_directx_helper)\n"
-     "    endif()\n"
-     "\n"
+     "    if (DESKTOP_APP_WIN7_BASELINE)\n"
+     "        target_link_libraries(Telegram PRIVATE desktop-app::win_directx_helper)\n",
      "    # pluma: QtNetwork's DNS lookups of the HTTPS CDN loader (task 107).\n"
-     "    target_link_libraries(Telegram PRIVATE dnsapi)\n"),
+     "    target_link_libraries(Telegram PRIVATE dnsapi)\n"
+     "\n"
+     "    if (DESKTOP_APP_WIN7_BASELINE)\n"
+     "        target_link_libraries(Telegram PRIVATE desktop-app::win_directx_helper)\n"),
 )
 
 # What the edits leave, each exactly so many times: another request for
@@ -8242,8 +8343,8 @@ EDGE_EDITS = (
      "constexpr auto kDirectFreezesToEdges = 2;\n"
      "constexpr auto kDirectFreezeRow = 10 * 60 * crl::time(1000);\n"),
     (SESSION_PRIVATE,
-     ", _sessionData(std::move(data)) {\n",
-     ", _sessionData(std::move(data))\n"
+     ", _reInitGeneration(_sessionData->reInitGeneration()) {\n",
+     ", _reInitGeneration(_sessionData->reInitGeneration())\n"
      "// pluma: the freezes of the direct path (task 109).\n"
      ", _directSilenceTimer(thread, [=] { directSilenceFailed(); }) {\n"),
     (SESSION_PRIVATE,
@@ -8334,9 +8435,9 @@ EDGE_EDITS = (
      "\t}\n"
      "\tif (_testConnections.empty()) {\n"),
     (SESSION_PRIVATE,
-     "void SessionPrivate::onSentSome(uint64 size) {\n"
+     "void SessionPrivate::onSentSome(uint64 size, bool behindUnanswered) {\n"
      "\tif (!_waitForReceivedTimer.isActive()) {\n",
-     "void SessionPrivate::onSentSome(uint64 size) {\n"
+     "void SessionPrivate::onSentSome(uint64 size, bool behindUnanswered) {\n"
      "\t// pluma: on a direct connection, while the edges wait behind it (task\n"
      "\t// 109), the time without a byte back starts with this request.\n"
      "\tif (_connection\n"
@@ -8979,8 +9080,6 @@ def paths_edited():
 # runs only with one. No other source names api.mapbox.com (MAPBOX_HOSTS).
 LOCATION_PICKER = SOURCES + "/ui/controls/location_picker.cpp"
 LOCATION_PICKER_H = SOURCES + "/ui/controls/location_picker.h"
-BOT_ATTACH_WEB_VIEW = SOURCES + "/inline_bots/bot_attach_web_view.cpp"
-IV_EDITOR_SESSION = SOURCES + "/iv/editor/iv_editor_session.cpp"
 CREATE_POLL_BOX = SOURCES + "/boxes/create_poll_box.cpp"
 BUSINESS_LOCATION = SOURCES + "/settings/business/settings_location.cpp"
 GEO_LOCATION = SOURCES + "/core/current_geo_location.cpp"
@@ -9114,10 +9213,8 @@ LOCATION_PICKER_EDITS = (
      "\tQString geoToken;\n"
      "\tstd::vector<QString> mapsStyles; // pluma: pluma_maps_styles (task 112)\n"
      "};\n"),
-    (BOT_ATTACH_WEB_VIEW,
-     "\t\t.geoToken = map[u\"geo\"_q],\n\t};\n",
-     "\t\t.geoToken = map[u\"geo\"_q],\n" + maps_styles_item("\t\t") + "\t};\n"),
-    (IV_EDITOR_SESSION,
+    # Ui::ResolveMapsConfig, the config of chats, stories and the rich editor.
+    (LOCATION_PICKER,
      "\t\t.geoToken = map[u\"geo\"_q],\n\t};\n",
      "\t\t.geoToken = map[u\"geo\"_q],\n" + maps_styles_item("\t\t") + "\t};\n"),
     (CREATE_POLL_BOX,
@@ -9135,8 +9232,7 @@ LOCATION_PICKER_EDITS = (
 # the styles (LOCATION_PICKER_EDITS), the poll's menu checks Available()
 # alone. Another one stops the patch until it is read.
 MAPS_CONFIG_PLACES = {
-    BOT_ATTACH_WEB_VIEW: 1,
-    IV_EDITOR_SESSION: 1,
+    LOCATION_PICKER: 1,
     CREATE_POLL_BOX: 2,
     BUSINESS_LOCATION: 1,
 }
@@ -9167,7 +9263,7 @@ def maplibre_files():
 
 def maplibre_picker(tree):
     if sha256_hex(tree.read_bytes(PICKER_JS)) != PICKER_JS_UPSTREAM:
-        raise PatchError(f"{PICKER_JS}: not the page of tdesktop 7.4.1; read it again for the picker on MapLibre (task 112)")
+        raise PatchError(f"{PICKER_JS}: not the page of tdesktop 7.5.0; read it again for the picker on MapLibre (task 112)")
     files = maplibre_files()
     for rel in files:
         if rel != PICKER_JS and (tree.root / rel).exists():
@@ -9683,7 +9779,7 @@ MENTION_ALL_STRINGS = {
     "lng_pluma_mention_all_right": "Mention Everyone (@all)",
     "lng_pluma_mention_all_forbidden": "Only admins can mention everyone in this group.",
 }
-# The constructor of layer 233 and Pluma's flags on it (the server's
+# The constructor of layer 236 and Pluma's flags on it (the server's
 # tools/tllayergen/schema/pluma.tl). A flag "?true" takes no bytes and is
 # not in the constructor's id (generate_tl.py of lib_tl drops it from the
 # line it hashes), so an app without them reads the same bytes.
@@ -10110,7 +10206,7 @@ LANG_KEYS = SOURCES + "/lang/lang_keys.cpp"
 LANG_INSTANCE = SOURCES + "/lang/lang_instance.cpp"
 PASSPORT_FORM = SOURCES + "/passport/passport_form_controller.cpp"
 CHECKOUT_PROCESS = SOURCES + "/payments/payments_checkout_process.cpp"
-CREDITS_GRAPHICS = SOURCES + "/settings/settings_credits_graphics.cpp"
+MTP_RESPONSE_H = SOURCES + "/mtproto/mtproto_response.h"
 SESSION_CONTROLLER = SOURCES + "/window/window_session_controller.cpp"
 STARREF_COMMON = SOURCES + "/info/bot/starref/info_bot_starref_common.cpp"
 STARREF_JOIN = SOURCES + "/info/bot/starref/info_bot_starref_join_widget.cpp"
@@ -10327,8 +10423,17 @@ ERROR_TEXT_EDITS = (
     # alone, which goes to the log.
     (CHECKOUT_PROCESS, '\t\t\tshowToast({ "Error: " + id + ". Your card has not been billed." });\n',
      '\t\t\tLOG(("Payments Error: %1").arg(id)); // pluma: not to the user (task 118)\n', 1),
-    (CREDITS_GRAPHICS, "\t\t\tMTP::ShowErrorFallback(show, error);\n",
-     "\t\t\tshow->showToast(Lang::ErrorText(error.type())); // pluma: task 118\n", 1),
+    # MTP::ShowErrorFallback, which any request's fail may call.
+    (MTP_RESPONSE_H, "#include \"base/flat_set.h\"\n\nclass QDebug;\n",
+     "#include \"base/flat_set.h\"\n"
+     "\n"
+     "namespace Lang {\n"
+     "[[nodiscard]] QString ErrorText(const QString &error); // pluma: task 118\n"
+     "} // namespace Lang\n"
+     "\n"
+     "class QDebug;\n", 1),
+    (MTP_RESPONSE_H, "\t\tshow->showToast(error.type());\n",
+     "\t\tshow->showToast(Lang::ErrorText(error.type())); // pluma: task 118\n", 1),
 )
 # A UI call whose argument has the code of an error not wrapped in
 # Lang::ErrorText (verify_error_texts). The sources that compare codes pass
@@ -10336,9 +10441,6 @@ ERROR_TEXT_EDITS = (
 ERROR_TEXT_SINK = re.compile(r"\b(?:showToast|Toast::Show|showError|showPhoneError|showCodeError|"
                              r"showCriticalError|MakeInformBox|showServerError)\(")
 ERROR_TEXT_RAW = re.compile(r"(?<!ErrorText\()(?<![=!]= )\b\w+\.type\(\)(?!\s*[=!]=)|\"(?:Error|Failed): \"")
-# What stays: MTP::ShowErrorFallback, which nothing calls (it would show the
-# code; the header is the MTProto library's, without the language pack).
-ERROR_TEXT_KEPT = {SOURCES + "/mtproto/mtproto_response.h": 1}
 
 
 def ui_call_args(text):
@@ -10395,19 +10497,10 @@ def verify_error_texts(tree):
         text = tree.read(rel)
         if text.count(new) < count or old in text:
             raise PatchError(f"{rel}: the edit of task 118 is not there")
-    found = {}
     for rel in tree.sources():
-        text = tree.scan(rel)
-        raw = sum(1 for args in ui_call_args(text) if ERROR_TEXT_RAW.search(args))
+        raw = sum(1 for args in ui_call_args(tree.scan(rel)) if ERROR_TEXT_RAW.search(args))
         if raw:
-            found[rel] = raw
-    for rel in sorted(set(found) | set(ERROR_TEXT_KEPT)):
-        if found.get(rel) != ERROR_TEXT_KEPT.get(rel):
-            raise PatchError(f"{rel}: places that show the code of an error: {found.get(rel, 0)}, "
-                             f"expected {ERROR_TEXT_KEPT.get(rel, 0)} (task 118)")
-    for rel in tree.sources():
-        if rel != SOURCES + "/mtproto/mtproto_response.h" and "ShowErrorFallback(" in tree.scan(rel):
-            raise PatchError(f"{rel}: MTP::ShowErrorFallback shows the code of an error (task 118)")
+            raise PatchError(f"{rel}: places that show the code of an error: {raw} (task 118)")
 
 
 def error_texts_edited():
