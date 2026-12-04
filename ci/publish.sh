@@ -9,8 +9,9 @@
 # made, signed and notarized): the site offers it for a first install. From it
 # the update package is packed (ci/pack_update.py) and signed with Pluma's key:
 # Pluma.app of the DMG on macOS, universal; Telegram.exe and Updater.exe on Windows,
-# x64; Telegram and Updater on Linux, x64. The binary goes under upstream's
-# name, which the Updater renames to the installed one.
+# x64; Telegram and Updater on Linux, x64; with the widget helper, as ci/package.sh
+# packs it. The binary goes under upstream's name, which the Updater renames to
+# the installed one.
 #
 # The format of the package is in release/update-format: v1 (the RSA key of
 # the apps up to 7.0.9) for the one release that carries installed apps to the
@@ -101,7 +102,8 @@ linux)
 	cp -p "$work/unpacked/$app/$app" "$work/package/Telegram"
 	cp -p "$work/unpacked/$app/Updater" "$work/package/Updater"
 	update=tlinuxupd$build
-	paths=("$work/package/Telegram" "$work/package/Updater")
+	cp -pR "$work/unpacked/$app/TelegramHelpers" "$work/package/TelegramHelpers"
+	paths=("$work/package/Telegram" "$work/package/Updater" "$work/package/TelegramHelpers")
 	;;
 windows)
 	arch=x64
@@ -109,7 +111,8 @@ windows)
 	cp "$work/unpacked/$app/$app.exe" "$work/package/Telegram.exe"
 	cp "$work/unpacked/$app/Updater.exe" "$work/package/Updater.exe"
 	update=tx64upd$build
-	paths=("$work/package/Telegram.exe" "$work/package/Updater.exe")
+	cp -R "$work/unpacked/$app/modules" "$work/package/modules"
+	paths=("$work/package/Telegram.exe" "$work/package/Updater.exe" "$work/package/modules")
 	;;
 macos)
 	# One universal app serves Intel and Apple processors (tmacupd serves

@@ -5,6 +5,7 @@ import subprocess
 import tarfile
 import tempfile
 import unittest
+import zipfile
 
 import ed25519
 from pack_update_test import keypair, update_keys_dir
@@ -72,7 +73,7 @@ class PublishMacosTest(unittest.TestCase):
         self.log = self.d / "log"
         self.log.touch()
         self.env = dict(os.environ, PATH=f"{bin_}{os.pathsep}{os.environ['PATH']}", FAKE_LOG=str(self.log),
-                        BUILD_NUMBER="41", PLUMA_UPDATE_KEY_FILE=str(self.key),
+                        BUILD_NUMBER="41", PLUMA_UPDATE_FORMAT="v1", PLUMA_UPDATE_KEY_FILE=str(self.key),
                         PLUMA_UPDATE_PUBLIC_KEY=str(self.public), RELEASES_UPLOAD_TOKEN="token",
                         PLUMA_RELEASES_URL="https://pluma.example", RUNNER_TEMP=str(self.d))
 
@@ -111,6 +112,36 @@ class PublishMacosTest(unittest.TestCase):
         self.assertEqual(run.returncode, 0, run.stderr)
         curl = next(c for c in self.calls() if c.startswith("curl "))
         self.assertIn(";filename=tmacupd41", curl)
+
+    def test_widget_helper(self):
+        # The packages of Linux and Windows carry the helper of bots' HTML
+        # widgets in the folder the app looks for it in.
+        for os_name, files in (("linux", ("Telegram", "Updater", "TelegramHelpers/TelegramWidgetHelper")),
+                               ("windows", ("Telegram.exe", "Updater.exe", "modules/x64/TelegramWidgetHelper.exe",
+                                            "modules/x64/d3d/d3dcompiler_47.dll"))):
+            with self.subTest(os=os_name):
+                app = self.d / os_name / "Pluma"
+                for name in files:
+                    f = app / name.replace("Telegram", "Pluma", 1) if "/" not in name else app / name
+                    f.parent.mkdir(parents=True, exist_ok=True)
+                    f.write_text(name)
+                if os_name == "linux":
+                    installer = self.d / f"pluma-desktop-{VERSION}-linux.tar.xz"
+                    with tarfile.open(installer, "w:xz") as t:
+                        t.add(app, arcname="Pluma")
+                else:
+                    installer = self.d / f"pluma-desktop-{VERSION}-windows.zip"
+                    with zipfile.ZipFile(installer, "w") as z:
+                        for name in app.rglob("*"):
+                            z.write(name, name.relative_to(app.parent))
+                run = subprocess.run(["bash", str(SCRIPT), os_name, str(installer)],
+                                     env=dict(self.env, PLUMA_UPDATE_FORMAT="v2",
+                                              PLUMA_UPDATE_KEY_V2_FILE=str(self.release_pem),
+                                              PLUMA_UPDATE_KEYS=str(self.update_keys)),
+                                     capture_output=True, text=True)
+                self.assertEqual(run.returncode, 0, run.stderr)
+                packed = run.stdout[run.stdout.index(" files: ") + 8:].splitlines()[0]
+                self.assertEqual(sorted(n.rstrip("*") for n in packed.split(", ")), sorted(files))
 
     def test_update_format(self):
         run = subprocess.run(["bash", str(SCRIPT), "macos", str(self.dmg)],
