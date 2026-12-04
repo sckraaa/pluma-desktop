@@ -627,6 +627,7 @@ DAMAGE = (
     (patch.PREPARE, "        mingw-w64-ucrt-x86_64-gperf ^\n", "        mingw-w64-x86_64-gperf ^\n"),
     (patch.PREPARE, '    if not "%SKIP_DUMPSYMS%"=="1" msbuild', '    if not "%SKIP_DUMP%"=="1" msbuild'),
     (patch.HELPER_CMAKE, "com.tdesktop.Telegram.WidgetHelper", "com.tdesktop.Telegram.Widgets"),
+    (patch.HELPER_CMAKE, "if (NOT DESKTOP_APP_SPECIAL_TARGET)", "if (DESKTOP_APP_USE_PACKAGED)"),
     (patch.HELPER_ENTITLEMENTS, "hardened-heap", "hardened-heaps"),
     (patch.HELP_LOGOUT[0], "\t\t\tst::logoutIconContactSupport,\n", "\t\t\tst::logoutIconSupport,\n"),
     # The macOS release variants: a Qt stage with another scope in between

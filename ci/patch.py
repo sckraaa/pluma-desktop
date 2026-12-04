@@ -98,6 +98,8 @@ PLIST = "Telegram/Telegram.plist"
 ENTITLEMENTS = "Telegram/Telegram/Telegram.entitlements"
 HELPER_ENTITLEMENTS = "Telegram/Telegram/TelegramWidgetHelperDirect.entitlements"
 HELPER_CMAKE = "Telegram/cmake/telegram_widget_helper.cmake"
+HELPER_BESIDE = ("        if (NOT DESKTOP_APP_SPECIAL_TARGET)\n            file(RELATIVE_PATH widget_helper_folder\n",
+                 "        if (FALSE) # pluma: beside the app\n            file(RELATIVE_PATH widget_helper_folder\n")
 DESKTOP_FILE = "lib/xdg/org.telegram.desktop.desktop"
 # Telegram's root key and manifest of its update packages (update system v2),
 # which Pluma's take the place of.
@@ -2918,6 +2920,10 @@ def patch(tree, c):
     # identifier; the app starts no other.
     tree.replace(HELPER_CMAKE, "    set(widget_helper_identifier com.tdesktop.Telegram.WidgetHelper)\n",
                  f"    set(widget_helper_identifier {c.app_id}.WidgetHelper)\n")
+    # On Linux the helper stands beside the app, which holds its digest, as in
+    # Telegram's own builds (DESKTOP_APP_SPECIAL_TARGET); the others look for
+    # it in a distribution's libexec, by its path alone.
+    tree.replace(HELPER_CMAKE, *HELPER_BESIDE)
     tree.replace(PLIST, "\t<key>CFBundleName</key>\n\t<string>@output_name@</string>\n",
                  f"\t<key>CFBundleName</key>\n\t<string>{name}</string>\n")
     tree.replace(PLIST, "\t<key>CFBundleGetInfoString</key>\n\t<string>Telegram Desktop messaging app</string>\n",
@@ -3067,7 +3073,7 @@ def verify(tree, c):
                         (WIN_SPECIFIC, ("Telegram.lnk",)),
                         (WIN_RC, ("Telegram FZ-LLC", "Telegram Desktop")),
                         (CMAKE_APP, ("com.tdesktop.Telegram",)),
-                        (HELPER_CMAKE, ("com.tdesktop",)),
+                        (HELPER_CMAKE, ("com.tdesktop", "NOT DESKTOP_APP_SPECIAL_TARGET")),
                         (PLIST, ("<string>tg</string>", "<string>tonsite</string>", "<string>ton</string>", "Telegram Desktop"))):
         text = tree.read(rel)
         for s in traces:
