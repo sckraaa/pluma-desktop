@@ -224,7 +224,7 @@ The job `release` of a build of `main` (one approval) hands the builds of the sy
 
 The format of the packages is in [`release/update-format`](release/update-format), `v1` or `v2`:
 - `v2` is the format the updater of 7.4.1 and later reads: the "TDUP" envelope signed by the Ed25519 release key of `config/update` (the secret `PLUMA_UPDATE_KEY_V2`).
-- `v1` is the RSA format of the apps up to 7.0.9, which still read it (the secret `PLUMA_UPDATE_KEY`). The new app refuses it, so `v1` is for one release only: the first build of 7.4.1 reaches the installed 7.0.9 apps in it, as their last update of that format. Change the file to `v2` right after that release, or new builds will not reach the apps that took it. An app that did not update in between has to be installed once more from the site.
+- `v1` is the RSA format of the apps up to 7.0.9, which still read it (the secret `PLUMA_UPDATE_KEY`). The new app refuses it, so `v1` is for one release only: the first build of 7.4.1 reaches the installed 7.0.9 apps in it, as their last update of that format. The file says `v2` since 7.5.0: a build in `v1` does not reach the apps that took 7.4.1. An app that did not update in between has to be installed once more from the site.
 
 Once, before the first build with the updater of 7.4.1:
 
