@@ -21,7 +21,11 @@
 # The app's signature is upstream's (Telegram/build/build.sh): the hardened runtime,
 # a secure timestamp and the entitlements of Telegram.entitlements, which
 # ci/macos.entitlements copies (ci/patch.py checks it): the microphone, the
-# camera, the location. From the environment:
+# camera, the location. The helper of bots' HTML widgets has an identifier and
+# entitlements of its own (ci/macos-widget-helper.entitlements, upstream's
+# TelegramWidgetHelperDirect.entitlements): the app starts it only with them
+# and with its own certificate (platform/mac/widget_helper_mac.mm). From the
+# environment:
 #   PLUMA_DEVELOPER_ID_P12       the Developer ID Application certificate and
 #                                its key, a PKCS#12 file (sign only)
 #   PLUMA_DEVELOPER_ID_PASSWORD  its password (sign only)
@@ -154,7 +158,14 @@ if [ "$step" = sign ]; then
 		echo "sign-macos: PLUMA_DEVELOPER_ID_P12 holds no valid Developer ID Application identity" >&2
 		exit 1
 	fi
+	# Every nested file with the app's entitlements first; then the widget
+	# helper with its own, and the app once more over the changed helper.
 	codesign --force --deep --timestamp --options runtime --entitlements ci/macos.entitlements \
+		--keychain "$keychain" --sign "$identity" "$app"
+	codesign --force --timestamp --options runtime --entitlements ci/macos-widget-helper.entitlements \
+		--identifier "$PLUMA_APP_ID.WidgetHelper" --keychain "$keychain" --sign "$identity" \
+		"$app/Contents/Helpers/TelegramWidgetHelper"
+	codesign --force --timestamp --options runtime --entitlements ci/macos.entitlements \
 		--keychain "$keychain" --sign "$identity" "$app"
 	codesign --verify --deep --strict "$app"
 

@@ -1,18 +1,25 @@
 #!/usr/bin/env bash
 # Packs the client built in $UPSTREAM_DIR (default ./upstream) into ./out:
 #   package.sh linux dev|server    pluma-desktop-<version>-linux[-dev].tar.xz:
-#                                  Pluma/Pluma, Pluma/Updater and
-#                                  Pluma/chat.pluma.desktop.desktop;
+#                                  Pluma/Pluma, Pluma/Updater, the helper of
+#                                  bots' HTML widgets in Pluma/TelegramHelpers
+#                                  and Pluma/chat.pluma.desktop.desktop;
 #   package.sh windows dev|server  pluma-desktop-<version>-windows[-dev].zip:
-#                                  Pluma/Pluma.exe and Pluma/Updater.exe;
+#                                  Pluma/Pluma.exe, Pluma/Updater.exe and
+#                                  Pluma/modules (that helper and ANGLE's
+#                                  d3dcompiler_47.dll);
 #   package.sh macos dev|server    pluma-desktop-<version>-macos[-dev].zip:
 #                                  Pluma.app with the Icon Composer icon of
 #                                  brand/Icon.icon, signed ad hoc, with the
-#                                  Updater in Contents/Frameworks.
+#                                  Updater in Contents/Frameworks and the
+#                                  widget helper in Contents/Helpers.
 # The Updater, next to the app, installs the update packages the app
 # downloads (task 054 of the server repository).
 # The executables keep the upstream's names inside the build and get Pluma's
-# here. Each file comes with its SHA-256.
+# here, except for the widget helper: the app looks for it by upstream's name
+# and starts it only while it is the file it was built with (its SHA-256 on
+# Linux, its Authenticode digest on Windows, its code signature on macOS), so
+# nothing here may change it. Each file comes with its SHA-256.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 . ./upstream.env
@@ -47,6 +54,8 @@ linux)
 	mkdir "$work/$app"
 	cp "$out/Telegram" "$work/$app/$app"
 	cp "$out/Updater" "$work/$app/Updater"
+	mkdir "$work/$app/TelegramHelpers"
+	cp -p "$out/TelegramHelpers/TelegramWidgetHelper" "$work/$app/TelegramHelpers/"
 	cp "$dir/lib/xdg/org.telegram.desktop.desktop" "$work/$app/$PLUMA_APP_ID.desktop"
 	file=$name.tar.xz
 	tar -C "$work" -cJf "out/$file" "$app"
@@ -55,6 +64,11 @@ windows)
 	mkdir "$work/$app"
 	cp "$out/Telegram.exe" "$work/$app/$app.exe"
 	cp "$out/Updater.exe" "$work/$app/Updater.exe"
+	# As upstream packs them (Telegram/build/build.bat).
+	for f in modules/x64/TelegramWidgetHelper.exe modules/x64/d3d/d3dcompiler_47.dll; do
+		mkdir -p "$work/$app/$(dirname "$f")"
+		cp "$out/$f" "$work/$app/$f"
+	done
 	file=$name.zip
 	$python -I -c 'import shutil, sys; shutil.make_archive(sys.argv[1], "zip", sys.argv[2], sys.argv[3])' \
 		"out/$name" "$work" "$app"
@@ -62,10 +76,12 @@ windows)
 macos)
 	bundle="$work/$app.app"
 	ditto "$out/Telegram.app" "$bundle"
-	if [ ! -x "$bundle/Contents/Frameworks/Updater" ]; then
-		echo "package: the app has no Updater in Contents/Frameworks" >&2
-		exit 1
-	fi
+	for f in Frameworks/Updater Helpers/TelegramWidgetHelper; do
+		if [ ! -x "$bundle/Contents/$f" ]; then
+			echo "package: the app has no Contents/$f" >&2
+			exit 1
+		fi
+	done
 	plist() {
 		/usr/libexec/PlistBuddy -c "Print :$1" "$bundle/Contents/Info.plist"
 	}
@@ -135,9 +151,10 @@ print(total)
 		exit 1
 	fi
 	# No Developer ID: an ad hoc signature, which Apple Silicon requires to
-	# run the app at all. Gatekeeper asks the user once (README).
-	codesign --force --deep --sign - "$bundle"
-	codesign --verify --deep --strict "$bundle"
+	# run the app at all. Gatekeeper asks the user once (README). Upstream's
+	# script signs the nested code and leaves the widget helper as it was
+	# built: an app signed ad hoc starts that very helper alone.
+	$python "$dir/Telegram/build/sign_mac.py" --identity - "$bundle"
 	file=$name.zip
 	ditto -c -k --keepParent "$bundle" "out/$file"
 	;;

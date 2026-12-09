@@ -160,6 +160,17 @@ class SignTest(unittest.TestCase):
         sign_dmg = next(i for i, c in enumerate(calls) if c.startswith("codesign --force --timestamp") and "-i chat.pluma.desktop.dmg" in c)
         submit = next(i for i, c in enumerate(calls) if c.startswith("xcrun notarytool submit"))
         staple = calls.index(f"xcrun stapler staple {calls[submit].split()[3]}")
+        # The widget helper gets its own identifier and entitlements after
+        # --deep gave it the app's, and the app is signed once more over it.
+        helper = next(i for i, c in enumerate(calls) if c.endswith("/Contents/Helpers/TelegramWidgetHelper"))
+        self.assertIn("--entitlements ci/macos-widget-helper.entitlements", calls[helper])
+        self.assertIn("--identifier chat.pluma.desktop.WidgetHelper", calls[helper])
+        self.assertNotIn("--deep", calls[helper])
+        self.assertEqual(helper, app + 1)
+        self.assertTrue(calls[helper + 1].startswith("codesign --force --timestamp --options runtime "
+                                                     "--entitlements ci/macos.entitlements"))
+        self.assertTrue(calls[helper + 1].endswith("/Pluma.app"))
+        self.assertLess(helper + 1, build)
         # The app is signed before it goes into the DMG, the DMG before
         # Apple gets it, and the ticket is stapled to the DMG Apple checked.
         self.assertLess(app, build)

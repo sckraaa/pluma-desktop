@@ -976,7 +976,7 @@ void PathProber::startProbe(const QString &id) {
 		? (kTestModeDcIdShift + kEdgeDcId)
 		: kEdgeDcId);
 	InvokeQueued(tcp, [=] {
-		tcp->connectToServer(address, port, secret, protocolDcId, false);
+		tcp->connectToServer(address, port, secret, protocolDcId);
 	});
 }
 

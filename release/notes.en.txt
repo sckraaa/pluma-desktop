@@ -1,1 +1,1 @@
-A new version: welcome messages in groups and channels, buttons and files in rich messages, video avatars and a video editor. Every Premium feature is now available to everyone.
+A new version: post stories from your computer, dictate messages, read voice messages as text made on your own device, share the sound of apps in calls, and send an audio file as a voice message.
