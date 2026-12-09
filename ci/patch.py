@@ -1324,6 +1324,9 @@ CODE_NAMES = (
     (SOURCES + "/intro/intro_start.cpp", 'setTitleText(rpl::single(u"Telegram Desktop"_q));',
      'setTitleText(rpl::single(u"{name}"_q));', 1),
     (ABOUT_BOX, 'box->setTitle(u"Telegram Desktop"_q);', 'box->setTitle(u"{name}"_q);', 1),
+    # The app and its version, shown by tg://version and sent to a chat from there.
+    (SOURCES + "/history/view/history_view_version_preview.cpp", 'const auto name = u"Telegram Desktop"_q;',
+     'const auto name = u"{name}"_q;', 1),
     (SOURCES + "/window/main_window.cpp", 'user.isEmpty() ? u"Telegram"_q : user;',
      'user.isEmpty() ? u"{name}"_q : user;', 1),
     # The title of a window restored without a name, and of a saved window.
@@ -9340,9 +9343,9 @@ def maplibre_picker_edited():
 # - The pin of the location picker (task 112) in MapLibre's #3FB1CE
 #   (location_picker.cpp 134): the accent of the theme, which the page gets
 #   as --td-window-bg-active beside --td-window-bg (ComputeStyles, 78-83).
-# - The volume of the video editor's audio (editor_audio_menu.cpp 162-168), a
-#   copy of the volume of a call member: the same colours as CALL_COLORS_EDITS
-#   gives that one.
+# - The volume menu shared by the video editor's audio and a one-to-one call
+#   since 7.5.2 (menu_volume_item.cpp 160-165), a copy of the volume of a
+#   group call member: the same colours as CALL_COLORS_EDITS gives that one.
 # - The default wallpaper (data_wall_paper.cpp 695-706), Telegram's green
 #   gradient, and the tile of Classic that shows it: the gradient of Pluma's
 #   Web K (W-030 of the server repository), in the same four points. A
@@ -9379,7 +9382,7 @@ def maplibre_picker_edited():
 #   537-546). The English stays upstream's; UI_POLISH_STRINGS adds the keys,
 #   which the server's language pack translates (own.json, patchkeys.json).
 HISTORY_TRANSLATE_BAR = SOURCES + "/history/view/history_view_translate_bar.cpp"
-EDITOR_AUDIO_MENU = SOURCES + "/editor/editor_audio_menu.cpp"
+MENU_VOLUME_ITEM = SOURCES + "/ui/controls/menu_volume_item.cpp"
 DATA_WALL_PAPER = SOURCES + "/data/data_wall_paper.cpp"
 WINDOW_THEME = SOURCES + "/window/themes/window_theme.cpp"
 WEB_PROXY_TRANSPORT = SOURCES + "/mtproto/web_proxy/web_proxy_transport.cpp"
@@ -9534,7 +9537,7 @@ UI_POLISH_EDITS = (
     (IV_EMBED_OVERLAY,
      "\treturn { u\"Error: Could not initialize WebView.\"_q };\n",
      "\treturn { tr::lng_bot_webview_failed(tr::now) }; // pluma: task 118\n"),
-    (EDITOR_AUDIO_MENU,
+    (MENU_VOLUME_ITEM,
      "\tconst auto colors = std::array<QColor, 4>{ {\n"
      "\t\tUi::ColorFromSerialized(0xF66464),\n"
      "\t\tUi::ColorFromSerialized(0xD0B738),\n"
@@ -10369,6 +10372,7 @@ ERROR_TEXT_CALLS = tuple((SOURCES + "/" + rel, call, count) for rel, call, count
     ("boxes/star_gift_box.cpp", "showToast(error.type())", 3),
     ("boxes/star_gift_box.cpp", "showToast(type)", 3),
     ("boxes/sticker_set_box.cpp", "showToast(error)", 1),
+    ("boxes/sticker_set_cover.cpp", "showToast(error.type())", 1),
     ("boxes/sticker_set_box.cpp", "showToast(error.type())", 3),
     ("boxes/transfer_gift_box.cpp", "showToast(error.type())", 2),
     ("boxes/transfer_gift_box.cpp", "showToast(type)", 1),

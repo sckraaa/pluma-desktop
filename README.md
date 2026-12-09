@@ -2,7 +2,7 @@
 
 Builds of the official Telegram Desktop app ([telegramdesktop/tdesktop](https://github.com/telegramdesktop/tdesktop)) for Linux, Windows and macOS, for a [Pluma](https://github.com/sckraaa/pluma) server, a self-hosted Telegram-compatible server. This project is not affiliated with Telegram.
 
-The repository holds no copy of the app's code. CI fetches the upstream release pinned in [`upstream.env`](upstream.env) (tag `v7.5.0`, of MTProto layer 236), patches it with [`ci/patch.py`](ci/patch.py) and builds it the way the upstream's own CI does. Every edit must match the upstream source exactly. If an update moves any of the edited places, the build fails; it never quietly produces a client that talks to Telegram.
+The repository holds no copy of the app's code. CI fetches the upstream release pinned in [`upstream.env`](upstream.env) (tag `v7.5.2`, of MTProto layer 237), patches it with [`ci/patch.py`](ci/patch.py) and builds it the way the upstream's own CI does. Every edit must match the upstream source exactly. If an update moves any of the edited places, the build fails; it never quietly produces a client that talks to Telegram.
 
 ## What the patch changes
 
@@ -251,8 +251,8 @@ The jobs, and what a build takes:
 | `check` | `ubuntu-24.04` | under a minute | under a minute |
 | `linux-env` | `ubuntu-24.04` | 2–4 h, once for each version of the upstream's `centos_env` | a minute: the image is in the registry |
 | `linux` | `ubuntu-24.04`, in that image | about 1.5 h | 10–15 min (ccache) |
-| `windows` | `windows-2025`, MSVC toolset 14.44, SDK 10.0.26100.0, Qt 6.12.0 | 4–6 h: the libraries, then the client (2 h) | about 15 min: the libraries and the client's compilations come from the caches |
-| `macos` | `macos-26`, Xcode 26.6, Qt 6.12.0 | 4–6 h, possibly over two runs | about 10 min: the same; the app is universal (arm64, x86-64) |
+| `windows` | `windows-2025`, MSVC toolset 14.44, SDK 10.0.26100.0, Qt 6.12.1 | 4–6 h: the libraries, then the client (2 h) | about 15 min: the libraries and the client's compilations come from the caches |
+| `macos` | `macos-26`, Xcode 26.6, Qt 6.12.1 | 4–6 h, possibly over two runs | about 10 min: the same; the app is universal (arm64, x86-64) |
 
 Every build is in the Release configuration. The upstream's CI builds Debug, which is faster but not fit for users. The libraries are therefore built in their release variant too (`prepare.py` without `skip-release`); on macOS, Qt and tg_owt in that variant alone ([What the patch changes](#what-the-patch-changes)).
 

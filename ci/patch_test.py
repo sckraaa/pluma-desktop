@@ -151,7 +151,7 @@ def config(**over):
 class ConfigTest(unittest.TestCase):
     def test_repository_config(self):
         c = config(server_ipv6="2001:db8::1")
-        self.assertEqual((c.app_name, c.app_id, c.api_id, c.layer), ("Pluma", "chat.pluma.desktop", 10003, 236))
+        self.assertEqual((c.app_name, c.app_id, c.api_id, c.layer), ("Pluma", "chat.pluma.desktop", 10003, 237))
         self.assertEqual(c.ipv6, "2001:0db8:0000:0000:0000:0000:0000:0001")
         self.assertEqual(c.aumid, "Pluma.PlumaDesktop")
         self.assertEqual(len({c.app_guid, c.instance_guid, c.toast_clsid}), 3)
@@ -613,9 +613,9 @@ BIRTHDAY = patch.BIRTHDAY_CONTACTS
 # pinned upstream, replacement): every one must stop the patch with an error
 # that names the file.
 DAMAGE = (
-    (patch.API_TL, "// LAYER 236\n", "// LAYER 237\n"),
-    (patch.VERSION_H, 'AppVersionStr = "7.5";', 'AppVersionStr = "7.5.1";'),
-    (patch.QT_VERSION_PY, "os.environ['QT'] = '6.12.0'", "os.environ['QT'] = '6.12.1'"),
+    (patch.API_TL, "// LAYER 237\n", "// LAYER 238\n"),
+    (patch.VERSION_H, 'AppVersionStr = "7.5.2";', 'AppVersionStr = "7.5.3";'),
+    (patch.QT_VERSION_PY, "os.environ['QT'] = '6.12.1'", "os.environ['QT'] = '6.12.2'"),
     (patch.BUILDING_WIN, "**10.0.26100.0** SDK version", "**10.0.26200.0** SDK version"),
     (patch.BUILDING_WIN, "-vcvars_ver=14.44", "-vcvars_ver=14.50"),
     (patch.LINUX_WORKFLOW, "/download/v4.13.6/ccache-4.13.6-", "/download/v4.14.0/ccache-4.14.0-"),
@@ -1042,9 +1042,9 @@ class UpstreamTest(unittest.TestCase):
         tree, c = self.run_patch()
         version = tree.read(patch.VERSION_H)
         # AppVersion stays upstream's; the updater compares the build number.
-        self.assertIn("constexpr auto AppVersion = 7005000;\n", version)
+        self.assertIn("constexpr auto AppVersion = 7005002;\n", version)
         self.assertIn("constexpr auto PlumaBuild = 57; // pluma: the build number, which the updater compares\n", version)
-        self.assertEqual(c.release_version, "7.5.0.00057")
+        self.assertEqual(c.release_version, "7.5.2.00057")
         self.assertIn('\treturn AutoupdatePrefix("https://pluma.chat/dl/desktop"); // pluma: the Pluma server\n',
                       tree.read(patch.LOCAL_STORAGE))
         self.assertEqual(tree.read_bytes(patch.UPDATE_ROOT), UPDATE_KEYS[0])
@@ -2739,10 +2739,11 @@ class UpstreamTest(unittest.TestCase):
         self.assertEqual(picker.count("fill: var(--td-window-bg-active)"), 1)
         # The page is a raw string R"( ... )": nothing inside may read ')"'.
         self.assertNotIn('var(--td-window-bg-active)"', picker)
-        # The volume of the video editor, as of a call member.
+        # The volume of the video editor and a one-to-one call, as of a
+        # group call member.
         self.assertIn("\t\tUi::ColorFromSerialized(0xB97A55),\n\t\tUi::ColorFromSerialized(0xA86B4C),\n"
                       "\t\tUi::ColorFromSerialized(0x7FA082),\n\t\tUi::ColorFromSerialized(0x9DBB9F),\n",
-                      tree.read(patch.EDITOR_AUDIO_MENU))
+                      tree.read(patch.MENU_VOLUME_ITEM))
         # The default wallpaper: Web K's gradient, a saved Telegram one
         # taken over, the tile of Classic.
         paper = tree.read(patch.DATA_WALL_PAPER)

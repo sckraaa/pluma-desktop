@@ -168,7 +168,6 @@ lng_premium_summary_subtitle_business 1
 lng_premium_summary_subtitle_gifts 1
 lng_premium_success 1
 lng_premium_unavailable 2
-lng_premium_stories_about_mobile 1
 lng_premium_gift_terms 1
 lng_business_title 1
 lng_business_about_sponsored 1
