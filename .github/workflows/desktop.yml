@@ -18,10 +18,12 @@
 #   release       a build of main for the server, in the protected "release"
 #                 environment (one approval): the macOS app signed with the
 #                 Developer ID and notarized (when Apple takes longer than
-#                 the job waits, the workflow staple-macos finishes it), then
-#                 the three builds and their signed update packages handed to
-#                 the releases service of the server (ci/publish.sh), which
-#                 serves them on the site and to the apps' updater;
+#                 the job waits, the workflow staple-macos finishes it) and
+#                 kept as an artifact, then the Linux and Windows builds and
+#                 their signed update packages handed to the releases service
+#                 of the server (ci/publish.sh), which serves them on the site
+#                 and to the apps' updater; the site's macOS platform belongs
+#                 to Pluma's native macOS app (README, Releases);
 #   prune-caches  keeps the newest cache of each kind.
 #
 # A build targets the server of the repository variables when they are set,
@@ -683,11 +685,8 @@ jobs:
           RELEASES_UPLOAD_TOKEN: ${{ secrets.RELEASES_UPLOAD_TOKEN }}
           PLUMA_RELEASES_URL: ${{ vars.PLUMA_RELEASES_URL || 'https://pluma.chat' }}
           BUILD_NUMBER: ${{ github.run_number }}
-          SIGNED: ${{ steps.sign.outputs.signed }}
-          NOTARIZED: ${{ steps.sign.outputs.notarized }}
           BUILT_LINUX: ${{ needs.linux.result }}
           BUILT_WINDOWS: ${{ needs.windows.result }}
-          BUILT_MACOS: ${{ needs.macos.result }}
         run: |
           if [ -z "$RELEASES_UPLOAD_TOKEN" ] || [ -z "$PLUMA_AGE_IDENTITY" ]; then
             echo "::error::The release environment has no RELEASES_UPLOAD_TOKEN or PLUMA_AGE_IDENTITY (README, Releases)."
@@ -720,15 +719,6 @@ jobs:
             ci/publish.sh windows "$(decrypt "$(one build-windows/*.zip.age)")"
           else
             echo "::warning::The Windows build failed: Windows is not published."
-          fi
-          if [ "$BUILT_MACOS" != success ]; then
-            echo "::warning::The macOS build failed: macOS is not published."
-          elif [ "$NOTARIZED" = true ]; then
-            ci/publish.sh macos "$(decrypt "$(one signed/*.dmg.age)")"
-          elif [ "$SIGNED" = true ]; then
-            echo "::warning::The macOS DMG is not notarized yet; staple-macos publishes it once Apple is done."
-          else
-            echo "::warning::The macOS app is not signed (no Developer ID in the release environment): macOS is not published."
           fi
       - name: Upload the signed DMG
         if: steps.sign.outputs.signed == 'true'

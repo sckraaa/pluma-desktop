@@ -220,7 +220,9 @@ The message of a failed assertion (`Assertion Failed! …` with the file and lin
 
 ## Releases
 
-The job `release` of a build of `main` (one approval) hands the builds of the systems that built to the releases service of the server after signing the macOS app (`ci/publish.sh`): the site offers the installers (the notarized DMG on macOS; the update package is packed from the app inside it), and the updater of installed apps takes the update packages, which `ci/pack_update.py` packs and signs and reads each back as the app does before it goes out. When Apple's notarization outlasts the job, `staple-macos` publishes the macOS build. The notes are [`release/notes.en.txt`](release/notes.en.txt) and [`release/notes.ru.txt`](release/notes.ru.txt).
+The job `release` of a build of `main` (one approval) hands the Linux and Windows builds that built to the releases service of the server (`ci/publish.sh`): the site offers the installers, and the updater of installed apps takes the update packages, which `ci/pack_update.py` packs and signs and reads each back as the app does before it goes out. The notes are [`release/notes.en.txt`](release/notes.en.txt) and [`release/notes.ru.txt`](release/notes.ru.txt).
+
+**macOS is not published.** Pluma's native macOS app replaces this one on the Mac (task 122 of the server repository; ADR 0035, addendum of 2026-12-09): the site's macOS platform is that app's, and the releases service refuses this app's macOS form. The macOS build still runs on every push and pull request, and a build of `main` is still signed and notarized into the artifact `pluma-desktop-macos-signed` ([Signing](#signing-macos)); neither `release` nor `staple-macos` hands it to the server. The installed macOS apps of this project get no update from the server once the native app's first release is out. `ci/publish.sh` keeps its macOS branch, which its tests cover.
 
 The format of the packages is in [`release/update-format`](release/update-format), `v1` or `v2`:
 - `v2` is the format the updater of 7.4.1 and later reads: the "TDUP" envelope signed by the Ed25519 release key of `config/update` (the secret `PLUMA_UPDATE_KEY_V2`).
