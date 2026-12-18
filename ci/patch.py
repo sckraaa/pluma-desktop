@@ -2768,6 +2768,7 @@ def check_upstream(tree, c):
             raise PatchError(f"{rel}: not ci/{copy}; upstream changed what the app may use")
     for rel in (EDITED + brand_edited() + links_edited() + login_code_edited() + no_ai_editor_edited()
                 + news_and_speech_edited()
+                + speech_language_edited()
                 + call_parameters_edited() + service_account_edited() + group_calls_e2e_edited()
                 + call_colors_edited() + cdn_https_edited() + edges_edited() + paths_edited()
                 + maplibre_picker_edited() + ui_polish_edited() + mention_all_edited()):
@@ -2956,6 +2957,7 @@ def patch(tree, c):
     transcription(tree)
     no_ai_editor(tree)
     news_and_speech(tree)
+    speech_language(tree)
     # After rebrand(): the texts name the real Telegram.
     login_code_screens(tree)
     call_parameters(tree)
@@ -3114,6 +3116,7 @@ def verify(tree, c):
     verify_transcription(tree)
     verify_no_ai_editor(tree)
     verify_news_and_speech(tree)
+    verify_speech_language(tree)
     verify_login_code_screens(tree)
     verify_call_parameters(tree)
     verify_service_account(tree)
@@ -3469,6 +3472,266 @@ def news_and_speech_edited():
     """The files news_and_speech() edits."""
     return tuple(rel for rel, _, _ in NEWS_AND_SPEECH_EDITS)
 
+
+
+# --- The language of a recorded message ---------------------------------------
+# Task 127 of the server repository (ADR 0077). Upstream chooses the language of
+# a voice message by tinylid alone: 60 % after half a second of speech downloads
+# any language's model, and without a verdict the first model on the device is
+# used; one mistake and Russian messages are written in Arabic. Here the app
+# knows the person's languages, Russian first: without a verdict the message is
+# read in Russian; another language needs a verdict as sure as a live text's for
+# the speech heard (SureAt), never under 60 %; else the person's languages are
+# compared. Without candidates RecordedRoute is upstream's (its tests). The
+# Russian model, tinylid and the VAD are downloaded ahead, with the automatic
+# download of voice messages on.
+SPEECH_ROUTING = SOURCES + "/speech/speech_routing.cpp"
+SPEECH_ROUTING_H = SOURCES + "/speech/speech_routing.h"
+SPEECH_TRANSCRIBER = SOURCES + "/speech/speech_transcriber.cpp"
+SPEECH_STORE = SOURCES + "/speech/speech_store.cpp"
+SPEECH_STORE_H = SOURCES + "/speech/speech_store.h"
+SPEECH_LANGUAGE_EDITS = (
+    (SPEECH_ROUTING_H,
+     "\tbool autoDownload = false;\n};\n",
+     "\tbool autoDownload = false;\n"
+     "\tbool recorded = false; // pluma: someone's message, any language in it\n};\n"),
+    (SPEECH_ROUTING_H,
+     "\tFn<bool(const QString &key)> downloaded,\n"
+     "\tconst std::vector<QString> &labels,\n"
+     "\tconst std::vector<float> &probabilities);\n",
+     "\tFn<bool(const QString &key)> downloaded,\n"
+     "\tconst std::vector<QString> &labels,\n"
+     "\tconst std::vector<float> &probabilities,\n"
+     "\tconst std::vector<QString> &candidates = {}, // pluma: the person's\n"
+     "\tint speechMs = 0);\n"),
+    (SPEECH_ROUTING,
+     "\tif (base == u\"en\"_q\n\t\t|| ranges::contains(context.candidates, base)\n",
+     "\tif (context.recorded // pluma\n\t\t|| base == u\"en\"_q\n\t\t|| ranges::contains(context.candidates, base)\n"),
+    (SPEECH_ROUTING,
+     "\t\tconst std::vector<QString> &labels,\n"
+     "\t\tconst std::vector<float> &probabilities) {\n"
+     "\tconst auto context = RouteContext{\n"
+     "\t\t.downloaded = std::move(downloaded),\n"
+     "\t\t.autoDownload = true, // the caller decides if a model may download\n"
+     "\t};\n",
+     "\t\tconst std::vector<QString> &labels,\n"
+     "\t\tconst std::vector<float> &probabilities,\n"
+     "\t\tconst std::vector<QString> &candidates,\n"
+     "\t\tint speechMs) {\n"
+     "\tconst auto context = RouteContext{\n"
+     "\t\t.candidates = candidates,\n"
+     "\t\t.downloaded = std::move(downloaded),\n"
+     "\t\t.autoDownload = true, // the caller decides if a model may download\n"
+     "\t\t.recorded = !candidates.empty(),\n"
+     "\t};\n"),
+    (SPEECH_ROUTING,
+     "\tconst auto start = StartingRoute(list, context);\n"
+     "\tconst auto verdict = TakeVerdict(labels, probabilities, kFinalSureAt);\n",
+     "\tauto start = StartingRoute(list, context);\n"
+     "\tif (start && context.recorded && start->bases.size() > 1) {\n"
+     "\t\tstart->bases.resize(1); // pluma: without a verdict, the first alone\n"
+     "\t}\n"
+     "\tconst auto verdict = TakeVerdict(labels, probabilities, kFinalSureAt);\n"),
+    (SPEECH_ROUTING,
+     "\t\treturn start;\n"
+     "\t} else if (verdict.sure) {\n"
+     "\t\treturn RouteFor(list, context, *start, verdict.language);\n"
+     "\t} else if (verdict.probability >= kFinalSureAt) {\n"
+     "\t\treturn std::nullopt;\n"
+     "\t}\n",
+     "\t\treturn start;\n"
+     "\t}\n"
+     "\t// pluma: a language that isn't the person's needs a surer verdict.\n"
+     "\tconst auto foreign = context.recorded\n"
+     "\t\t&& !ranges::contains(candidates, verdict.language);\n"
+     "\tconst auto sureAt = foreign\n"
+     "\t\t? std::max(kFinalSureAt, SureAt(speechMs))\n"
+     "\t\t: kFinalSureAt;\n"
+     "\tif (verdict.sure && verdict.probability >= sureAt) {\n"
+     "\t\treturn RouteFor(list, context, *start, verdict.language);\n"
+     "\t} else if (!verdict.sure && verdict.probability >= kFinalSureAt) {\n"
+     "\t\treturn std::nullopt;\n"
+     "\t} else if (context.recorded) {\n"
+     "\t\t// pluma: else theirs are compared.\n"
+     "\t\tauto own = probabilities;\n"
+     "\t\tfor (auto i = 0; i != int(labels.size()); ++i) {\n"
+     "\t\t\tif (!ranges::contains(candidates, labels[i])) {\n"
+     "\t\t\t\town[i] = 0.f;\n"
+     "\t\t\t}\n"
+     "\t\t}\n"
+     "\t\tconst auto among = RouteAmong(list, context, *start, labels, own);\n"
+     "\t\treturn among ? among : start;\n"
+     "\t}\n"),
+    (SPEECH_TRANSCRIBER,
+     "\t\tconst std::vector<int16> &samples,\n"
+     "\t\tconst std::atomic<bool> &stopped) {\n"
+     "\tconst auto count = std::min(int(samples.size()), kIdentifierSamples);\n"
+     "\tconst auto speech = SpeechOnly(gsl::make_span(samples.data(), count));\n",
+     "\t\tconst std::vector<int16> &samples,\n"
+     "\t\tconst std::atomic<bool> &stopped,\n"
+     "\t\tint &speechMs) {\n"
+     "\tconst auto count = std::min(int(samples.size()), kIdentifierSamples);\n"
+     "\tconst auto speech = SpeechOnly(gsl::make_span(samples.data(), count));\n"
+     "\tspeechMs = int(speech.size()) / kSamplesPerMs;\n"),
+    (SPEECH_TRANSCRIBER,
+     "} // namespace\n\nstruct Transcriber::Heard {\n",
+     "// pluma: the languages a message is likely in: Russian, the app's, the\n"
+     "// keyboard's and the ones chosen in the settings.\n"
+     "[[nodiscard]] std::vector<QString> PersonLanguages() {\n"
+     "\tauto tags = std::vector<QString>{\n"
+     "\t\tHomeLanguage(),\n"
+     "\t\tLang::GetInstance().id(),\n"
+     "\t};\n"
+     "\tfor (const auto &tag : Platform::KeyboardLanguages()) {\n"
+     "\t\ttags.push_back(tag);\n"
+     "\t}\n"
+     "\tfor (const auto &base : EnabledLanguages()) {\n"
+     "\t\ttags.push_back(base);\n"
+     "\t}\n"
+     "\treturn KeyboardCandidates(tags);\n"
+     "}\n\n"
+     "} // namespace\n\nstruct Transcriber::Heard {\n"),
+    (SPEECH_TRANSCRIBER,
+     "\tstd::vector<float> probabilities;\n\tbool tooLong = false;\n",
+     "\tstd::vector<float> probabilities;\n\tint speechMs = 0;\n\tbool tooLong = false;\n"),
+    (SPEECH_TRANSCRIBER,
+     "\t\t\tresult.samples,\n\t\t\t*stopped);\n",
+     "\t\t\tresult.samples,\n\t\t\t*stopped,\n\t\t\tresult.speechMs);\n"),
+    (SPEECH_TRANSCRIBER,
+     "\t\tresult.labels,\n\t\tresult.probabilities);\n",
+     "\t\tresult.labels,\n\t\tresult.probabilities,\n\t\tPersonLanguages(),\n\t\tresult.speechMs);\n"),
+    (SPEECH_TRANSCRIBER,
+     "#include \"media/media_audio_waveform.h\"\n"
+     "#include \"speech/speech_catalog.h\"\n"
+     "#include \"speech/speech_native.h\"\n",
+     "#include \"lang/lang_instance.h\"\n"
+     "#include \"media/media_audio_waveform.h\"\n"
+     "#include \"platform/platform_specific.h\"\n"
+     "#include \"speech/speech_catalog.h\"\n"
+     "#include \"speech/speech_native.h\"\n"
+     "#include \"speech/speech_routing.h\"\n"
+     "#include \"speech/speech_settings.h\"\n"),
+    (SPEECH_STORE_H,
+     "[[nodiscard]] bool AutoDownload(not_null<Main::Session*> session);\n",
+     "// pluma: the language of Pluma's people, first among a recorded message's.\n"
+     "[[nodiscard]] inline QString HomeLanguage() {\n"
+     "\treturn u\"ru\"_q;\n"
+     "}\n\n"
+     "[[nodiscard]] bool AutoDownload(not_null<Main::Session*> session);\n"),
+    (SPEECH_STORE_H,
+     "\tvoid checkLanguageIdentifier();\n",
+     "\tvoid checkLanguageIdentifier();\n"
+     "\tvoid preloadHomeLanguage();\n"),
+    (SPEECH_STORE_H,
+     "\tuint64 _lidChecked = 0;\n",
+     "\tuint64 _lidChecked = 0;\n"
+     "\tbase::flat_map<uint64, int> _preloadTries; // pluma\n"),
+    (SPEECH_STORE,
+     "#include \"base/platform/base_platform_file_utilities.h\"\n",
+     "#include \"base/platform/base_platform_file_utilities.h\"\n"
+     "#include \"core/application.h\"\n"
+     "#include \"core/core_settings.h\"\n"),
+    (SPEECH_STORE,
+     "constexpr auto kChunkSize = 64 * 1024;\n",
+     "constexpr auto kChunkSize = 64 * 1024;\n"
+     "constexpr auto kPreloadTries = 2; // pluma\n"
+     "constexpr auto kPreloadDeclinedKey = std::string_view(\n"
+     "\t\"speech.preload_declined\");\n"),
+    (SPEECH_STORE,
+     "template <typename Installed>\n[[nodiscard]] auto FindInstalled(",
+     "// pluma: the person deleted the models: none comes by itself until one is\n"
+     "// needed.\n"
+     "[[nodiscard]] bool PreloadDeclined() {\n"
+     "\treturn Core::App().settings().readPref<bool>(kPreloadDeclinedKey, false);\n"
+     "}\n\n"
+     "void SetPreloadDeclined(bool declined) {\n"
+     "\tif (PreloadDeclined() != declined) {\n"
+     "\t\tCore::App().settings().writePref<bool>(kPreloadDeclinedKey, declined);\n"
+     "\t}\n"
+     "}\n\n"
+     "template <typename Installed>\n[[nodiscard]] auto FindInstalled("),
+    (SPEECH_STORE,
+     "void Store::deleteAll(FnMut<void(bool ok)> done) {\n",
+     "void Store::deleteAll(FnMut<void(bool ok)> done) {\n"
+     "\tSetPreloadDeclined(true); // pluma\n"),
+    (SPEECH_STORE,
+     "\tif (!entries) {\n"
+     "\t\tdone({});\n"
+     "\t\treturn;\n"
+     "\t}\n"
+     "\tstartDownload(key, *entries, crl::guard(",
+     "\tif (!entries) {\n"
+     "\t\tdone({});\n"
+     "\t\treturn;\n"
+     "\t}\n"
+     "\tSetPreloadDeclined(false); // pluma: models are wanted again\n"
+     "\tstartDownload(key, *entries, crl::guard("),
+    (SPEECH_STORE,
+     "\t} else {\n"
+     "\t\tstartDownload(key, *entries, std::move(done));\n"
+     "\t}\n",
+     "\t} else {\n"
+     "\t\tSetPreloadDeclined(false); // pluma: models are wanted again\n"
+     "\t\tstartDownload(key, *entries, std::move(done));\n"
+     "\t}\n"),
+    (SPEECH_STORE,
+     "\t\t\tcheckLanguageIdentifier();\n",
+     "\t\t\tcheckLanguageIdentifier();\n"
+     "\t\t\tpreloadHomeLanguage();\n"),
+    (SPEECH_STORE,
+     "void Store::armStalls() {\n",
+     "// pluma: Russian with the VAD, and tinylid, before anyone asks for them.\n"
+     "void Store::preloadHomeLanguage() {\n"
+     "\tconst auto session = source();\n"
+     "\tif (!session\n"
+     "\t\t|| !_catalog->supported(session)\n"
+     "\t\t|| !AutoDownload(session)\n"
+     "\t\t|| PreloadDeclined()) {\n"
+     "\t\treturn;\n"
+     "\t}\n"
+     "\tconst auto ahead = [&](const QString &key) {\n"
+     "\t\tif (downloaded(key) || _downloads.contains(key)) {\n"
+     "\t\t\treturn;\n"
+     "\t\t}\n"
+     "\t\tconst auto entries = wanted(key, true);\n"
+     "\t\tif (!entries) {\n"
+     "\t\t\treturn;\n"
+     "\t\t}\n"
+     "\t\t// A file that fails again and again isn't asked for without end.\n"
+     "\t\tauto start = false;\n"
+     "\t\tfor (const auto &entry : *entries) {\n"
+     "\t\t\tif (_preloadTries[entry.document.id]++ < kPreloadTries) {\n"
+     "\t\t\t\tstart = true;\n"
+     "\t\t\t}\n"
+     "\t\t}\n"
+     "\t\tif (start) {\n"
+     "\t\t\tstartDownload(key, *entries, nullptr);\n"
+     "\t\t}\n"
+     "\t};\n"
+     "\tahead(LanguageIdentifierKey());\n"
+     "\tif (const auto model = _catalog->model(HomeLanguage())) {\n"
+     "\t\tahead(model->key);\n"
+     "\t}\n"
+     "}\n\n"
+     "void Store::armStalls() {\n"),
+)
+
+
+def speech_language(tree):
+    for rel, old, new in SPEECH_LANGUAGE_EDITS:
+        tree.replace(rel, old, new)
+
+
+def verify_speech_language(tree):
+    for rel, _, new in SPEECH_LANGUAGE_EDITS:
+        if tree.read(rel).count(new) != 1:
+            line = next((x for x in new.splitlines() if "pluma" in x), new.splitlines()[0])
+            raise PatchError(f"{rel}: the language of recorded messages, {line.strip()!r}, is not there")
+
+
+def speech_language_edited():
+    """The files speech_language() edits."""
+    return tuple(dict.fromkeys(rel for rel, _, _ in SPEECH_LANGUAGE_EDITS))
 
 
 # --- The screens of the login code -------------------------------------------

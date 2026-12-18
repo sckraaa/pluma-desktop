@@ -912,6 +912,8 @@ DAMAGE += tuple((rel, old, old.replace("\t", "    ", 1)) for rel, old, _ in patc
 # News and speech recognition; the text of the dictation goes after rebrand().
 DAMAGE += tuple((rel, old, old[:-2] + "~" + old[-1]) for rel, old, _ in patch.NEWS_AND_SPEECH_EDITS if rel != patch.LANG)
 DAMAGE += ((patch.LANG, "like Enhance, sends the text to Telegram.", "like Enhance, sends it to Telegram."),)
+# Every edit of the language of a recorded message.
+DAMAGE += tuple((rel, old, old[:-2] + "~" + old[-1]) for rel, old, _ in patch.SPEECH_LANGUAGE_EDITS)
 # Every edit of the call parameters, damaged in the pinned upstream (tdesktop
 # and its tgcalls), stops the patch with the file's name.
 DAMAGE += tuple((rel, old, old[:-2] + "~" + old[-1]) for rel, old, _ in patch.CALL_PARAMETERS_EDITS)
