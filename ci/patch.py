@@ -3525,6 +3525,14 @@ SPEECH_LANGUAGE_EDITS = (
      "\t\t.recorded = !candidates.empty(),\n"
      "\t};\n"),
     (SPEECH_ROUTING,
+     "\tconst auto start = StartingRoute(list, context);\n"
+     "\tconst auto verdict = TakeVerdict(labels, probabilities, kFinalSureAt);\n",
+     "\tauto start = StartingRoute(list, context);\n"
+     "\tif (start && context.recorded && start->bases.size() > 1) {\n"
+     "\t\tstart->bases.resize(1); // pluma: without a verdict, the first alone\n"
+     "\t}\n"
+     "\tconst auto verdict = TakeVerdict(labels, probabilities, kFinalSureAt);\n"),
+    (SPEECH_ROUTING,
      "\t\treturn start;\n"
      "\t} else if (verdict.sure) {\n"
      "\t\treturn RouteFor(list, context, *start, verdict.language);\n"
@@ -3614,6 +3622,58 @@ SPEECH_LANGUAGE_EDITS = (
      "\tvoid checkLanguageIdentifier();\n",
      "\tvoid checkLanguageIdentifier();\n"
      "\tvoid preloadHomeLanguage();\n"),
+    (SPEECH_STORE_H,
+     "\tuint64 _lidChecked = 0;\n",
+     "\tuint64 _lidChecked = 0;\n"
+     "\tbase::flat_map<uint64, int> _preloadTries; // pluma\n"),
+    (SPEECH_STORE,
+     "#include \"base/platform/base_platform_file_utilities.h\"\n",
+     "#include \"base/platform/base_platform_file_utilities.h\"\n"
+     "#include \"core/application.h\"\n"
+     "#include \"core/core_settings.h\"\n"),
+    (SPEECH_STORE,
+     "constexpr auto kChunkSize = 64 * 1024;\n",
+     "constexpr auto kChunkSize = 64 * 1024;\n"
+     "constexpr auto kPreloadTries = 2; // pluma\n"
+     "constexpr auto kPreloadDeclinedKey = std::string_view(\n"
+     "\t\"speech.preload_declined\");\n"),
+    (SPEECH_STORE,
+     "template <typename Installed>\n[[nodiscard]] auto FindInstalled(",
+     "// pluma: the person deleted the models: none comes by itself until one is\n"
+     "// needed.\n"
+     "[[nodiscard]] bool PreloadDeclined() {\n"
+     "\treturn Core::App().settings().readPref<bool>(kPreloadDeclinedKey, false);\n"
+     "}\n\n"
+     "void SetPreloadDeclined(bool declined) {\n"
+     "\tif (PreloadDeclined() != declined) {\n"
+     "\t\tCore::App().settings().writePref<bool>(kPreloadDeclinedKey, declined);\n"
+     "\t}\n"
+     "}\n\n"
+     "template <typename Installed>\n[[nodiscard]] auto FindInstalled("),
+    (SPEECH_STORE,
+     "void Store::deleteAll(FnMut<void(bool ok)> done) {\n",
+     "void Store::deleteAll(FnMut<void(bool ok)> done) {\n"
+     "\tSetPreloadDeclined(true); // pluma\n"),
+    (SPEECH_STORE,
+     "\tif (!entries) {\n"
+     "\t\tdone({});\n"
+     "\t\treturn;\n"
+     "\t}\n"
+     "\tstartDownload(key, *entries, crl::guard(",
+     "\tif (!entries) {\n"
+     "\t\tdone({});\n"
+     "\t\treturn;\n"
+     "\t}\n"
+     "\tSetPreloadDeclined(false); // pluma: models are wanted again\n"
+     "\tstartDownload(key, *entries, crl::guard("),
+    (SPEECH_STORE,
+     "\t} else {\n"
+     "\t\tstartDownload(key, *entries, std::move(done));\n"
+     "\t}\n",
+     "\t} else {\n"
+     "\t\tSetPreloadDeclined(false); // pluma: models are wanted again\n"
+     "\t\tstartDownload(key, *entries, std::move(done));\n"
+     "\t}\n"),
     (SPEECH_STORE,
      "\t\t\tcheckLanguageIdentifier();\n",
      "\t\t\tcheckLanguageIdentifier();\n"
@@ -3623,7 +3683,10 @@ SPEECH_LANGUAGE_EDITS = (
      "// pluma: Russian with the VAD, and tinylid, before anyone asks for them.\n"
      "void Store::preloadHomeLanguage() {\n"
      "\tconst auto session = source();\n"
-     "\tif (!session || !_catalog->supported(session) || !AutoDownload(session)) {\n"
+     "\tif (!session\n"
+     "\t\t|| !_catalog->supported(session)\n"
+     "\t\t|| !AutoDownload(session)\n"
+     "\t\t|| PreloadDeclined()) {\n"
      "\t\treturn;\n"
      "\t}\n"
      "\tconst auto ahead = [&](const QString &key) {\n"
@@ -3631,7 +3694,17 @@ SPEECH_LANGUAGE_EDITS = (
      "\t\t\treturn;\n"
      "\t\t}\n"
      "\t\tconst auto entries = wanted(key, true);\n"
-     "\t\tif (entries && !entries->empty()) {\n"
+     "\t\tif (!entries) {\n"
+     "\t\t\treturn;\n"
+     "\t\t}\n"
+     "\t\t// A file that fails again and again isn't asked for without end.\n"
+     "\t\tauto start = false;\n"
+     "\t\tfor (const auto &entry : *entries) {\n"
+     "\t\t\tif (_preloadTries[entry.document.id]++ < kPreloadTries) {\n"
+     "\t\t\t\tstart = true;\n"
+     "\t\t\t}\n"
+     "\t\t}\n"
+     "\t\tif (start) {\n"
      "\t\t\tstartDownload(key, *entries, nullptr);\n"
      "\t\t}\n"
      "\t};\n"
