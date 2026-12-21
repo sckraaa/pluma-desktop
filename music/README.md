@@ -19,6 +19,11 @@ build like any file of the app.
   - `pluma_music_widget.h`, `.cpp`, `pluma_music.style`: its screen, empty for
     now. Nothing opens it yet; task 145 puts the section where News stands,
     behind the server's `pluma_music`.
+  - `pluma_music_capability.h`: the version of the schema this build declares
+    in `initConnection` (`kCapability`, 0 until task 156).
+- `pluma_own.tl`: the section's schema, a copy of the server's
+  `tools/tllayergen/schema/pluma_own.tl`; its lines join `api.tl`. A change
+  there is copied here; the ids of released constructors never change.
 - `strings.json`: the section's texts, `{key: {language: text}}`, the shape of
   a pack of the server's `pkg/langpack/own.json`, which has them in every
   language of the server's packs. The app bundles English alone and takes the
@@ -45,6 +50,11 @@ What the patch checks (`ci/patch.py`, tests in `MusicTest` and
   none of the keys.
 - **The listing.** Every file of the folder is listed once, in its place, and
   the folder holds the catalog's files alone, unchanged.
+- **The schema** (`music_schema()`, `MusicSchemaTest` and
+  `UpstreamTest.test_music_schema`). Every line of `pluma_own.tl` has the CRC32
+  of its text as its id, as the generator counts it; the section's media have a
+  handler where every media is matched; `initConnection` is sent from one place
+  and says the version of `kCapability`.
 - **No engine.** Neither the sources nor anything else in this repository
   names the engine behind the section (`ENGINE_NAME_SHA256`;
   `test_repository_never_names_the_engine`).

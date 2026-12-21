@@ -18,7 +18,8 @@ theme (IDENTITY_COLORS).
 The Music section is real sources: music/src is copied into the tree and
 listed for CMake, its texts come from music/strings.json, and the check
 fails on an address other than Pluma's in them (ADR 0077 of the server
-repository).
+repository). Its schema, music/pluma_own.tl, joins api.tl, and only a build
+that shows it says so in initConnection.
 
 The api_id and api_hash are not edits: the build passes them to CMake
 (-D TDESKTOP_API_ID / TDESKTOP_API_HASH), together with the options that
@@ -2776,7 +2777,8 @@ def check_upstream(tree, c):
                 + speech_language_edited()
                 + call_parameters_edited() + service_account_edited() + group_calls_e2e_edited()
                 + call_colors_edited() + cdn_https_edited() + edges_edited() + paths_edited()
-                + maplibre_picker_edited() + ui_polish_edited() + mention_all_edited() + music_edited()):
+                + maplibre_picker_edited() + ui_polish_edited() + mention_all_edited() + music_edited()
+                + music_schema_edited()):
         tree.lf_only(rel)
 
 
@@ -2978,6 +2980,7 @@ def patch(tree, c):
     mention_all(tree)
     error_texts(tree)
     music(tree)
+    music_schema(tree)
 
     address = c.ipv4 + (f", {c.ipv6}" if c.ipv6 else "")
     tree.write(MARKER, f"Patched by pluma-desktop ci/patch.py: {c.app_id} \"{name}\", layer {c.layer}, "
@@ -3136,6 +3139,7 @@ def verify(tree, c):
     verify_mention_all(tree)
     verify_error_texts(tree)
     verify_music(tree)
+    verify_music_schema(tree)
 
 
 
@@ -11132,6 +11136,154 @@ def verify_music(tree):
 def music_edited():
     """The upstream files music() edits."""
     return (CMAKE_APP, TD_UI_CMAKE, LANG)
+
+
+# --- The Music section's schema ---------------------------------------------------
+# Task 143 of the server repository (ADR 0077, sections 6 and 8). The section has
+# constructors and methods of its own, which no layer of Telegram has:
+# music/pluma_own.tl is the server's file of them (tools/tllayergen/schema), kept
+# here as it is. The edits (lines of the pinned tdesktop):
+# - its lines join api.tl, constructors before the functions and methods at the
+#   end, and the build's generator (codegen/scheme/codegen_scheme.py) makes the
+#   types of them; it counts each id again and leaves out a line whose id is
+#   another. The layer stays Telegram's.
+# - prepareInitParams is the one source of the params of initConnection, and
+#   session_private.cpp the one place that sends it (735-747), for every session
+#   of every MTP instance and datacenter: a datacenter object starts with its
+#   connection not inited (mtproto_dcenter.h 64), so each run of the app says its
+#   params anew. pluma_music goes in there, with PlumaMusic::kCapability of the
+#   catalog; 0, a build that cannot show the section's media, says nothing.
+# - The section's media are matched where every media of a message must be:
+#   until their views come (task 150) such a message is one this version does
+#   not support, in a chat, in the list of chats and in an export.
+# - Nothing is asked for again after an update: tdesktop keeps no messages
+#   between runs. What it stores for an account is the list lsk* of
+#   storage/storage_account.cpp (77-111), with drafts, stickers and settings
+#   and no message; histories come from the server in every run.
+# The unknown privacy key and the unknown updates need no edit: TLToKey
+# (api_user_privacy.cpp 129-162) answers nullopt to a key it has no case for, and
+# applyUpdateNoPtsCheck (api_updates.cpp 1405) passes over such an update.
+MUSIC_SCHEMA = MUSIC / "pluma_own.tl"
+MUSIC_CAPABILITY_H = f"{MUSIC_TREE}/pluma_music_capability.h"
+MUSIC_CAPABILITY = re.compile(r"(?m)^inline constexpr auto kCapability = (\d+);$")
+MUSIC_PARAM = "pluma_music"
+MUSIC_FUNCTIONS = "\n---functions---\n"
+MUSIC_LAYER = "\n// LAYER "
+HISTORY_ITEM_HELPERS = SOURCES + "/history/history_item_helpers.cpp"
+EXPORT_TYPES = SOURCES + "/export/data/export_data_types.cpp"
+MUSIC_MEDIA = ("messageMediaPlumaTrack", "messageMediaPlumaAlbum", "messageMediaPlumaPlaylist")
+
+
+def _music_media(capture, result, body):
+    """The handlers of the section's media in a match, after the one of the
+    unsupported media: they do the same."""
+    return "".join(f"\t}}, [{capture}](const MTPD{name} &){result} {{ // pluma\n{body}" for name in MUSIC_MEDIA)
+
+
+MUSIC_SCHEMA_EDITS = (
+    (HISTORY_ITEM_HELPERS,
+     "\t}, [](const MTPDmessageMediaUnsupported &) {\n\t\treturn Result::Unsupported;\n",
+     "\t}, [](const MTPDmessageMediaUnsupported &) {\n\t\treturn Result::Unsupported;\n"
+     + _music_media("", "", "\t\treturn Result::Unsupported;\n")),
+    (HISTORY_ITEM,
+     "\t}, [](const MTPDmessageMediaUnsupported &) -> Result {\n\t\treturn nullptr;\n",
+     "\t}, [](const MTPDmessageMediaUnsupported &) -> Result {\n\t\treturn nullptr;\n"
+     + _music_media("", " -> Result", "\t\treturn nullptr;\n")),
+    (EXPORT_TYPES,
+     "\t}, [&](const MTPDmessageMediaUnsupported &data) {\n\t\tresult.content = UnsupportedMedia();\n",
+     "\t}, [&](const MTPDmessageMediaUnsupported &data) {\n\t\tresult.content = UnsupportedMedia();\n"
+     + _music_media("&", "", "\t\tresult.content = UnsupportedMedia();\n")),
+    (SESSION_PRIVATE,
+     '#include "base/platform/base_platform_info.h"\n\n#include <ksandbox.h>\n',
+     '#include "base/platform/base_platform_info.h"\n#include "pluma_music/pluma_music_capability.h"\n\n#include <ksandbox.h>\n'),
+    (SESSION_PRIVATE,
+     "\t\t\tMTP_jsonObject(prepareInitParams()),\n",
+     "\t\t\tMTP_jsonObject(PlumaMusic::WithCapability(prepareInitParams())), // pluma: the Music section\n"),
+)
+# Every match over the media of a message with a case for each: the compiler
+# asks for the section's in these alone. A new one of upstream stops the patch
+# until it is read.
+MUSIC_MEDIA_MATCHES = {HISTORY_ITEM_HELPERS: 1, HISTORY_ITEM: 1, EXPORT_TYPES: 1,
+                       SOURCES + "/data/data_stories.cpp": 0}
+
+
+def music_schema_lines():
+    """The constructors and the methods of music/pluma_own.tl, their lines alone."""
+    text = MUSIC_SCHEMA.read_text(encoding="utf-8")
+    if text.count(MUSIC_FUNCTIONS) != 1:
+        raise PatchError("music/pluma_own.tl: not constructors and then methods")
+    constructors, methods = ("".join(line + "\n" for line in part.splitlines() if line and not line.startswith("//"))
+                             for part in text.split(MUSIC_FUNCTIONS))
+    if not constructors or not methods:
+        raise PatchError("music/pluma_own.tl: no constructors or no methods")
+    return constructors, methods
+
+
+def music_schema_blocks():
+    head = "\n// pluma: the Music section, music/pluma_own.tl of pluma-desktop, which is the server's file.\n\n"
+    return tuple(head + lines for lines in music_schema_lines())
+
+
+def music_capability(text):
+    """The version of the capability the catalog declares; 0 is none."""
+    found = MUSIC_CAPABILITY.findall(text)
+    if len(found) != 1:
+        raise PatchError(f"{MUSIC_CAPABILITY_H}: {len(found)} definitions of kCapability")
+    version = int(found[0])
+    known = [int(v) for v in re.findall(r"(?m)^// capability: music (\d+)$", MUSIC_SCHEMA.read_text(encoding="utf-8"))]
+    if version > max(known, default=0):
+        raise PatchError(f"{MUSIC_CAPABILITY_H}: kCapability {version}, music/pluma_own.tl has {known}")
+    return version
+
+
+def music_schema(tree):
+    constructors, methods = music_schema_blocks()
+    tree.expect(API_TL, MUSIC_FUNCTIONS)
+    tree.expect(API_TL, MUSIC_LAYER)
+    known = set(re.findall(r"(?m)^([\w.]+#[0-9a-f]+) ", tree.read(API_TL)))
+    ids = {x.partition("#")[2].zfill(8) for x in known}
+    names = {x.partition("#")[0] for x in known}
+    for line in (constructors + methods).splitlines():
+        name, _, number = line.partition(" ")[0].partition("#")
+        if number and (name in names or number in ids):
+            raise PatchError(f"{API_TL}: upstream has {name} or its id {number}")
+    tree.replace(API_TL, MUSIC_FUNCTIONS, constructors + MUSIC_FUNCTIONS)
+    tree.replace(API_TL, MUSIC_LAYER, methods + MUSIC_LAYER)
+    for rel, old, new in MUSIC_SCHEMA_EDITS:
+        tree.replace(rel, old, new)
+
+
+def verify_music_schema(tree):
+    constructors, methods = music_schema_blocks()
+    api = tree.read(API_TL)
+    if api.count(constructors + MUSIC_FUNCTIONS) != 1 or api.count(methods + MUSIC_LAYER) != 1:
+        raise PatchError(f"{API_TL}: the Music section's lines are not those of music/pluma_own.tl")
+    for rel, old, new in MUSIC_SCHEMA_EDITS:
+        text = tree.read(rel)
+        if text.count(new) != 1 or text.count(old) != new.count(old):
+            raise PatchError(f"{rel}: the schema of the Music section, {new.strip().splitlines()[-1].strip()!r}, is not there")
+    music_capability(tree.read(MUSIC_CAPABILITY_H))
+    # One initConnection, its params with the capability; the param in the catalog alone.
+    said, sent, matched = {}, {}, {}
+    for rel in tree.sources():
+        text = tree.scan(rel)
+        if f'MTP_string("{MUSIC_PARAM}")' in text:
+            said[rel] = text.count(f'MTP_string("{MUSIC_PARAM}")')
+        if "MTPInitConnection<SerializedRequest>(" in text:
+            sent[rel] = text.count("MTPInitConnection<SerializedRequest>(")
+        if "MTPDmessageMediaUnsupported &" in text:
+            matched[rel] = text.count(f"MTPD{MUSIC_MEDIA[0]} &")
+    if said != {MUSIC_CAPABILITY_H: 1}:
+        raise PatchError(f"{MUSIC_PARAM} is said in {said or 'no file'}, expected {MUSIC_CAPABILITY_H} once")
+    if sent != {SESSION_PRIVATE: 1} or tree.read(SESSION_PRIVATE).count("prepareInitParams()") != 2:
+        raise PatchError(f"{SESSION_PRIVATE}: initConnection is sent from {sent}, expected here once")
+    if matched != MUSIC_MEDIA_MATCHES:
+        raise PatchError(f"the media of a message are matched in {matched}, expected {MUSIC_MEDIA_MATCHES}")
+
+
+def music_schema_edited():
+    """The upstream files music_schema() edits."""
+    return (API_TL,) + tuple(dict.fromkeys(rel for rel, _, _ in MUSIC_SCHEMA_EDITS))
 
 
 def main(argv=None):

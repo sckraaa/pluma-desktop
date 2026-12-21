@@ -1004,6 +1004,18 @@ DAMAGE += ((patch.MAPBOX_GEOCODER_GUARD[0], patch.MAPBOX_GEOCODER_GUARD[1],
 DAMAGE += ((patch.CMAKE_APP, patch.MUSIC_SOURCES_AFTER, patch.MUSIC_SOURCES_AFTER.replace("PRIVATE", "PUBLIC")),
            (patch.TD_UI_CMAKE, patch.MUSIC_STYLES_BEFORE, patch.MUSIC_STYLES_BEFORE.replace("set(", "list(APPEND ")),
            (patch.LANG, patch.MUSIC_STRINGS_BEFORE, "\n// Keys done\n"))
+# The schema of the Music section (task 143): every edit, the places of api.tl,
+# a constructor of the section in it, and one more match over the media of a
+# message or one more initConnection, damaged in the pinned upstream, stop the
+# patch with the file's name.
+DAMAGE += tuple((rel, old, old[:-2] + "~" + old[-1]) for rel, old, _ in patch.MUSIC_SCHEMA_EDITS)
+DAMAGE += ((patch.API_TL, patch.MUSIC_FUNCTIONS, "\n---methods---\n"),
+           (patch.API_TL, patch.MUSIC_FUNCTIONS, "\nplumaMusicTrack#1 = PlumaMusicTrack;\n" + patch.MUSIC_FUNCTIONS),
+           (patch.API_TL, patch.MUSIC_FUNCTIONS, "\nsomethingElse#45dcbe4 id:long = SomethingElse;\n" + patch.MUSIC_FUNCTIONS),
+           (S + "/data/data_poll.cpp", "\t}, [](const auto &) {\n\t});\n}\n\nconst PollAnswer *AnswerByOption(\n",
+            "\t}, [](const MTPDmessageMediaUnsupported &) {\n\t}, [](const auto &) {\n\t});\n}\n\nconst PollAnswer *AnswerByOption(\n"),
+           (patch.SESSION_PRIVATE, "\t\tinitSizeInInts = (tl::count_length(initWrapper) >> 2) + 2;\n",
+            "\t\tinitWrapper = MTPInitConnection<SerializedRequest>();\n\t\tinitSizeInInts = (tl::count_length(initWrapper) >> 2) + 2;\n"))
 
 
 @unittest.skipIf(not os.environ.get("CI") and upstream_files() is None,
@@ -1652,7 +1664,7 @@ class UpstreamTest(unittest.TestCase):
         # Each file differs from the pinned upstream by its edits alone (and
         # by the other edits there: plm:// in place of tg://, the tags of
         # Saved Messages, the colour of QR codes, the name, "@all",
-        # the texts of the server's errors).
+        # the texts of the server's errors, the media of the Music section).
         for rel in patch.links_edited():
             if rel == patch.TEXT_ENTITY:
                 continue  # its plm, which the brand's checks cover
@@ -1663,7 +1675,8 @@ class UpstreamTest(unittest.TestCase):
                      + [(o, o.replace("t.me", patch.LINK_HOST)) for r, o, _ in patch.LINK_BUILDERS if r == rel]
                      + [(o, n) for r, o, n in patch.MENTION_ALL_EDITS if r == rel]
                      + [(c, patch.error_text_wrap(c)) for r, c, _ in patch.ERROR_TEXT_CALLS if r == rel]
-                     + [(o, n) for r, o, n, _ in patch.ERROR_TEXT_EDITS if r == rel])
+                     + [(o, n) for r, o, n, _ in patch.ERROR_TEXT_EDITS if r == rel]
+                     + [(o, n) for r, o, n in patch.MUSIC_SCHEMA_EDITS if r == rel])
             for old, new in edits:
                 text = text.replace(old, new)
             self.assertEqual(tree.read(rel).replace("plm://", "tg://"), text, rel)
@@ -3133,7 +3146,8 @@ class UpstreamTest(unittest.TestCase):
         for rel, text in files.items():
             self.assertEqual(tree.read(rel), text)
         cmake = tree.read(patch.CMAKE_APP)
-        self.assertIn(patch.MUSIC_SOURCES_AFTER + "    pluma_music/pluma_music_section.cpp\n"
+        self.assertIn(patch.MUSIC_SOURCES_AFTER + "    pluma_music/pluma_music_capability.h\n"
+                      "    pluma_music/pluma_music_section.cpp\n"
                       "    pluma_music/pluma_music_section.h\n    pluma_music/pluma_music_widget.cpp\n"
                       "    pluma_music/pluma_music_widget.h\n\n    api/", cmake)
         self.assertIn("    statistics/statistics.style\n    pluma_music/pluma_music.style\n)\n\nset(dependent_style_files\n",
@@ -3164,6 +3178,45 @@ class UpstreamTest(unittest.TestCase):
                     else:
                         tree.write(rel, before)
         patch.verify(tree, c)
+
+    def test_music_schema(self):
+        """The Music section's schema on the pinned upstream (task 143): its
+        lines in api.tl, its media where every media is matched, and the
+        capability in initConnection, which this build does not declare."""
+        tree, c = self.run_patch()
+        api = tree.read(patch.API_TL)
+        lines = [line for line in patch.MUSIC_SCHEMA.read_text(encoding="utf-8").splitlines()
+                 if line and not line.startswith("//")]
+        at = lines.index("---functions---")
+        constructors, methods = lines[:at], lines[at + 1:]
+        self.assertEqual((len(constructors), len(methods)), (49, 22))
+        written = api.splitlines()
+        functions = written.index("---functions---")
+        for line in constructors:
+            self.assertEqual(written.count(line), 1, line)
+            self.assertLess(written.index(line), functions)
+        for line in methods:
+            self.assertEqual(written.count(line), 1, line)
+            self.assertGreater(written.index(line), functions)
+        # The layer is Telegram's, and the last line, as the generator and the patch read it.
+        self.assertTrue(api.endswith("\n\n// LAYER 237\n"), api[-40:])
+        # Taken out, the section leaves api.tl as the other tasks made it.
+        for block, before in zip(patch.music_schema_blocks(), (patch.MUSIC_FUNCTIONS, patch.MUSIC_LAYER)):
+            api = api.replace(block + before, before)
+        self.assertNotRegex(api, "(?i)pluma")
+        for rel, one in ((patch.HISTORY_ITEM_HELPERS, "\t\treturn Result::Unsupported;\n"), (patch.HISTORY_ITEM, "\t\treturn nullptr;\n"),
+                         (patch.EXPORT_TYPES, "\t\tresult.content = UnsupportedMedia();\n")):
+            for name in patch.MUSIC_MEDIA:
+                self.assertRegex(tree.read(rel), rf"\(const MTPD{name} &\)(?: -> Result)? \{{ // pluma\n{re.escape(one)}")
+        session = tree.read(patch.SESSION_PRIVATE)
+        self.assertIn("\t\t\tMTP_jsonObject(PlumaMusic::WithCapability(prepareInitParams())), // pluma: the Music section\n", session)
+        self.assertIn('MTP_string("pluma_cdn")', session)
+        self.assertEqual(patch.music_capability(tree.read(patch.MUSIC_CAPABILITY_H)), 0)
+        # tdesktop stores no messages (MUSIC_SCHEMA in ci/patch.py): none among its storage keys.
+        account = tree.read(S + "/storage/storage_account.cpp")
+        keys = re.findall(r"\blsk(\w+) = 0x", account[account.index("enum { // Local Storage Keys"):])
+        self.assertGreater(len(keys), 30)
+        self.assertEqual([k for k in keys if re.search("(?i)message|histor|dialog", k)], [])
 
     def test_damage(self):
         for rel, old, new in DAMAGE:
@@ -4113,7 +4166,7 @@ class MusicTest(unittest.TestCase):
     def test_catalog(self):
         files = patch.music_sources()
         self.assertEqual(set(files), {f"{patch.SOURCES}/pluma_music/{name}" for name in (
-            "pluma_music.style", "pluma_music_section.cpp", "pluma_music_section.h", "pluma_music_widget.cpp",
+            "pluma_music.style", "pluma_music_capability.h", "pluma_music_section.cpp", "pluma_music_section.h", "pluma_music_widget.cpp",
             "pluma_music_widget.h")})
         strings = patch.music_strings()
         self.assertEqual(strings, {"lng_pluma_music_title": "Music"})
@@ -4276,6 +4329,46 @@ class MusicTest(unittest.TestCase):
                 self.assertFalse(patch.engine_name_found(text))
                 checked += 1
         self.assertGreater(checked, 20)
+
+
+class MusicSchemaTest(unittest.TestCase):
+    """The Music section's schema (task 143 of the server repository) without the upstream:
+    music/pluma_own.tl by the rules of the generator that reads it, and the capability."""
+
+    LINE = re.compile(r"([\w.]+)#([0-9a-f]{8})((?: \w+:[\w.<>?#]+)*) = ([\w.<>]+);")
+
+    def test_ids(self):
+        # Each id is the CRC32 of its line, as generate_tl.py of lib_tl counts it (and leaves out a
+        # line whose id is another), and every line is under the capability "music".
+        constructors, methods = patch.music_schema_lines()
+        lines = constructors.splitlines() + methods.splitlines()
+        self.assertEqual((len(constructors.splitlines()), len(methods.splitlines())), (49, 22))
+        for line in lines:
+            with self.subTest(line=line.partition(" ")[0]):
+                m = self.LINE.fullmatch(line)
+                self.assertIsNotNone(m, line)
+                clean = re.sub(r" [a-zA-Z0-9_]+:flags2?\.[0-9]+\?true", "", f"{m.group(1)}{m.group(3)} = {m.group(4)}")
+                clean = clean.replace("<", " ").replace(">", " ").replace("  ", " ").strip()
+                self.assertEqual(m.group(2), f"{binascii.crc32(clean.encode()):08x}")
+        names = [line.partition("#")[0] for line in lines]
+        ids = [line.partition("#")[2][:8] for line in lines]
+        self.assertEqual((len(set(names)), len(set(ids))), (71, 71))
+        text = patch.MUSIC_SCHEMA.read_text(encoding="utf-8")
+        self.assertEqual(re.findall(r"(?m)^// capability: (.+)$", text), ["music 1"])
+        self.assertLess(text.index("// capability: music 1"), text.index(lines[0]))
+
+    def test_capability_is_gated(self):
+        # Until the app shows the section's media (task 156 raises it) the build declares nothing.
+        source = patch.music_sources()[patch.MUSIC_CAPABILITY_H]
+        self.assertEqual(patch.music_capability(source), 0)
+        self.assertIn("\tif constexpr (kCapability > 0) {\n\t\tauto list = params.v;\n", source)
+        self.assertIn("\t} else {\n\t\treturn params;\n\t}\n", source)
+        raised = source.replace("kCapability = 0;", "kCapability = 1;")
+        self.assertEqual(patch.music_capability(raised), 1)
+        with self.assertRaisesRegex(patch.PatchError, "kCapability 2, music/pluma_own.tl has"):
+            patch.music_capability(source.replace("kCapability = 0;", "kCapability = 2;"))
+        with self.assertRaisesRegex(patch.PatchError, "0 definitions"):
+            patch.music_capability("")
 
 
 if __name__ == "__main__":
