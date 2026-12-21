@@ -15,6 +15,11 @@ the palette "graphite and sage" of the default light and dark themes
 (brand/palette-*.txt), and people's blue and cyan identity colours in every
 theme (IDENTITY_COLORS).
 
+The Music section is real sources: music/src is copied into the tree and
+listed for CMake, its texts come from music/strings.json, and the check
+fails on an address other than Pluma's in them (ADR 0077 of the server
+repository).
+
 The api_id and api_hash are not edits: the build passes them to CMake
 (-D TDESKTOP_API_ID / TDESKTOP_API_HASH), together with the options that
 compile out the updater and the crash reports (the patch makes CMake refuse
@@ -258,7 +263,7 @@ UPSTREAM_PATHS = (".gitmodules", SOURCES, CMAKE_APP, CMAKE_OPTIONS, PLIST, ENTIT
                   HELPER_CMAKE, WIN_RC, DESKTOP_FILE, UPDATE_RESOURCES, QT_VERSION_PY, PREPARE, DOCKER_ENV, BUILDING_WIN, LINUX_WORKFLOW,
                   LANG, NIGHT_THEME, DAY_BLUE_THEME, NIGHT_GREEN_THEME, DAY_BASE_THEME, NIGHT_BASE_THEME, EXPORT_CSS,
                   EXPORT_RICH_CSS, SHELL_PAGE, CUSTOM_SHORTCUTS, "Telegram/Resources/picker_html",
-                  "Telegram/Resources/qrc/telegram/picker.qrc") + tuple(path for path, _ in ASSETS)
+                  "Telegram/Resources/qrc/telegram/picker.qrc", "Telegram/cmake/td_ui.cmake") + tuple(path for path, _ in ASSETS)
 # The same for files of submodules: (submodule, path inside it).
 SUBMODULE_PATHS = (("cmake", "variables.cmake"), ("Telegram/lib_ui", "ui/colors.palette"),
                    ("Telegram/lib_ui", "ui/text/text_entity.cpp"), ("Telegram/lib_base", "base/qthelp_url.cpp"),
@@ -2771,7 +2776,7 @@ def check_upstream(tree, c):
                 + speech_language_edited()
                 + call_parameters_edited() + service_account_edited() + group_calls_e2e_edited()
                 + call_colors_edited() + cdn_https_edited() + edges_edited() + paths_edited()
-                + maplibre_picker_edited() + ui_polish_edited() + mention_all_edited()):
+                + maplibre_picker_edited() + ui_polish_edited() + mention_all_edited() + music_edited()):
         tree.lf_only(rel)
 
 
@@ -2972,6 +2977,7 @@ def patch(tree, c):
     ui_polish(tree)
     mention_all(tree)
     error_texts(tree)
+    music(tree)
 
     address = c.ipv4 + (f", {c.ipv6}" if c.ipv6 else "")
     tree.write(MARKER, f"Patched by pluma-desktop ci/patch.py: {c.app_id} \"{name}\", layer {c.layer}, "
@@ -3129,6 +3135,7 @@ def verify(tree, c):
     verify_ui_polish(tree)
     verify_mention_all(tree)
     verify_error_texts(tree)
+    verify_music(tree)
 
 
 
@@ -10793,6 +10800,338 @@ def error_texts_edited():
     """The text files error_texts() edits."""
     return tuple(dict.fromkeys((LANG, LANG_KEYS_H, LANG_INSTANCE) + tuple(rel for rel, _, _ in ERROR_TEXT_CALLS)
                                + tuple(rel for rel, _, _, _ in ERROR_TEXT_EDITS)))
+
+
+# --- The Music section ----------------------------------------------------------
+# Task 141 of the server repository (ADR 0077, sections 11 and 12). The section is
+# code of its own, too large to be strings of this script: real sources in
+# music/src of this repository, which the patch copies into
+# Telegram/SourceFiles/pluma_music and lists for CMake, so that the build compiles
+# them with the app (ci/build-linux.sh, ci/windows.sh, ci/macos.sh: the build jobs
+# of CI).
+# - The .cpp and .h files join the sources of the Telegram target, the .style
+#   files the styles of td_ui (generated as styles/style_<name>.h); the listing
+#   is made from the folder, in its order. Upstream has no such folder, and the
+#   patch replaces none of its files.
+# - music/strings.json is the section's table of texts, {key: {language: text}}:
+#   the shape of a pack of the server's pkg/langpack/own.json, which has them in
+#   every language of the server's packs. The app bundles English alone (the
+#   other languages come from the server's pack), so English is the table's one
+#   language; the keys go to lang.strings before its end.
+# - The texts the user sees are keys of the table: a literal given to a widget
+#   or a call that shows text fails the check, and so does a key of the section
+#   the table lacks, or a key of the table nothing uses.
+# - The section talks to Pluma only (ADR 0077, section 12): no string literal of
+#   the catalog and no text of the table may name a host, an IP address or a URL,
+#   except what MUSIC_HOSTS_ALLOWED allows; the addresses of Pluma come from the
+#   server.
+# - The name of the engine behind the section never shows (ENGINE_NAME_SHA256).
+MUSIC = pathlib.Path(__file__).resolve().parent.parent / "music"
+MUSIC_SOURCES = MUSIC / "src"
+MUSIC_STRINGS = MUSIC / "strings.json"
+MUSIC_FOLDER = "pluma_music"
+MUSIC_TREE = f"{SOURCES}/{MUSIC_FOLDER}"
+TD_UI_CMAKE = "Telegram/cmake/td_ui.cmake"
+MUSIC_SUFFIXES = (".cpp", ".h", ".style")
+MUSIC_LANGUAGES = ("en",)
+MUSIC_KEY = re.compile(r"lng_pluma_music(?:_[a-z0-9]+)*(?:#(?:zero|one|two|few|many|other))?")
+MUSIC_KEY_USE = re.compile(r"\btr::(lng_pluma_music\w*)\b")
+# Where the listing goes: the sources of the Telegram target, after its
+# styles; the styles of td_ui, at the end of their list; the keys, before the
+# end of lang.strings.
+MUSIC_SOURCES_AFTER = "nice_target_sources(Telegram ${src_loc}\nPRIVATE\n    ${style_files}\n\n"
+MUSIC_STYLES_BEFORE = ")\n\nset(dependent_style_files\n"
+MUSIC_STRINGS_BEFORE = "\n// Keys finished\n"
+# The hosts the section may name, Pluma's own: none yet, the server gives them.
+MUSIC_HOSTS_ALLOWED = frozenset()
+# The widgets and calls that show the text they are given. A literal with a
+# letter in their arguments is a text the user sees, which must be a key of
+# the table instead.
+MUSIC_TEXT_SINKS = re.compile(
+    r"\b(?:setText|setMarkedText|setTitle|setSubtitle|setPlaceholder|setAbout|setDescription|setTooltip"
+    r"|setToolTip|setAccessibleName|showToast|Toast::Show|single|FlatLabel|RoundButton|FlatButton|LinkButton"
+    r"|SettingsButton|addAction|AddButton\w*|AddSubsectionTitle|AddDividerText|MakeInformBox|MakeConfirmBox"
+    r"|InformBox|ConfirmBox)\s*\(|\b(?:CreateChild|object_ptr|make_unique)\s*<[^<>;]*(?:<[^<>;]*>[^<>;]*)*>\s*\(")
+CODE_ESCAPE = re.compile(r"\\(?:x([0-9A-Fa-f]{2})|u([0-9A-Fa-f]{4})|U([0-9A-Fa-f]{8}))")
+
+# Addresses in a text. A host name is a dotted name whose last label is a
+# top-level domain this check knows: every country's and the common generic
+# ones. A dotted name of the code (a class, a file) ends otherwise.
+ADDRESS_COUNTRY_TLDS = frozenset("""
+ac ad ae af ag ai al am ao aq ar as at au aw ax az ba bb bd be bf bg bh bi bj bm bn bo bq br bs bt bv bw by
+bz ca cc cd cf cg ch ci ck cl cm cn co cr cu cv cw cx cy cz de dj dk dm do dz ec ee eg er es et eu fi fj fk
+fm fo fr ga gb gd ge gf gg gh gi gl gm gn gp gq gr gs gt gu gw gy hk hm hn hr ht hu id ie il im in io iq ir
+is it je jm jo jp ke kg kh ki km kn kp kr kw ky kz la lb lc li lk lr ls lt lu lv ly ma mc md me mg mh mk ml
+mm mn mo mp mq mr ms mt mu mv mw mx my mz na nc ne nf ng ni nl no np nr nu nz om pa pe pf pg ph pk pl pm pn
+pr ps pt pw py qa re ro rs ru rw sa sb sc sd se sg sh si sj sk sl sm sn so sr ss st su sv sx sy sz tc td tf
+tg th tj tk tl tm tn to tr tt tv tw tz ua ug uk us uy uz va vc ve vg vi vn vu wf ws ye yt za zm zw
+""".split())
+ADDRESS_GENERIC_TLDS = frozenset("""
+com net org info biz name pro edu gov mil int arpa aero asia cat coop jobs mobi museum post tel travel xxx
+app dev page cloud online site website web space store shop tech top xyz club live stream video audio music
+radio media news blog link click world today life fun digital network services systems solutions agency
+studio design art email zone one global group company center academy expert guru support host hosting
+download watch tube movie film show photo photos pics pictures gallery social chat game games play band fans
+rocks ninja lol wtf local localdomain internal lan home onion test example invalid google youtube apple
+amazon microsoft yandex spotify deezer
+""".split())
+ADDRESS_URL = re.compile(r"\b[a-z][a-z0-9+.-]*://([^/?#\s\"'\\]*)", re.I)
+ADDRESS_SCHEME = re.compile(r"(?<![\w.+-])(?:https?|wss?|s?ftps?|rtmps?|rtsp|mailto)(?![\w+-])", re.I)
+ADDRESS_IPV4 = re.compile(r"(?<![\w.])\d{1,3}(?:\.\d{1,3}){3}(?![\w.])")
+ADDRESS_IPV6 = re.compile(r"(?<![\w:.])[0-9A-Fa-f]{0,4}(?::[0-9A-Fa-f]{0,4}){2,7}(?![\w:.])")
+ADDRESS_HOST = re.compile(r"(?<![\w.-])(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+([a-z]{2,63})(?![\w-])", re.I)
+ADDRESS_LOCALHOST = re.compile(r"(?<![\w.-])localhost(?![\w-])", re.I)
+
+# The name of the engine behind the Music section (ADR 0077, section 3) never
+# shows: in the app, in its strings and in this repository. Its terms forbid the
+# name, and the check carries only its SHA-256, so as not to name it either.
+# Words are split at changes of case and at anything but letters and digits.
+ENGINE_NAME_SHA256 = "e5cd9f39c603e01d4b322fdd96c2fc0e385bf4eaebee85e5682879c6ae4f3a57"
+WORD_PART = re.compile(r"[A-Z]?[a-z]+|[A-Z]+(?![a-z])|[0-9]+")
+
+
+def engine_name_found(text):
+    """Whether text names the engine of the Music section."""
+    for word in re.findall(r"[A-Za-z0-9]+", text):
+        for part in WORD_PART.findall(word):
+            if hashlib.sha256(part.lower().encode()).hexdigest() == ENGINE_NAME_SHA256:
+                return True
+    return False
+
+
+def addresses(text):
+    """The host names, IP addresses and URLs text names, but those
+    MUSIC_HOSTS_ALLOWED allows."""
+    allowed = MUSIC_HOSTS_ALLOWED
+    found = []
+    for m in ADDRESS_URL.finditer(text):
+        host = m.group(1).rpartition("@")[2]
+        host = host[1:host.find("]")] if host.startswith("[") else host.partition(":")[0]
+        if host.lower() not in allowed:
+            found.append(m.group(0))
+    rest = ADDRESS_URL.sub(" ", text)
+    found += [m.group(0) for m in ADDRESS_SCHEME.finditer(rest)]
+    for regex in (ADDRESS_IPV4, ADDRESS_IPV6):
+        for m in regex.finditer(rest):
+            try:
+                ipaddress.ip_address(m.group(0))
+            except ValueError:
+                continue
+            if m.group(0).lower() not in allowed:
+                found.append(m.group(0))
+    for m in ADDRESS_HOST.finditer(rest):
+        tld = m.group(1).lower()
+        if (tld in ADDRESS_COUNTRY_TLDS or tld in ADDRESS_GENERIC_TLDS) and m.group(0).lower() not in allowed:
+            found.append(m.group(0))
+    found += [m.group(0) for m in ADDRESS_LOCALHOST.finditer(rest) if m.group(0).lower() not in allowed]
+    return found
+
+
+def _code_literal(m):
+    """The text of a string literal CODE_STRING found, its escapes of
+    characters read; None for a comment or a character."""
+    s = m.group(0)
+    if s.startswith(("/", "'")):
+        return None
+    body = m.group(2) if s.startswith("R") else s[1:-1]
+    return CODE_ESCAPE.sub(lambda e: chr(int(next(g for g in e.groups() if g), 16)), body)
+
+
+def code_literals(text):
+    """The string literals of C++ or style source, comments aside."""
+    return [literal for literal in map(_code_literal, CODE_STRING.finditer(text)) if literal is not None]
+
+
+def _call_arguments(text, start):
+    """What lies between the parenthesis that opens at start - 1 and the one
+    that closes it."""
+    depth = 1
+    for i in range(start, len(text)):
+        if text[i] == "(":
+            depth += 1
+        elif text[i] == ")":
+            depth -= 1
+            if depth == 0:
+                return text[start:i]
+    return text[start:]
+
+
+def code_user_texts(text):
+    """The literals with a letter given to a widget or a call that shows
+    text."""
+    literals = []
+
+    def mask(m):
+        literal = _code_literal(m)
+        if literal is None:
+            return " " if m.group(0).startswith("/") else "' '"
+        literals.append(literal)
+        return f'"\0{len(literals) - 1}\0"'
+
+    masked = CODE_STRING.sub(mask, text)
+    found = []
+    for m in MUSIC_TEXT_SINKS.finditer(masked):
+        for index in re.findall(r'"\0(\d+)\0"', _call_arguments(masked, m.end())):
+            literal = literals[int(index)]
+            if any(ch.isalpha() for ch in literal):
+                found.append(f'{m.group(0)}"{literal}"')
+    return found
+
+
+def music_sources():
+    """{path in the tree: text} of the catalog, music/src."""
+    files = {}
+    for p in sorted(MUSIC_SOURCES.rglob("*")):
+        if not p.is_file():
+            continue
+        rel = p.relative_to(MUSIC_SOURCES).as_posix()
+        if p.suffix not in MUSIC_SUFFIXES or "/" in rel:
+            raise PatchError(f"music/src/{rel}: the catalog holds .cpp, .h and .style files alone, in one folder")
+        files[f"{MUSIC_TREE}/{rel}"] = p.read_text(encoding="utf-8")
+    if not any(rel.endswith(".cpp") for rel in files):
+        raise PatchError("music/src: no sources")
+    for rel in files:
+        # The name keeps the generated style_<name>.h and the objects apart
+        # from upstream's.
+        if not pathlib.PurePosixPath(rel).name.startswith(MUSIC_FOLDER):
+            raise PatchError(f"{rel}: the names of the catalog start with {MUSIC_FOLDER}")
+    return files
+
+
+def music_listing(files):
+    """The lines of the sources for the Telegram target and of the styles for
+    td_ui, in the order of the folder."""
+    names = sorted(rel[len(SOURCES) + 1:] for rel in files)
+    sources = "".join(f"    {name}\n" for name in names if not name.endswith(".style"))
+    styles = "".join(f"    {name}\n" for name in names if name.endswith(".style"))
+    return sources, styles
+
+
+def lang_text(text):
+    """A text of the pack as the value of an entry of lang.strings."""
+    return text.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
+
+
+def music_strings():
+    """{key: English} of music/strings.json, checked: every key of the section
+    in the languages the app bundles, naming no address and not the engine."""
+    try:
+        table = json.loads(MUSIC_STRINGS.read_text(encoding="utf-8"))
+    except ValueError as e:
+        raise PatchError(f"music/strings.json: {e}")
+    if not isinstance(table, dict) or not table:
+        raise PatchError("music/strings.json: not a table of keys")
+    out = {}
+    for key, texts in table.items():
+        if not MUSIC_KEY.fullmatch(key):
+            raise PatchError(f"music/strings.json: {key} is not a key of the section (lng_pluma_music_...)")
+        if not isinstance(texts, dict) or set(texts) != set(MUSIC_LANGUAGES):
+            have = ", ".join(sorted(texts)) if isinstance(texts, dict) else "none"
+            raise PatchError(f"music/strings.json: {key} has {have}; the app bundles {', '.join(MUSIC_LANGUAGES)}")
+        text = texts["en"]
+        where = f"music/strings.json: {key} in en"
+        if not isinstance(text, str) or not text.strip() or text != text.strip():
+            raise PatchError(f"{where}: no text, or spaces at its ends")
+        if addresses(text):
+            raise PatchError(f"{where}: names {addresses(text)[0]!r}; the section talks to Pluma only")
+        if engine_name_found(text):
+            raise PatchError(f"{where}: names the engine")
+        if re.search(r"(?i)telegram", text):
+            raise PatchError(f"{where}: names Telegram")
+        entry = f'"{key}" = "{lang_text(text)}";'
+        if not LANG_ENTRY.fullmatch(entry):
+            raise PatchError(f"{where}: not a text lang.strings can hold: {text[:80]!r}")
+        out[key] = text
+    return out
+
+
+def music_entries(strings):
+    return "".join(f'"{key}" = "{lang_text(text)}";\n' for key, text in strings.items())
+
+
+def check_music_sources(files, keys):
+    """The catalog's sources: no address in a literal, no text the user sees
+    outside the table, every key of the section in the table, no engine."""
+    keys = {key.partition("#")[0] for key in keys}
+    for rel, text in files.items():
+        if engine_name_found(rel) or engine_name_found(text):
+            raise PatchError(f"{rel}: names the engine of the Music section")
+        for literal in code_literals(text):
+            found = addresses(literal)
+            if found:
+                raise PatchError(f"{rel}: the literal {literal[:80]!r} names {found[0]!r}; "
+                                 "the Music section talks to Pluma only")
+        texts = code_user_texts(text)
+        if texts:
+            raise PatchError(f"{rel}: {texts[0][:80]!r} shows a text that is not a key of music/strings.json")
+        for key in MUSIC_KEY_USE.findall(text):
+            if key not in keys:
+                raise PatchError(f"{rel}: tr::{key} is not in music/strings.json")
+
+
+def music(tree):
+    files = music_sources()
+    strings = music_strings()
+    check_music_sources(files, strings)
+    # Everything checked before anything is written: the folder and the keys
+    # are not upstream's, and the listing has its places.
+    folder = tree.root / MUSIC_TREE
+    if folder.is_file() or (folder.is_dir() and any(p.is_file() for p in folder.rglob("*"))):
+        raise PatchError(f"{MUSIC_TREE}: upstream has the folder of the Music section")
+    entries = {m["key"] for m in lang_entries(tree.read(LANG))}
+    for key in strings:
+        if key in entries:
+            raise PatchError(f"{LANG}: upstream has the key {key}")
+    tree.expect(CMAKE_APP, MUSIC_SOURCES_AFTER)
+    tree.expect(TD_UI_CMAKE, MUSIC_STYLES_BEFORE)
+    tree.expect(LANG, MUSIC_STRINGS_BEFORE)
+    sources, styles = music_listing(files)
+    tree.replace(CMAKE_APP, MUSIC_SOURCES_AFTER, MUSIC_SOURCES_AFTER + sources + "\n")
+    tree.replace(TD_UI_CMAKE, MUSIC_STYLES_BEFORE, styles + MUSIC_STYLES_BEFORE)
+    tree.replace(LANG, MUSIC_STRINGS_BEFORE, "\n" + music_entries(strings) + MUSIC_STRINGS_BEFORE)
+    for rel, text in files.items():
+        tree.write(rel, text)
+
+
+def verify_music(tree):
+    files = music_sources()
+    strings = music_strings()
+    folder = tree.root / MUSIC_TREE
+    there = {p.relative_to(tree.root).as_posix() for p in folder.rglob("*") if p.is_file()} if folder.is_dir() else set()
+    if there != set(files):
+        raise PatchError(f"{MUSIC_TREE}: {', '.join(sorted(there ^ set(files))[:3])} "
+                         "differ from the catalog of the Music section (music/src)")
+    copied = {rel: tree.read(rel) for rel in files}
+    if copied != files:
+        raise PatchError(f"{', '.join(rel for rel in files if copied[rel] != files[rel])}: "
+                         "not the catalog of the Music section (music/src)")
+    check_music_sources(copied, strings)
+    # Each file of the folder is listed once, in its place, and nothing else of it.
+    sources, styles = music_listing(files)
+    cmake = tree.read(CMAKE_APP)
+    ui = tree.read(TD_UI_CMAKE)
+    if cmake.count(MUSIC_SOURCES_AFTER + sources + "\n") != 1 or ui.count(styles + MUSIC_STYLES_BEFORE) != 1:
+        raise PatchError(f"{CMAKE_APP}, {TD_UI_CMAKE}: the Music section is not listed as music/src has it")
+    if sorted(re.findall(rf"(?m)^\s*({MUSIC_FOLDER}/\S+)$", cmake + ui)) != sorted(
+            rel[len(SOURCES) + 1:] for rel in files):
+        raise PatchError(f"{CMAKE_APP}, {TD_UI_CMAKE}: the files of the Music section are not listed once each")
+    entries = [(m["key"], m["value"]) for m in lang_entries(tree.read(LANG))]
+    for key, text in strings.items():
+        if entries.count((key, lang_text(text))) != 1 or [k for k, _ in entries].count(key) != 1:
+            raise PatchError(f"{LANG}: {key} is not the text of music/strings.json")
+    used = set()
+    for rel in tree.sources():
+        used.update(MUSIC_KEY_USE.findall(tree.scan(rel)))
+    keys = {key.partition("#")[0] for key in strings}
+    if used - keys:
+        raise PatchError(f"tr::{sorted(used - keys)[0]}: not in music/strings.json")
+    if keys - used:
+        raise PatchError(f"music/strings.json: {sorted(keys - used)[0]} is used nowhere")
+
+
+def music_edited():
+    """The upstream files music() edits."""
+    return (CMAKE_APP, TD_UI_CMAKE, LANG)
 
 
 def main(argv=None):

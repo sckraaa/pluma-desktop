@@ -1,0 +1,15 @@
+/*
+This file is part of Pluma, built on Telegram Desktop.
+
+For license and copyright information please follow this link:
+https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+*/
+using "ui/widgets/widgets.style";
+
+plumaMusicTitle: FlatLabel(defaultFlatLabel) {
+	style: TextStyle(defaultTextStyle) {
+		font: font(16px semibold);
+	}
+	textFg: windowBoldFg;
+}
+plumaMusicTitlePadding: margins(22px, 18px, 22px, 10px);

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import base64
 import binascii
+import hashlib
 import io
 import json
 import os
@@ -997,6 +998,12 @@ DAMAGE += tuple((rel, old, old[:-2] + "~" + old[-1]) for rel, old, _ in patch.LO
 DAMAGE += ((patch.MAPBOX_GEOCODER_GUARD[0], patch.MAPBOX_GEOCODER_GUARD[1],
             patch.MAPBOX_GEOCODER_GUARD[1].replace("!result && ", "")),
            (patch.PICKER_JS, "\tflySpeed: 2.4,\n", "\tflySpeed: 2.5,\n"))
+# The places of the Music section (task 141): the sources of the Telegram
+# target, the styles of td_ui and the end of lang.strings, damaged in the
+# pinned upstream, stop the patch with the file's name.
+DAMAGE += ((patch.CMAKE_APP, patch.MUSIC_SOURCES_AFTER, patch.MUSIC_SOURCES_AFTER.replace("PRIVATE", "PUBLIC")),
+           (patch.TD_UI_CMAKE, patch.MUSIC_STYLES_BEFORE, patch.MUSIC_STYLES_BEFORE.replace("set(", "list(APPEND ")),
+           (patch.LANG, patch.MUSIC_STRINGS_BEFORE, "\n// Keys done\n"))
 
 
 @unittest.skipIf(not os.environ.get("CI") and upstream_files() is None,
@@ -3117,6 +3124,47 @@ class UpstreamTest(unittest.TestCase):
                     tree.write(rel, text)
         patch.verify(tree, c)
 
+    def test_music(self):
+        """The Music section on the pinned upstream (task 141): its folder,
+        listed for CMake, its keys in lang.strings; verify() fails on a file
+        that is not the catalog's and on an address in it."""
+        tree, c = self.run_patch()
+        files = patch.music_sources()
+        for rel, text in files.items():
+            self.assertEqual(tree.read(rel), text)
+        cmake = tree.read(patch.CMAKE_APP)
+        self.assertIn(patch.MUSIC_SOURCES_AFTER + "    pluma_music/pluma_music_section.cpp\n"
+                      "    pluma_music/pluma_music_section.h\n    pluma_music/pluma_music_widget.cpp\n"
+                      "    pluma_music/pluma_music_widget.h\n\n    api/", cmake)
+        self.assertIn("    statistics/statistics.style\n    pluma_music/pluma_music.style\n)\n\nset(dependent_style_files\n",
+                      tree.read(patch.TD_UI_CMAKE))
+        self.assertIn('"lng_pluma_music_title" = "Music";\n\n// Keys finished\n', tree.read(patch.LANG))
+        # A file of the folder that is not the catalog's, a listing changed by hand, a key
+        # changed, and a foreign address in a copied file fail.
+        damaged = (
+            (patch.MUSIC_TREE + "/pluma_music_extra.cpp", lambda t: "", "differ from the catalog"),
+            (patch.CMAKE_APP, lambda t: t.replace("    pluma_music/pluma_music_widget.h\n", ""), "not listed"),
+            (patch.LANG, lambda t: t.replace('"lng_pluma_music_title" = "Music";', '"lng_pluma_music_title" = "Songs";'),
+             "lng_pluma_music_title is not the text"),
+            (patch.MUSIC_TREE + "/pluma_music_widget.cpp",
+             lambda t: t.replace("namespace PlumaMusic {\n", 'namespace PlumaMusic {\nconst auto kSource = "youtube.com";\n'),
+             "not the catalog"),
+        )
+        for rel, damage, message in damaged:
+            with self.subTest(rel=rel):
+                before = tree.read(rel) if (tree.root / rel).exists() else None
+                self.written.add(rel)
+                tree.write(rel, damage(before or ""))
+                try:
+                    with self.assertRaisesRegex(patch.PatchError, message):
+                        patch.verify(tree, c)
+                finally:
+                    if before is None:
+                        (tree.root / rel).unlink()
+                    else:
+                        tree.write(rel, before)
+        patch.verify(tree, c)
+
     def test_damage(self):
         for rel, old, new in DAMAGE:
             with self.subTest(rel=rel, old=old[:60]):
@@ -4019,6 +4067,215 @@ class MapLibrePickerTest(unittest.TestCase):
         self.assertEqual(set(patch.maplibre_picker_edited()),
                          {patch.LOCATION_PICKER, patch.LOCATION_PICKER_H, patch.CREATE_POLL_BOX,
                           patch.BUSINESS_LOCATION, patch.PICKER_QRC})
+
+
+class MusicTest(unittest.TestCase):
+    """The catalog of the Music section (music/): its sources copied into the app and listed for
+    CMake, its table of texts, no address but Pluma's and no name of the engine (task 141 of the
+    server repository)."""
+
+    # A name standing for the engine's in these tests: the check knows the real one by its hash.
+    STAND_IN = "zephyr"
+
+    @staticmethod
+    def tree(root):
+        files = {
+            patch.VERSION_H: "",
+            patch.CMAKE_APP: "target_precompile_headers(Telegram PRIVATE x)\n" + patch.MUSIC_SOURCES_AFTER
+            + "    api/api_x.cpp\n)\n",
+            patch.TD_UI_CMAKE: "set(style_files\n    ui/td_common.style\n" + patch.MUSIC_STYLES_BEFORE
+            + "    x.style\n)\n",
+            patch.LANG: '"lng_a" = "A";\n' + patch.MUSIC_STRINGS_BEFORE,
+            patch.SOURCES + "/api/api_x.cpp": "void F() {}\n",
+        }
+        for rel, text in files.items():
+            (root / rel).parent.mkdir(parents=True, exist_ok=True)
+            (root / rel).write_text(text, encoding="utf-8")
+        return patch.Tree(root)
+
+    def catalog(self, root, files=None, strings=None):
+        """A copy of music/ in root with files ({name under src: text}) added and the table
+        replaced by strings; patch reads it while the context lasts."""
+        copy = root / "music"
+        copy.mkdir(parents=True)
+        for p in sorted(patch.MUSIC.rglob("*")):
+            if p.is_file():
+                (copy / p.relative_to(patch.MUSIC)).parent.mkdir(parents=True, exist_ok=True)
+                (copy / p.relative_to(patch.MUSIC)).write_bytes(p.read_bytes())
+        for rel, text in (files or {}).items():
+            (copy / "src" / rel).parent.mkdir(parents=True, exist_ok=True)
+            (copy / "src" / rel).write_text(text, encoding="utf-8")
+        if strings is not None:
+            (copy / "strings.json").write_text(json.dumps(strings, ensure_ascii=False), encoding="utf-8")
+        return unittest.mock.patch.multiple(patch, MUSIC=copy, MUSIC_SOURCES=copy / "src",
+                                            MUSIC_STRINGS=copy / "strings.json")
+
+    def test_catalog(self):
+        files = patch.music_sources()
+        self.assertEqual(set(files), {f"{patch.SOURCES}/pluma_music/{name}" for name in (
+            "pluma_music.style", "pluma_music_section.cpp", "pluma_music_section.h", "pluma_music_widget.cpp",
+            "pluma_music_widget.h")})
+        strings = patch.music_strings()
+        self.assertEqual(strings, {"lng_pluma_music_title": "Music"})
+        patch.check_music_sources(files, strings)
+        # The table has the shape of a pack of the server's own.json: {key: {language: text}}.
+        table = json.loads(patch.MUSIC_STRINGS.read_text(encoding="utf-8"))
+        self.assertEqual(table, {"lng_pluma_music_title": {"en": "Music"}})
+        self.assertEqual(patch.MUSIC_HOSTS_ALLOWED, frozenset())
+        # The style the widget includes is the one the catalog's .style generates.
+        self.assertIn('#include "styles/style_pluma_music.h"\n', files[f"{patch.SOURCES}/pluma_music/pluma_music_widget.cpp"])
+
+    def test_applies(self):
+        with tempfile.TemporaryDirectory() as d:
+            tree = self.tree(pathlib.Path(d))
+            with self.assertRaises(patch.PatchError):
+                patch.verify_music(tree)
+            patch.music(tree)
+            patch.verify_music(tree)
+            self.assertEqual(tree.read(patch.LANG), '"lng_a" = "A";\n\n"lng_pluma_music_title" = "Music";\n'
+                             + patch.MUSIC_STRINGS_BEFORE)
+            self.assertIn("    pluma_music/pluma_music_widget.h\n\n    api/api_x.cpp\n", tree.read(patch.CMAKE_APP))
+            self.assertIn("    ui/td_common.style\n    pluma_music/pluma_music.style\n)\n",
+                          tree.read(patch.TD_UI_CMAKE))
+            # A second run finds the folder there and writes nothing.
+            before = {p: p.read_bytes() for p in pathlib.Path(d).rglob("*") if p.is_file()}
+            with self.assertRaisesRegex(patch.PatchError, "upstream has the folder"):
+                patch.music(tree)
+            self.assertEqual({p: p.read_bytes() for p in pathlib.Path(d).rglob("*") if p.is_file()}, before)
+
+    def test_upstream_has_it(self):
+        with tempfile.TemporaryDirectory() as d:
+            tree = self.tree(pathlib.Path(d))
+            tree.write(patch.LANG, '"lng_pluma_music_title" = "x";\n' + patch.MUSIC_STRINGS_BEFORE)
+            with self.assertRaisesRegex(patch.PatchError, "upstream has the key lng_pluma_music_title"):
+                patch.music(tree)
+
+    def test_foreign_address(self):
+        # Any host, IP address or URL in a literal of the catalog fails, wherever it goes.
+        for literal in ("https://www.youtube.com/watch?v=x", "//i.ytimg.com/vi/x", "i.ytimg.com", "music.yandex.ru",
+                        "rr1---sn.googlevideo.com", "10.0.0.1", "192.168.0.139:8443", "2001:db8::1", "[::1]",
+                        "localhost", "file:///tmp/x", "https", "wss", "mailto:a@b.c", "user@example.com",
+                        "WWW.YOUTUBE.COM"):
+            with self.subTest(literal=literal), tempfile.TemporaryDirectory() as d:
+                bad = f'namespace PlumaMusic {{\nconst auto kSource = u"{literal}"_q;\n}} // namespace PlumaMusic\n'
+                with self.catalog(pathlib.Path(d), {"pluma_music_source.cpp": bad}):
+                    with self.assertRaisesRegex(patch.PatchError, "talks to Pluma only"):
+                        patch.check_music_sources(patch.music_sources(), patch.music_strings())
+                    with self.assertRaisesRegex(patch.PatchError, "talks to Pluma only"):
+                        patch.music(self.tree(pathlib.Path(d) / "tree"))
+        # In a raw string, behind an escape, in a style, and in a text of the table too.
+        for name, text in (("pluma_music_source.cpp", 'const auto k = R"(api.example.com)";\n'),
+                           ("pluma_music_source.cpp", 'const auto k = "https\\x3a//x.example.org";\n'),
+                           ("pluma_music_extra.style", 'plumaMusicIcon: icon{{ "cdn.example.net/icon", windowFg }};\n')):
+            with self.subTest(text=text), tempfile.TemporaryDirectory() as d:
+                with self.catalog(pathlib.Path(d), {name: text}):
+                    with self.assertRaisesRegex(patch.PatchError, "talks to Pluma only"):
+                        patch.check_music_sources(patch.music_sources(), patch.music_strings())
+        with tempfile.TemporaryDirectory() as d:
+            with self.catalog(pathlib.Path(d), strings={"lng_pluma_music_title": {"en": "Music from youtube.com"}}):
+                with self.assertRaisesRegex(patch.PatchError, "talks to Pluma only"):
+                    patch.music_strings()
+        # What the code writes and is no address passes: dotted names of the code, files,
+        # formats, a comment's link.
+        for literal in ("Ui::Text", "tracks.db", "cover.jpg", "%1:%2", "pluma_music", "1.2.3", "a.b",
+                        "styles/style_pluma_music.h", "menu/passcode_winhello"):
+            with self.subTest(literal=literal):
+                self.assertEqual(patch.addresses(literal), [])
+        self.assertEqual(patch.code_literals('// https://example.com\n/* http://example.org */\nx(u"a"_q);'), ["a"])
+        # The allow list lets Pluma's own hosts through, and nothing else.
+        with unittest.mock.patch.object(patch, "MUSIC_HOSTS_ALLOWED", frozenset({"pluma.chat"})):
+            self.assertEqual(patch.addresses("https://pluma.chat/dl"), [])
+            self.assertEqual(patch.addresses("pluma.chat"), [])
+            self.assertEqual(patch.addresses("https://web.pluma.chat"), ["https://web.pluma.chat"])
+
+    def test_user_texts(self):
+        # A text the user sees is a key of the table.
+        for body in ('void F(not_null<Ui::FlatLabel*> l) { l->setText(u"Play"_q); }\n',
+                     'void F(QWidget *w) { Ui::CreateChild<Ui::FlatLabel>(w, u"Музыка"_q, st::x); }\n',
+                     'void F(QWidget *w) { object_ptr<Ui::FlatLabel>(w, rpl::single(u"Music"_q)); }\n',
+                     'void F(std::shared_ptr<Ui::Show> s) { s->showToast(QString("Nothing found")); }\n',
+                     'void F(QWidget *w) { Ui::CreateChild<Ui::RoundButton>(w, rpl::single(QString("Play")), st::x); }\n'):
+            with self.subTest(body=body), tempfile.TemporaryDirectory() as d:
+                with self.catalog(pathlib.Path(d), {"pluma_music_text.cpp": body}):
+                    with self.assertRaisesRegex(patch.PatchError, "not a key of music/strings.json"):
+                        patch.check_music_sources(patch.music_sources(), patch.music_strings())
+        for body in ('void F(QWidget *w) { Ui::CreateChild<Ui::FlatLabel>(w, tr::lng_pluma_music_title(), st::x); }\n',
+                     'void F() { const auto key = u"pluma_music"_q; }\n',
+                     'void F(not_null<Ui::FlatLabel*> l) { l->setText(u" · "_q); }\n',
+                     '// l->setText(u"Play"_q);\nvoid F() {}\n'):
+            with self.subTest(body=body):
+                self.assertEqual(patch.code_user_texts(body), [])
+        # A key of the section the table lacks fails; so does a key of the table nothing uses.
+        with tempfile.TemporaryDirectory() as d:
+            missing = 'void F() { tr::lng_pluma_music_play(tr::now); }\n'
+            with self.catalog(pathlib.Path(d), {"pluma_music_keys.cpp": missing}):
+                with self.assertRaisesRegex(patch.PatchError, "lng_pluma_music_play is not in music/strings.json"):
+                    patch.check_music_sources(patch.music_sources(), patch.music_strings())
+        with tempfile.TemporaryDirectory() as d:
+            table = {"lng_pluma_music_title": {"en": "Music"}, "lng_pluma_music_unused": {"en": "Unused"}}
+            with self.catalog(pathlib.Path(d), strings=table):
+                tree = self.tree(pathlib.Path(d) / "tree")
+                patch.music(tree)
+                with self.assertRaisesRegex(patch.PatchError, "lng_pluma_music_unused is used nowhere"):
+                    patch.verify_music(tree)
+
+    def test_table(self):
+        for what, table, error in (
+                ("a language the app does not bundle", {"lng_pluma_music_title": {"en": "Music", "ru": "Музыка"}},
+                 "lng_pluma_music_title has"),
+                ("no English", {"lng_pluma_music_title": {"ru": "Музыка"}}, "lng_pluma_music_title has"),
+                ("a key outside the section", {"lng_music_title": {"en": "Music"}}, "not a key of the section"),
+                ("an empty text", {"lng_pluma_music_title": {"en": " "}}, "no text"),
+                ("Telegram", {"lng_pluma_music_title": {"en": "Telegram Music"}}, "names Telegram")):
+            with self.subTest(what=what), tempfile.TemporaryDirectory() as d:
+                with self.catalog(pathlib.Path(d), strings=table):
+                    with self.assertRaisesRegex(patch.PatchError, error):
+                        patch.music_strings()
+        # Quotes and line breaks become the escapes of lang.strings.
+        with tempfile.TemporaryDirectory() as d:
+            with self.catalog(pathlib.Path(d), strings={"lng_pluma_music_title": {"en": 'Say "hi"\nnow'}}):
+                self.assertEqual(patch.music_entries(patch.music_strings()),
+                                 '"lng_pluma_music_title" = "Say \\"hi\\"\\nnow";\n')
+
+    def test_sources(self):
+        for name, error in (("notes.txt", "alone, in one folder"), ("sub/pluma_music_x.cpp", "alone, in one folder"),
+                            ("music_player.cpp", "start with pluma_music")):
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as d:
+                with self.catalog(pathlib.Path(d), {name: "void F() {}\n"}):
+                    with self.assertRaisesRegex(patch.PatchError, error):
+                        patch.music_sources()
+
+    def test_engine_name(self):
+        stand_in = hashlib.sha256(self.STAND_IN.encode()).hexdigest()
+        with unittest.mock.patch.object(patch, "ENGINE_NAME_SHA256", stand_in):
+            for text in ("Zephyr", "zephyr", "ZEPHYR", "ZephyrClient", "zephyr_url", "the zephyr-engine", "musicZephyr2"):
+                with self.subTest(text=text):
+                    self.assertTrue(patch.engine_name_found(text))
+            for text in ("Zephyrs", "zephyrine", "Music", ""):
+                with self.subTest(text=text):
+                    self.assertFalse(patch.engine_name_found(text))
+            with tempfile.TemporaryDirectory() as d:
+                with self.catalog(pathlib.Path(d), {"pluma_music_zephyr.cpp": "void F() {}\n"}):
+                    with self.assertRaisesRegex(patch.PatchError, "names the engine"):
+                        patch.check_music_sources(patch.music_sources(), patch.music_strings())
+
+    def test_repository_never_names_the_engine(self):
+        # Every file of the repository, by name and by text, the checkout of upstream aside.
+        skipped = {".git", "upstream", "out", "__pycache__"}
+        checked = 0
+        for p in sorted(ROOT.rglob("*")):
+            parts = p.relative_to(ROOT).parts
+            if parts[0] in skipped or "__pycache__" in parts or p.is_symlink() or not p.is_file():
+                continue
+            with self.subTest(file=p.relative_to(ROOT).as_posix()):
+                self.assertFalse(patch.engine_name_found(p.relative_to(ROOT).as_posix()))
+                try:
+                    text = p.read_bytes().decode("utf-8")
+                except UnicodeDecodeError:
+                    continue
+                self.assertFalse(patch.engine_name_found(text))
+                checked += 1
+        self.assertGreater(checked, 20)
 
 
 if __name__ == "__main__":
