@@ -47,6 +47,7 @@ import zlib
 # which leaves the script's folder out of the path.
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import ed25519  # noqa: E402
+import music as music_catalog  # noqa: E402
 
 # Telegram's own server keys (production, test) with the fingerprints the
 # server announces for them, and the key Telegram signs its "special config"
@@ -10817,14 +10818,15 @@ def error_texts_edited():
 #   files the styles of td_ui (generated as styles/style_<name>.h); the listing
 #   is made from the folder, in its order. Upstream has no such folder, and the
 #   patch replaces none of its files.
-# - music/strings.json is the section's table of texts, {key: {language: text}}:
-#   the shape of a pack of the server's pkg/langpack/own.json, which has them in
-#   every language of the server's packs. The app bundles English alone (the
-#   other languages come from the server's pack), so English is the table's one
-#   language; the keys go to lang.strings before its end.
+# - music/strings.json is the section's table of texts, one for the five clients,
+#   with the key of each (ci/music.py, the same file in the five repositories,
+#   checks it). The app bundles English alone (the other languages come from the
+#   server's pack, pkg/langpack/own.json); its keys go to lang.strings before its
+#   end.
 # - The texts the user sees are keys of the table: a literal given to a widget
 #   or a call that shows text fails the check, and so does a key of the section
-#   the table lacks, or a key of the table nothing uses.
+#   the table lacks. A key the app does not use is no error: the string may be
+#   another client's.
 # - The section talks to Pluma only (ADR 0077, section 12): no string literal of
 #   the catalog and no text of the table may name a host, an IP address or a URL,
 #   except what MUSIC_HOSTS_ALLOWED allows; the addresses of Pluma come from the
@@ -10832,13 +10834,11 @@ def error_texts_edited():
 # - The name of the engine behind the section never shows (ENGINE_NAME_SHA256).
 MUSIC = pathlib.Path(__file__).resolve().parent.parent / "music"
 MUSIC_SOURCES = MUSIC / "src"
-MUSIC_STRINGS = MUSIC / "strings.json"
 MUSIC_FOLDER = "pluma_music"
 MUSIC_TREE = f"{SOURCES}/{MUSIC_FOLDER}"
 TD_UI_CMAKE = "Telegram/cmake/td_ui.cmake"
 MUSIC_SUFFIXES = (".cpp", ".h", ".style")
 MUSIC_LANGUAGES = ("en",)
-MUSIC_KEY = re.compile(r"lng_pluma_music(?:_[a-z0-9]+)*(?:#(?:zero|one|two|few|many|other))?")
 MUSIC_KEY_USE = re.compile(r"\btr::(lng_pluma_music\w*)\b")
 # Where the listing goes: the sources of the Telegram target, after its
 # styles; the styles of td_ui, at the end of their list; the keys, before the
@@ -11017,31 +11017,16 @@ def lang_text(text):
 
 
 def music_strings():
-    """{key: English} of music/strings.json, checked: every key of the section
-    in the languages the app bundles, naming no address and not the engine."""
+    """{key: English} of music/strings.json, checked (ci/music.py): the app's
+    keys in the language it bundles."""
     try:
-        table = json.loads(MUSIC_STRINGS.read_text(encoding="utf-8"))
-    except ValueError as e:
-        raise PatchError(f"music/strings.json: {e}")
-    if not isinstance(table, dict) or not table:
-        raise PatchError("music/strings.json: not a table of keys")
+        entries = music_catalog.strings("tdesktop", MUSIC_LANGUAGES, MUSIC)
+    except music_catalog.CatalogError as e:
+        raise PatchError(str(e)) from None
     out = {}
-    for key, texts in table.items():
-        if not MUSIC_KEY.fullmatch(key):
-            raise PatchError(f"music/strings.json: {key} is not a key of the section (lng_pluma_music_...)")
-        if not isinstance(texts, dict) or set(texts) != set(MUSIC_LANGUAGES):
-            have = ", ".join(sorted(texts)) if isinstance(texts, dict) else "none"
-            raise PatchError(f"music/strings.json: {key} has {have}; the app bundles {', '.join(MUSIC_LANGUAGES)}")
+    for key, texts in entries:
         text = texts["en"]
         where = f"music/strings.json: {key} in en"
-        if not isinstance(text, str) or not text.strip() or text != text.strip():
-            raise PatchError(f"{where}: no text, or spaces at its ends")
-        if addresses(text):
-            raise PatchError(f"{where}: names {addresses(text)[0]!r}; the section talks to Pluma only")
-        if engine_name_found(text):
-            raise PatchError(f"{where}: names the engine")
-        if re.search(r"(?i)telegram", text):
-            raise PatchError(f"{where}: names Telegram")
         entry = f'"{key}" = "{lang_text(text)}";'
         if not LANG_ENTRY.fullmatch(entry):
             raise PatchError(f"{where}: not a text lang.strings can hold: {text[:80]!r}")
@@ -11056,7 +11041,6 @@ def music_entries(strings):
 def check_music_sources(files, keys):
     """The catalog's sources: no address in a literal, no text the user sees
     outside the table, every key of the section in the table, no engine."""
-    keys = {key.partition("#")[0] for key in keys}
     for rel, text in files.items():
         if engine_name_found(rel) or engine_name_found(text):
             raise PatchError(f"{rel}: names the engine of the Music section")
@@ -11126,11 +11110,8 @@ def verify_music(tree):
     used = set()
     for rel in tree.sources():
         used.update(MUSIC_KEY_USE.findall(tree.scan(rel)))
-    keys = {key.partition("#")[0] for key in strings}
-    if used - keys:
-        raise PatchError(f"tr::{sorted(used - keys)[0]}: not in music/strings.json")
-    if keys - used:
-        raise PatchError(f"music/strings.json: {sorted(keys - used)[0]} is used nowhere")
+    if used - set(strings):
+        raise PatchError(f"tr::{sorted(used - set(strings))[0]}: not in music/strings.json")
 
 
 def music_edited():

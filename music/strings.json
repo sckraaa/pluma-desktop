@@ -1,5 +1,25 @@
 {
-  "lng_pluma_music_title": {
-    "en": "Music"
-  }
+  "strings": [
+    {
+      "keys": {
+        "android": "PlumaMusic",
+        "ios": "Pluma.Music.Title",
+        "macos": "Pluma.Music.Title",
+        "tdesktop": "lng_pluma_music_title",
+        "webk": "Pluma.Music.Title"
+      },
+      "text": {
+        "en": "Music",
+        "ar": "الموسيقى",
+        "de": "Musik",
+        "es": "Música",
+        "it": "Musica",
+        "ko": "음악",
+        "nl": "Muziek",
+        "pt-br": "Música",
+        "ru": "Музыка",
+        "uk": "Музика"
+      }
+    }
+  ]
 }

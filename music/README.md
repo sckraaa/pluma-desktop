@@ -24,11 +24,15 @@ build like any file of the app.
 - `pluma_own.tl`: the section's schema, a copy of the server's
   `tools/tllayergen/schema/pluma_own.tl`; its lines join `api.tl`. A change
   there is copied here; the ids of released constructors never change.
-- `strings.json`: the section's texts, `{key: {language: text}}`, the shape of
-  a pack of the server's `pkg/langpack/own.json`, which has them in every
-  language of the server's packs. The app bundles English alone and takes the
-  other languages from the server, so English is the one language here; the
-  patch adds the keys to `lang.strings`.
+- `strings.json`: the section's texts, one table for the five clients: each
+  string has the key of every client and its text in each language some client
+  bundles. The file is the same in pluma-android, pluma-desktop, pluma-ios,
+  pluma-macos and pluma-web, and so are `ci/music.py`, which checks it, and
+  `ci/music_test.py`: a new string goes into all five, also when one client
+  alone shows it (`PLUMA_CLIENT_REPOS=<checkouts> python3 ci/music_test.py`
+  compares them). The app takes its keys (`lng_pluma_music_…`) in English, the
+  one language it bundles, and the patch adds them to `lang.strings`; the other
+  languages come from the server's `pkg/langpack/own.json`.
 
 What the patch checks (`ci/patch.py`, tests in `MusicTest` and
 `UpstreamTest.test_music` of `ci/patch_test.py`):
@@ -44,10 +48,11 @@ What the patch checks (`ci/patch.py`, tests in `MusicTest` and
 - **Texts are keys.** A literal with a letter given to a widget or a call that
   shows text (`FlatLabel`, `setText`, `showToast`, `rpl::single` and the others
   of `MUSIC_TEXT_SINKS`) fails. So does `tr::lng_pluma_music_…` that the table
-  lacks, and a key of the table nothing uses.
-- **Every language.** Each key has a text in every bundled language, written as
-  `lang.strings` holds it, naming no address and not Telegram; upstream has
-  none of the keys.
+  lacks. A key the app does not use passes: the string may be another client's.
+- **Every language.** Each string has a key of each of the five clients and an
+  English text, on one line, without a parameter (the table has no form for them
+  yet), written as `lang.strings` holds it, naming no address and not Telegram;
+  upstream has none of the keys.
 - **The listing.** Every file of the folder is listed once, in its place, and
   the folder holds the catalog's files alone, unchanged.
 - **The schema** (`music_schema()`, `MusicSchemaTest` and
