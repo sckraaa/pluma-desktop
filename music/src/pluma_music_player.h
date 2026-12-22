@@ -19,6 +19,10 @@ namespace Data {
 struct UpdatedFileReferences;
 } // namespace Data
 
+namespace Main {
+class Session;
+} // namespace Main
+
 namespace PlumaMusic {
 
 // How a list starts.
@@ -190,6 +194,7 @@ private:
 		std::optional<PlayOrder> order;
 		bool radio = false;
 		AudioMsgId other; // What was not of the section.
+		base::weak_ptr<Main::Session> otherSession; // It may have ended.
 		std::optional<Media::Player::PlaylistContext> context;
 		crl::time position = 0;
 		bool paused = false;

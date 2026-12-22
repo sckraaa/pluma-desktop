@@ -359,6 +359,8 @@ void Player::tryMoment(const Track &track, crl::time position) {
 		} else if (other.id
 			&& !Media::Player::IsStoppedOrStopping(other.state)) {
 			before->other = other.id;
+			before->otherSession = base::make_weak(
+				&other.id.audio()->session());
 			before->context = instance->playlistContext(kSong);
 			before->position = (other.frequency > 0)
 				? ((other.position * crl::time(1000)) / other.frequency)
@@ -393,7 +395,7 @@ void Player::endTrial() {
 			.position = before->position,
 			.paused = before->paused,
 		});
-	} else if (before->other) {
+	} else if (before->other && before->otherSession) {
 		_order.reset({}, std::nullopt);
 		_state = State();
 		cancelNext();

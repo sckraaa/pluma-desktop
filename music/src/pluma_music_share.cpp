@@ -320,13 +320,21 @@ void ShowShare(std::shared_ptr<Main::SessionShow> show, ShareItem item) {
 		anim::type::normal);
 }
 
-void ShareCurrent(not_null<Window::SessionController*> controller) {
+bool CanShareCurrent(not_null<Window::SessionController*> controller) {
 	// The bar is of the whole app: the track may be of another account.
 	const auto now = Media::Player::instance()->current(
 		AudioMsgId::Type::Song);
-	const auto player = Player::Playing(now);
-	const auto track = player ? player->current() : nullptr;
-	if (track && &now.audio()->session() == &controller->session()) {
+	return Player::Playing(now)
+		&& (&now.audio()->session() == &controller->session());
+}
+
+void ShareCurrent(not_null<Window::SessionController*> controller) {
+	if (!CanShareCurrent(controller)) {
+		return;
+	}
+	const auto player = Player::Playing(
+		Media::Player::instance()->current(AudioMsgId::Type::Song));
+	if (const auto track = player->current()) {
 		ShowShare(controller->uiShow(), *track);
 	}
 }

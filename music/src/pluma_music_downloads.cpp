@@ -41,6 +41,8 @@ constexpr auto kPreparingRetry = crl::time(1500);
 constexpr auto kPreparingLimit = 3 * 60 * crl::time(1000);
 constexpr auto kWriteDelay = crl::time(500);
 constexpr auto kVersion = 1;
+constexpr auto kIndex = "index.json"_cs;
+constexpr auto kIndexAside = "index.unread.json"_cs;
 constexpr auto kCoverQuality = 90;
 
 [[nodiscard]] QString FromId(int64 id) {
@@ -66,6 +68,13 @@ constexpr auto kCoverQuality = 90;
 
 [[nodiscard]] PhotoId CoverId(PhotoData *photo) {
 	return photo ? photo->id : PhotoId();
+}
+
+[[nodiscard]] std::pair<int, int64> KeyOf(const DownloadedList &list) {
+	return {
+		int(list.what.index()),
+		v::match(list.what, [](const auto &data) { return int64(data.id); }),
+	};
 }
 
 void Toast(const QString &text) {
@@ -105,22 +114,46 @@ QString Downloads::coverPath(PhotoId id) const {
 }
 
 void Downloads::read() {
-	auto file = QFile(path(u"index.json"_q));
-	if (!file.exists()) {
+	auto files = base::flat_set<QString>{ kIndex.utf16() };
+	const auto aside = QFile::exists(path(kIndexAside.utf16()));
+	_indexUnread = !readIndex(kIndex.utf16(), files);
+	const auto asideUnread = aside && !readIndex(kIndexAside.utf16(), files);
+	if (_indexUnread || asideUnread) {
+		// Nothing is cleaned: the files may be of the list that was not read.
 		return;
+	}
+	// What a download that did not end has left.
+	for (const auto &name : QDir(_folder).entryList(QDir::Files)) {
+		if (!files.contains(name) && name != kIndexAside.utf16()) {
+			QFile::remove(path(name));
+		}
+	}
+	if (aside && write()) {
+		QFile::remove(path(kIndexAside.utf16()));
+	}
+}
+
+// Adds what the list knows to what is known, false when it was not read.
+bool Downloads::readIndex(
+		const QString &name,
+		base::flat_set<QString> &files) {
+	auto file = QFile(path(name));
+	if (!file.exists()) {
+		return true;
 	} else if (!file.open(QIODevice::ReadOnly)) {
 		LOG(("Music Error: the list of downloads could not be opened."));
-		return;
+		return false;
 	}
 	auto error = QJsonParseError();
 	const auto root = QJsonDocument::fromJson(file.readAll(), &error).object();
 	if (error.error != QJsonParseError::NoError
 		|| root.value(u"version"_q).toInt() != kVersion) {
 		LOG(("Music Error: the list of downloads could not be read."));
-		return;
+		return false;
 	}
-	_limit = ToId(root.value(u"limit"_q));
-	auto files = base::flat_set<QString>{ u"index.json"_q };
+	if (!_limit) {
+		_limit = ToId(root.value(u"limit"_q));
+	}
 	for (const auto &value : root.value(u"tracks"_q).toArray()) {
 		const auto data = value.toObject();
 		auto saved = Saved{
@@ -184,18 +217,26 @@ void Downloads::read() {
 			list.tracks.push_back(ToId(id));
 		}
 		files.emplace(QFileInfo(coverPath(coverId)).fileName());
-		_lists.push_back(std::move(list));
-	}
-	// What a download that did not end has left.
-	for (const auto &name : QDir(_folder).entryList(QDir::Files)) {
-		if (!files.contains(name)) {
-			QFile::remove(path(name));
+		if (!ranges::contains(_lists, KeyOf(list), KeyOf)) {
+			_lists.push_back(std::move(list));
 		}
 	}
+	return true;
 }
 
-void Downloads::write() {
+bool Downloads::write() {
 	_writeTimer.cancel();
+	if (_indexUnread) {
+		// The list that was not read is kept for the next start.
+		if (!QFile::exists(path(kIndexAside.utf16()))
+			&& !QFile::rename(
+				path(kIndex.utf16()),
+				path(kIndexAside.utf16()))) {
+			LOG(("Music Error: the list of downloads could not be kept."));
+			return false;
+		}
+		_indexUnread = false;
+	}
 	auto tracks = QJsonArray();
 	for (const auto &[id, saved] : _saved) {
 		tracks.append(QJsonObject{
@@ -246,7 +287,7 @@ void Downloads::write() {
 		lists.append(data);
 	}
 	QDir().mkpath(_folder);
-	auto file = QSaveFile(path(u"index.json"_q));
+	auto file = QSaveFile(path(kIndex.utf16()));
 	const auto bytes = QJsonDocument(QJsonObject{
 		{ u"version"_q, kVersion },
 		{ u"limit"_q, FromId(_limit) },
@@ -257,7 +298,9 @@ void Downloads::write() {
 		|| file.write(bytes) != bytes.size()
 		|| !file.commit()) {
 		LOG(("Music Error: the list of downloads could not be written."));
+		return false;
 	}
+	return true;
 }
 
 void Downloads::changed() {
@@ -312,15 +355,10 @@ void Downloads::add(std::vector<Track> tracks) {
 }
 
 void Downloads::add(DownloadedList list, std::vector<Track> tracks) {
-	const auto key = [](const DownloadedList &list) {
-		return std::pair(
-			int(list.what.index()),
-			v::match(list.what, [](const auto &data) { return data.id; }));
-	};
 	list.tracks = tracks
 		| ranges::views::transform(&Track::id)
 		| ranges::to_vector;
-	const auto i = ranges::find(_lists, key(list), key);
+	const auto i = ranges::find(_lists, KeyOf(list), KeyOf);
 	if (i != end(_lists)) {
 		*i = list;
 	} else {

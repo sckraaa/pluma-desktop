@@ -11624,7 +11624,7 @@ MUSIC_SECTION_EDITS = (
      "\t\t_plumaForward->moveToRight(right, 0); right += _plumaForward->width();\n\t}\n"),
     (MUSIC_PLAYER_WIDGET, "\t_repeatToggle->setVisible(_type == AudioMsgId::Type::Song);\n",
      "\t_plumaForward->setVisible((_type == AudioMsgId::Type::Song) // pluma\n"
-     "\t\t&& PlumaMusic::Player::Playing(instance()->current(_type)));\n"
+     "\t\t&& PlumaMusic::CanShareCurrent(_controller));\n"
      "\t_repeatToggle->setVisible(_type == AudioMsgId::Type::Song);\n"),
     (MUSIC_PLAYER_WIDGET, "\t\tresult += _repeatToggle->width()\n",
      "\t\tif (!_plumaForward->isHidden()) { // pluma\n"
@@ -11653,7 +11653,13 @@ MUSIC_SECTION_EDITS = (
      "\t_speedController->reloadFromLookup();\n\t_plumaCover->showFor(current); // pluma\n\n\tauto textWithEntities"),
     (MUSIC_PLAYER_WIDGET, "\treturn _lastSongId.changeablePlaybackSpeed()\n",
      "\treturn _lastSongId.changeablePlaybackSpeed()\n"
-     "\t\t&& !PlumaMusic::Player::Playing(_lastSongId) // pluma\n"),
+     "\t\t&& !_plumaOneSpeed // pluma\n"),
+    # kept, not asked for later: the account of the last one may be gone by then
+    (MUSIC_PLAYER_WIDGET_H, "\tAudioMsgId _lastSongId;\n",
+     "\tAudioMsgId _lastSongId;\n\tbool _plumaOneSpeed = false; // pluma\n"),
+    (MUSIC_PLAYER_WIDGET, "\t_lastSongId = current;\n",
+     "\t_lastSongId = current;\n"
+     "\t_plumaOneSpeed = PlumaMusic::Player::Playing(current); // pluma\n"),
     (MUSIC_PLAYER, "\tif (!audioId.changeablePlaybackSpeed()) {\n\t\treturn 1.;\n",
      "\tif (!audioId.changeablePlaybackSpeed()\n"
      "\t\t|| PlumaMusic::Player::Playing(audioId)) { // pluma: it has one speed\n\t\treturn 1.;\n"),

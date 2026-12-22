@@ -100,7 +100,8 @@ private:
 	};
 
 	void read();
-	void write();
+	bool readIndex(const QString &name, base::flat_set<QString> &files);
+	bool write();
 	void changed();
 	void startNext();
 	void request(TrackId id);
@@ -128,6 +129,7 @@ private:
 
 	base::Timer _tick;
 	base::Timer _writeTimer;
+	bool _indexUnread = false;
 	rpl::event_stream<> _changes;
 	rpl::lifetime _coversLifetime;
 

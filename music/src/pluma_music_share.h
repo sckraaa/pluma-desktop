@@ -67,6 +67,8 @@ void ShowShare(
 	ShareItem item);
 
 // The track the bar over the chats shows.
+[[nodiscard]] bool CanShareCurrent(
+	not_null<Window::SessionController*> controller);
 void ShareCurrent(not_null<Window::SessionController*> controller);
 
 // The same window for a message with a track, which is forwarded as any

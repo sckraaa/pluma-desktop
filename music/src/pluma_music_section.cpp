@@ -695,9 +695,9 @@ void Section::setSidebar(bool sidebar) {
 	_topBar->toggleSearch(!sidebar && _searching);
 	_topBar->setQuery(_query);
 	if (sidebar) {
-		if (_playlists.empty()) {
-			requestPlaylists(QString());
-		}
+		// Those known stay until the answer: they may have changed while the
+		// column was not there.
+		requestPlaylists(QString());
 		showSidebar();
 	} else {
 		showRoot(root, state.rootScroll);

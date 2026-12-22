@@ -630,7 +630,7 @@ private:
 		not_null<Ui::VerticalLayout*> container,
 		PickList *list,
 		Filter scope,
-		const QString &offset);
+		QString offset);
 	void search();
 	void showFound(const Items &items);
 	PickList *addList(
@@ -786,7 +786,7 @@ void PickContent::requestScope(
 		not_null<Ui::VerticalLayout*> container,
 		PickList *list,
 		Filter scope,
-		const QString &offset) {
+		QString offset) { // A copy: it is _nextOffset, cleared below.
 	const auto generation = _generation;
 	const auto loading = list ? nullptr : AddLoading(container).get();
 	_nextOffset = QString();
