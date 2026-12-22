@@ -137,6 +137,17 @@ class ReaderTest(unittest.TestCase):
                 "const r = /'[/]'/g, d = x / y / z;\n"
                 "const v = <div class=\"c\">{a}</div>;\n")
         self.assertEqual(self.texts(text, "ts"), ["x\\'y", "q", "inner", "a   b", "'[/]'", "c"])
+        text = "const v = (\n                    <A\n                      b='c'\n                    />\n);\n"
+        self.assertEqual(self.texts(text, "ts"), ["c"])
+
+    def test_scss(self):
+        text = ("// it's\n/* \"open */\n@use \"../mixins\" as *;\n.a:after { content: ' '; }\n"
+                ".b { background: url(//example.org/x.png) }\n.c { color: #fff; }\n")
+        self.assertEqual(self.texts(text, "scss"), ["../mixins", " ", "//example.org/x.png"])
+        with self.assertRaisesRegex(music.CatalogError, "not an address of Pluma"):
+            music.check_file("a.scss", text, "scss")
+        with self.assertRaisesRegex(music.CatalogError, "unterminated"):
+            self.texts(".a { content: 'open }\n", "scss")
 
     def test_starlark(self):
         text = '# it\'s\nswift_library(\n    name = "PlumaMusicUI",\n    srcs = glob([\'Sources/**/*.swift\']),\n)\n'

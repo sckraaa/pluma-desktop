@@ -245,7 +245,8 @@ class _TsReader(_Reader):
             if c == "`":
                 i = self.template(i)
                 continue
-            if c == "/" and _TS_REGEX_AFTER.search(text[max(0, i - 16):i]):
+            # "/>" closes a tag of TSX, however deep it stands
+            if c == "/" and not text.startswith("/>", i) and _TS_REGEX_AFTER.search(text[max(0, i - 16):i]):
                 i = self.regex(i)
                 continue
             if c == "{":
@@ -341,7 +342,49 @@ class _StarlarkReader(_Reader):
         self.fail(start, "an unterminated string")
 
 
-READERS = {"swift": _SwiftReader, "ts": _TsReader, "starlark": _StarlarkReader}
+class _ScssReader(_Reader):
+    """Sass in its SCSS syntax: the quoted strings, and what url() takes
+    without quotes. A quote may stand in a comment."""
+
+    def code(self, i, interpolation):
+        text = self.text
+        while i < len(text):
+            c = text[i]
+            if text.startswith("//", i) and not text.startswith("://", i - 1):
+                i = self.skip_line_comment(i)
+                continue
+            if text.startswith("/*", i):
+                i = self.skip_block_comment(i, nested=False)
+                continue
+            if c in "'\"":
+                i = self.string(i, c)
+                continue
+            m = _SCSS_URL.match(text, i)
+            if m:
+                self.out.append((self.line(i), m.group(1)))
+                i = m.end()
+                continue
+            i += 1
+        return i
+
+    def string(self, start, quote):
+        text, i, parts = self.text, start + 1, []
+        while i < len(text) and text[i] != "\n":
+            if text[i] == "\\":
+                parts.append(text[i:i + 2])
+                i += 2
+                continue
+            if text[i] == quote:
+                self.out.append((self.line(start), "".join(parts)))
+                return i + 1
+            parts.append(text[i])
+            i += 1
+        self.fail(start, "an unterminated string")
+
+
+_SCSS_URL = re.compile(r"(?i)url\(\s*([^'\"\s)][^\s)]*)\s*\)")
+
+READERS = {"swift": _SwiftReader, "ts": _TsReader, "scss": _ScssReader, "starlark": _StarlarkReader}
 
 
 def literals(name, text, reader):

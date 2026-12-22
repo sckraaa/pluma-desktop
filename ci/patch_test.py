@@ -1545,6 +1545,9 @@ class UpstreamTest(unittest.TestCase):
                 for premium_rel, premium_old, premium_new in patch.PREMIUM_FOR_EVERYONE_EDITS:  # the star by a name
                     if premium_rel == rel:
                         expected = expected.replace(premium_old, premium_new)
+                for music_rel, music_old, music_new in patch.MUSIC_SECTION_EDITS:  # the session's Music
+                    if music_rel == rel:
+                        expected = expected.replace(music_old, music_new)
                 self.assertEqual(tree.read(rel), expected)
         # The rest stays upstream's: the server's limit of tags on a message
         # for a user without Premium, no custom emoji among the tags.
@@ -3146,21 +3149,22 @@ class UpstreamTest(unittest.TestCase):
         for rel, text in files.items():
             self.assertEqual(tree.read(rel), text)
         cmake = tree.read(patch.CMAKE_APP)
-        self.assertIn(patch.MUSIC_SOURCES_AFTER + "    pluma_music/pluma_music_capability.h\n"
-                      "    pluma_music/pluma_music_section.cpp\n"
-                      "    pluma_music/pluma_music_section.h\n    pluma_music/pluma_music_widget.cpp\n"
-                      "    pluma_music/pluma_music_widget.h\n\n    api/", cmake)
+        self.assertIn(patch.MUSIC_SOURCES_AFTER + "    pluma_music/pluma_music_actions.cpp\n"
+                      "    pluma_music/pluma_music_actions.h\n    pluma_music/pluma_music_capability.h\n"
+                      "    pluma_music/pluma_music_cover.cpp\n", cmake)
+        self.assertIn("    pluma_music/pluma_music_types.cpp\n    pluma_music/pluma_music_types.h\n\n    api/", cmake)
         self.assertIn("    statistics/statistics.style\n    pluma_music/pluma_music.style\n)\n\nset(dependent_style_files\n",
                       tree.read(patch.TD_UI_CMAKE))
-        self.assertIn('"lng_pluma_music_title" = "Music";\n\n// Keys finished\n', tree.read(patch.LANG))
+        self.assertIn(f'\n{patch.music_entries(patch.music_strings())}\n// Keys finished\n', tree.read(patch.LANG))
+        self.assertIn('"lng_pluma_music_title" = "Music";\n', tree.read(patch.LANG))
         # A file of the folder that is not the catalog's, a listing changed by hand, a key
         # changed, and a foreign address in a copied file fail.
         damaged = (
             (patch.MUSIC_TREE + "/pluma_music_extra.cpp", lambda t: "", "differ from the catalog"),
-            (patch.CMAKE_APP, lambda t: t.replace("    pluma_music/pluma_music_widget.h\n", ""), "not listed"),
+            (patch.CMAKE_APP, lambda t: t.replace("    pluma_music/pluma_music_section.h\n", ""), "not listed"),
             (patch.LANG, lambda t: t.replace('"lng_pluma_music_title" = "Music";', '"lng_pluma_music_title" = "Songs";'),
              "lng_pluma_music_title is not the text"),
-            (patch.MUSIC_TREE + "/pluma_music_widget.cpp",
+            (patch.MUSIC_TREE + "/pluma_music_section.cpp",
              lambda t: t.replace("namespace PlumaMusic {\n", 'namespace PlumaMusic {\nconst auto kSource = "youtube.com";\n'),
              "not the catalog"),
         )
@@ -3217,6 +3221,61 @@ class UpstreamTest(unittest.TestCase):
         keys = re.findall(r"\blsk(\w+) = 0x", account[account.index("enum { // Local Storage Keys"):])
         self.assertGreater(len(keys), 30)
         self.assertEqual([k for k in keys if re.search("(?i)message|histor|dialog", k)], [])
+
+    def test_music_section(self):
+        """The Music section in the app on the pinned upstream (tasks 144-148): its
+        icons, its queue in the app's player and its entries; verify() fails on a
+        place that lost it."""
+        tree, c = self.run_patch()
+        self.assertEqual(sorted(p.name for p in (tree.root / patch.MUSIC_ICONS_TREE).iterdir()),
+                         ["album.svg", "artist.svg", "grip.svg", "note.svg", "playlist.svg"])
+        style = tree.read(patch.MUSIC_TREE + "/pluma_music.style")
+        for name in set(re.findall(r'"pluma_music/([a-z_]+)-\d+x\d+"', style)):
+            self.assertTrue((tree.root / patch.MUSIC_ICONS_TREE / f"{name}.svg").is_file(), name)
+        # The entry stands right before News, which the server keeps off.
+        menu = tree.read(patch.MAIN_MENU)
+        self.assertLess(menu.index("PlumaMusic::Show(controller);"), menu.index("const auto showNews"))
+        self.assertLess(menu.index("tr::lng_wallet_menu()"), menu.index("tr::lng_pluma_music_title()"))
+        # Its track asks the queue before the playlist of a chat, and is never saved as a file.
+        player = tree.read(patch.MUSIC_PLAYER)
+        move = player[player.index("bool Instance::moveInPlaylist("):]
+        self.assertLess(move.index("return player->move(delta);"), move.index("moveInItem(data, delta, autonext)"))
+        failed = player[player.index("void Instance::handleStreamingError("):]
+        self.assertLess(failed.index("player->streamFailed(contextId);\n\t} else if (error"), failed.index("SaveAndTrack("))
+        # The app shows nothing of it until the build declares the capability.
+        section = tree.read(patch.MUSIC_TREE + "/pluma_music_section.cpp")
+        self.assertIn("if constexpr (kCapability > 0) {", section)
+        for rel, _, new in patch.MUSIC_SECTION_EDITS:
+            with self.subTest(rel=rel, new=new[:60]):
+                before = tree.read(rel)
+                self.written.add(rel)
+                tree.write(rel, before.replace(new, ""))
+                try:
+                    with self.assertRaises(patch.PatchError):
+                        patch.verify_music_section(tree)
+                finally:
+                    tree.write(rel, before)
+        patch.verify(tree, c)
+
+    def test_music_section_damage(self):
+        """Every place of the app that reaches the Music section (tasks 144-148), damaged in the
+        pinned upstream, stops the patch with the file's name before the section writes anything."""
+        tree = patch.Tree(self.root)
+        before = {rel: self.files[rel] for rel in patch.music_section_edited()}
+        for rel, old, _ in patch.MUSIC_SECTION_EDITS:
+            with self.subTest(rel=rel, old=old[:60]):
+                text = before[rel].decode("utf-8")
+                self.assertEqual(text.count(old), 1, "the edit does not apply to the pinned upstream")
+                self.written.add(rel)
+                damaged = text.replace(old, old[:-2] + "~" + old[-1])
+                tree.write(rel, damaged)
+                try:
+                    with self.assertRaisesRegex(patch.PatchError, re.escape(pathlib.PurePath(rel).name)):
+                        patch.music_section(tree)
+                    self.assertEqual({r: tree.read_bytes(r) for r in before}, {**before, rel: damaged.encode("utf-8")})
+                    self.assertEqual([*(tree.root / patch.MUSIC_ICONS_TREE).glob("*")], [])
+                finally:
+                    tree.write_bytes(rel, before[rel])
 
     def test_damage(self):
         for rel, old, new in DAMAGE:
@@ -4171,15 +4230,19 @@ class MusicTest(unittest.TestCase):
 
     def test_catalog(self):
         files = patch.music_sources()
-        self.assertEqual(set(files), {f"{patch.SOURCES}/pluma_music/{name}" for name in (
-            "pluma_music.style", "pluma_music_capability.h", "pluma_music_section.cpp", "pluma_music_section.h", "pluma_music_widget.cpp",
-            "pluma_music_widget.h")})
+        self.assertEqual(set(files), {f"{patch.SOURCES}/pluma_music/pluma_music{name}" for name in (
+            ".style", "_capability.h", "_order.h", "_palette.h", "_report.h",
+            *(f"_{part}.{suffix}" for part in ("actions", "cover", "home", "notice", "page", "player", "rows", "section",
+                                               "session", "shelf", "tracks", "types") for suffix in ("cpp", "h")))})
         strings = patch.music_strings()
-        self.assertEqual(strings, {"lng_pluma_music_title": "Music"})
+        self.assertEqual(strings["lng_pluma_music_title"], "Music")
+        # The charts are "CIS" and "World" (owner, 2026-12-21), not a country.
+        self.assertEqual((strings["lng_pluma_music_home_chart_cis"], strings["lng_pluma_music_home_chart_world"]),
+                         ("Top: CIS", "Top: World"))
         patch.check_music_sources(files, strings)
         self.assertEqual(patch.MUSIC_HOSTS_ALLOWED, frozenset())
-        # The style the widget includes is the one the catalog's .style generates.
-        self.assertIn('#include "styles/style_pluma_music.h"\n', files[f"{patch.SOURCES}/pluma_music/pluma_music_widget.cpp"])
+        # The style the section includes is the one the catalog's .style generates.
+        self.assertIn('#include "styles/style_pluma_music.h"\n', files[f"{patch.SOURCES}/pluma_music/pluma_music_section.cpp"])
 
     def test_applies(self):
         with tempfile.TemporaryDirectory() as d:
@@ -4188,9 +4251,9 @@ class MusicTest(unittest.TestCase):
                 patch.verify_music(tree)
             patch.music(tree)
             patch.verify_music(tree)
-            self.assertEqual(tree.read(patch.LANG), '"lng_a" = "A";\n\n"lng_pluma_music_title" = "Music";\n'
+            self.assertEqual(tree.read(patch.LANG), '"lng_a" = "A";\n\n' + patch.music_entries(patch.music_strings())
                              + patch.MUSIC_STRINGS_BEFORE)
-            self.assertIn("    pluma_music/pluma_music_widget.h\n\n    api/api_x.cpp\n", tree.read(patch.CMAKE_APP))
+            self.assertIn("    pluma_music/pluma_music_types.h\n\n    api/api_x.cpp\n", tree.read(patch.CMAKE_APP))
             self.assertIn("    ui/td_common.style\n    pluma_music/pluma_music.style\n)\n",
                           tree.read(patch.TD_UI_CMAKE))
             # A second run finds the folder there and writes nothing.
@@ -4271,7 +4334,8 @@ class MusicTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             menu = {"keys": {"android": "PlumaMusicMenu", "ios": "Pluma.Music.Menu", "macos": "Pluma.Music.Menu",
                              "tdesktop": "lng_pluma_music_menu", "webk": "Pluma.Music.Menu"}, "text": {"en": "Menu"}}
-            with self.catalog(pathlib.Path(d), strings=self.table({"en": "Music"}, menu)):
+            table = json.loads((patch.MUSIC / "strings.json").read_text(encoding="utf-8"))
+            with self.catalog(pathlib.Path(d), strings={"strings": [*table["strings"], menu]}):
                 tree = self.tree(pathlib.Path(d) / "tree")
                 patch.music(tree)
                 patch.verify_music(tree)
@@ -4343,6 +4407,23 @@ class MusicTest(unittest.TestCase):
                 self.assertFalse(patch.engine_name_found(text))
                 checked += 1
         self.assertGreater(checked, 20)
+
+
+class MusicIconsTest(unittest.TestCase):
+    """The icons of the Music section (music/icons)."""
+
+    def test_icons(self):
+        icons = patch.music_icons()
+        self.assertTrue(icons)
+        good = next(iter(icons.values()))
+        for name, text, message in (("extra.png", good, "svg icons alone"), ("Extra.svg", good, "svg icons alone"),
+                                    ("extra.svg", good.replace("<svg ", '<svg href="https://i.ytimg.com/x" '), "ytimg"),
+                                    ("extra.svg", "<html></html>", "not an icon")):
+            with self.subTest(name=name, message=message), tempfile.TemporaryDirectory() as d:
+                (pathlib.Path(d) / name).write_text(text, encoding="utf-8")
+                with unittest.mock.patch.object(patch, "MUSIC_ICONS", pathlib.Path(d)):
+                    with self.assertRaisesRegex(patch.PatchError, message):
+                        patch.music_icons()
 
 
 class MusicSchemaTest(unittest.TestCase):

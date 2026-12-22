@@ -14,13 +14,29 @@ build like any file of the app.
   (generated as `styles/style_<name>.h`). The listing is made from the folder:
   a new file needs no edit of the patch. The names start with `pluma_music`,
   which keeps the generated styles and the objects apart from upstream's.
-  - `pluma_music_section.h`, `.cpp`: the entry of the section, what a window
-    of an account opens to show it.
-  - `pluma_music_widget.h`, `.cpp`, `pluma_music.style`: its screen, empty for
-    now. Nothing opens it yet; task 145 puts the section where News stands,
-    behind the server's `pluma_music`.
-  - `pluma_music_capability.h`: the version of the schema this build declares
-    in `initConnection` (`kCapability`, 0 until task 156).
+  - `_types`, `_session` (`Music`): what the server's section is made of, its
+    requests and the person's library; one of an account, `Session::plumaMusic`.
+  - `_player` (`Player`): the queue. A track plays in the app's own player as a
+    local message around the document of `plumaMusic.getTrackFile`; the player
+    asks the queue for the next and the previous track. The next file is asked
+    for ahead; `MUSIC_TRACK_PREPARING` is waited for, and the strip of `_notice`
+    says so. A reference that expired is got anew, and when the server dropped
+    the copy meanwhile the track goes on from its place with the new document.
+  - `_order.h`, `_report.h`, `_palette.h`: the order of the queue, when
+    `plumaMusic.reportPlayback` is called and the colours of the cards, of the
+    standard library alone.
+  - `_section`: the section in place of the chats list (`Section`, as News
+    does upstream) and its pages where the chats open (`PageSection`); `_page`
+    fills a page, `_home` reads the sections of the home screen, `_tracks`,
+    `_shelf`, `_rows` and `_cover` are what the pages are made of, `_actions`
+    the menus and the boxes.
+  - `_capability.h`: the version of the schema this build declares in
+    `initConnection` (`kCapability`, 0 until task 156). At 0 nothing of the
+    section is shown; at 1 it also needs `pluma_music` of the app config, true
+    or "enabled".
+- `icons/` goes to `Telegram/Resources/icons/pluma_music`.
+- `tests/`: the test of the three headers above, which `ci/music_logic_test.py`
+  compiles alone and runs.
 - `pluma_own.tl`: the section's schema, a copy of the server's
   `tools/tllayergen/schema/pluma_own.tl`; its lines join `api.tl`. A change
   there is copied here; the ids of released constructors never change.
@@ -34,8 +50,13 @@ build like any file of the app.
   one language it bundles, and the patch adds them to `lang.strings`; the other
   languages come from the server's `pkg/langpack/own.json`.
 
-What the patch checks (`ci/patch.py`, tests in `MusicTest` and
-`UpstreamTest.test_music` of `ci/patch_test.py`):
+The app reaches the section in a few lines of its own files
+(`MUSIC_SECTION_EDITS` of `ci/patch.py`): the session, the player, the refresh
+of a file reference, the updates, the main menu (where News stands) and the
+folders strip.
+
+What the patch checks (`ci/patch.py`, tests in `MusicTest`, `MusicIconsTest`,
+`UpstreamTest.test_music` and `test_music_section` of `ci/patch_test.py`):
 
 - **Only Pluma** (ADR 0077, section 12). No string literal of the sources (C++
   and styles; raw strings and escapes read) and no text of the table names a
