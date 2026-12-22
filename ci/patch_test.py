@@ -3218,7 +3218,7 @@ class UpstreamTest(unittest.TestCase):
         session = tree.read(patch.SESSION_PRIVATE)
         self.assertIn("\t\t\tMTP_jsonObject(PlumaMusic::WithCapability(prepareInitParams())), // pluma: the Music section\n", session)
         self.assertIn('MTP_string("pluma_cdn")', session)
-        self.assertEqual(patch.music_capability(tree.read(patch.MUSIC_CAPABILITY_H)), 0)
+        self.assertEqual(patch.music_capability(tree.read(patch.MUSIC_CAPABILITY_H)), 1)
         # tdesktop stores no messages (MUSIC_SCHEMA in ci/patch.py): none among its storage keys.
         account = tree.read(S + "/storage/storage_account.cpp")
         keys = re.findall(r"\blsk(\w+) = 0x", account[account.index("enum { // Local Storage Keys"):])
@@ -4490,15 +4490,15 @@ class MusicSchemaTest(unittest.TestCase):
         self.assertLess(text.index("// capability: music 1"), text.index(lines[0]))
 
     def test_capability_is_gated(self):
-        # Until the app shows the section's media (task 156 raises it) the build declares nothing.
+        # The build declares the section; 0 is a build that declares nothing.
         source = patch.music_sources()[patch.MUSIC_CAPABILITY_H]
-        self.assertEqual(patch.music_capability(source), 0)
+        self.assertEqual(patch.music_capability(source), 1)
         self.assertIn("\tif constexpr (kCapability > 0) {\n\t\tauto list = params.v;\n", source)
         self.assertIn("\t} else {\n\t\treturn params;\n\t}\n", source)
-        raised = source.replace("kCapability = 0;", "kCapability = 1;")
-        self.assertEqual(patch.music_capability(raised), 1)
+        none = source.replace("kCapability = 1;", "kCapability = 0;")
+        self.assertEqual(patch.music_capability(none), 0)
         with self.assertRaisesRegex(patch.PatchError, "kCapability 2, music/pluma_own.tl has"):
-            patch.music_capability(source.replace("kCapability = 0;", "kCapability = 2;"))
+            patch.music_capability(source.replace("kCapability = 1;", "kCapability = 2;"))
         with self.assertRaisesRegex(patch.PatchError, "0 definitions"):
             patch.music_capability("")
 

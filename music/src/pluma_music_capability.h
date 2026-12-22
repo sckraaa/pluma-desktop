@@ -13,10 +13,9 @@ namespace PlumaMusic {
 // The version of the capability "music" (music/pluma_own.tl, the lines the
 // patch adds to api.tl) this build declares to the server, as pluma_music in
 // the params of initConnection. The server sends the section's constructors
-// only to a session that declares it, so it stays 0, which declares nothing,
-// until the app shows a track, an album and a playlist in a message; task
-// 156 of the server repository makes it 1.
-inline constexpr auto kCapability = 0;
+// only to a session that declares it; 0 declares nothing and hides the
+// section. The section itself also needs pluma_music of the app config.
+inline constexpr auto kCapability = 1;
 
 // The params of initConnection with the capability, if there is one.
 [[nodiscard]] inline MTPVector<MTPJSONObjectValue> WithCapability(
