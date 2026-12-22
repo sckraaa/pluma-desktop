@@ -56,6 +56,24 @@ void PaintTurned(
 	p.restore();
 }
 
+// Two pictures of generated colours side by side never have the same ones.
+[[nodiscard]] std::vector<Shelf::Card> ApartColors(
+		std::vector<Shelf::Card> cards) {
+	auto before = std::optional<uint32>();
+	for (auto &card : cards) {
+		auto &palette = card.cover.palette;
+		if (card.cover.photo || !card.fan.empty()) {
+			before = std::nullopt;
+			continue;
+		}
+		if (before && *before == palette.from) {
+			palette = PaletteAfter(palette);
+		}
+		before = palette.from;
+	}
+	return cards;
+}
+
 } // namespace
 
 Shelf::Shelf(
@@ -66,7 +84,7 @@ Shelf::Shelf(
 : RpWidget(parent)
 , _kind(kind)
 , _st(StyleOf(kind))
-, _cards(std::move(cards))
+, _cards(ApartColors(std::move(cards)))
 , _covers(session, [=] { update(); }) {
 	setMouseTracking(true);
 	setFocusPolicy(Qt::StrongFocus);
@@ -353,7 +371,10 @@ void Shelf::paintFeatured(QPainter &p, int index, QRect rect) {
 	p.restore();
 
 	const auto &padding = st::plumaMusicFeaturedPadding;
-	const auto textWidth = st::plumaMusicFeaturedTextWidth;
+	// Never under the covers: those of a mix take more than one does.
+	const auto textWidth = card.fan.empty()
+		? st::plumaMusicFeaturedTextWidth
+		: st::plumaMusicFeaturedTextWidthFan;
 	const auto left = rect.x() + padding.left();
 	auto top = rect.y() + padding.top();
 	p.setFont(st::plumaMusicFeaturedCaptionFont);

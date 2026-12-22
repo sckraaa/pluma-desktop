@@ -10,6 +10,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "base/weak_ptr.h"
 #include "data/data_audio_msg_id.h"
 #include "history/history_item.h"
+#include "media/player/media_player_instance.h"
 #include "pluma_music/pluma_music_order.h"
 #include "pluma_music/pluma_music_report.h"
 #include "pluma_music/pluma_music_session.h"
@@ -17,10 +18,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 namespace Data {
 struct UpdatedFileReferences;
 } // namespace Data
-
-namespace Media::Player {
-struct TrackState;
-} // namespace Media::Player
 
 namespace PlumaMusic {
 
@@ -46,6 +43,11 @@ struct PlayOptions {
 // The document of a track comes from plumaMusic.getTrackFile. It is asked for
 // the current track and, ahead of time, for the next one; while the server
 // prepares a file the queue waits, and its status says so.
+//
+// A track of a message in a chat plays as that message: its document has the
+// message as the context, so the bubble shows its progress and the next track
+// is the next music of the chat, as with audio files. The queue holds the one
+// track then.
 class Player final : public base::has_weak_ptr {
 public:
 	enum class Status {
@@ -81,6 +83,51 @@ public:
 	void startRadio(TrackId seed, std::optional<Track> first);
 	void cancelPreparing();
 	void retry();
+	// The big button of the full player, whatever the state is.
+	void playPause();
+
+	// The big button of a message with a track: starts it from its timecode,
+	// or pauses and goes on if it is the message that plays.
+	void toggleMessage(not_null<HistoryItem*> item);
+	// The music of the chat goes on to that message, forward or back; false
+	// if it is not one with a track of the section.
+	static bool PlayMessage(
+		not_null<HistoryItem*> item,
+		Media::Player::PlaylistContext context,
+		int step);
+	// The place the chat goes on from while the server prepares a track: the
+	// app's player still has the one before.
+	[[nodiscard]] static FullMsgId Awaited(not_null<History*> history);
+	// The message whose track the server prepares.
+	[[nodiscard]] FullMsgId awaitedMessage() const;
+	[[nodiscard]] FullMsgId currentMessage() const;
+
+	// A moment of a track is chosen by ear, in the window that sends it. The
+	// track that plays is rewound; another one starts from there, and what
+	// played before it comes back at its place with endTrial().
+	void tryMoment(const Track &track, crl::time position);
+	void endTrial();
+	[[nodiscard]] bool trying() const;
+	// What the person listens to, not what is tried.
+	[[nodiscard]] std::optional<Track> listened() const;
+	[[nodiscard]] crl::time listenedPosition() const;
+
+	void seek(crl::time position);
+	[[nodiscard]] crl::time position() const;
+	[[nodiscard]] crl::time duration() const;
+
+	// What is still to play after the current track, in the order it will.
+	struct Upcoming {
+		int key = 0;
+		Track track;
+	};
+	[[nodiscard]] std::vector<Upcoming> upcoming() const;
+	void jumpTo(int key);
+	void removeUpcoming(int key);
+	void moveUpcoming(int key, int before); // before 0: to the end.
+	[[nodiscard]] bool isRadio() const;
+	// What the server says of a track now: a clip or a text it has.
+	void applyKnown(const Track &track);
 
 	[[nodiscard]] State state() const;
 	[[nodiscard]] rpl::producer<State> stateValue() const;
@@ -92,8 +139,11 @@ public:
 	void clear();
 
 	// The hooks of the app's player and of its loader.
+	// The one whose own queue the track is of.
 	[[nodiscard]] static Player *Of(const AudioMsgId &id);
-	[[nodiscard]] static Player *Of(not_null<const HistoryItem*> item);
+	// The one that plays it, from the queue or from a message.
+	[[nodiscard]] static Player *Playing(const AudioMsgId &id);
+	[[nodiscard]] static Player *Playing(not_null<const HistoryItem*> item);
 	[[nodiscard]] static rpl::producer<> QueueChanges();
 	[[nodiscard]] bool canMove(int delta) const;
 	bool move(int delta);
@@ -109,10 +159,17 @@ private:
 		not_null<DocumentData*> document;
 		crl::time received = 0;
 	};
-	struct Playing {
-		OwnedItem item;
-		Key key = 0;
+	struct Entry {
 		Track track;
+		FullMsgId message; // Of a chat, none in a queue of the section.
+		std::optional<Media::Player::PlaylistContext> context;
+	};
+	struct Started {
+		OwnedItem item; // None when a message of a chat plays.
+		FullMsgId id;
+		not_null<DocumentData*> document;
+		Key key = 0;
+		Entry entry;
 		crl::time started = 0;
 	};
 	struct Load {
@@ -120,12 +177,29 @@ private:
 		// The way the queue went to get here: a lost track is passed by.
 		int step = 0;
 		bool fresh = false;
+		bool paused = false;
+	};
+	// What a trial put aside.
+	struct Before {
+		base::flat_map<Key, Entry> entries;
+		std::optional<PlayOrder> order;
+		bool radio = false;
+		AudioMsgId other; // What was not of the section.
+		std::optional<Media::Player::PlaylistContext> context;
+		crl::time position = 0;
+		bool paused = false;
 	};
 
 	[[nodiscard]] std::vector<Key> addEntries(std::vector<Track> tracks);
 	[[nodiscard]] bool canPlay(const Track &track) const;
 	[[nodiscard]] bool canPlayKey(Key key) const;
-	[[nodiscard]] Playing *lookup(FullMsgId itemId);
+	[[nodiscard]] Started *lookup(FullMsgId itemId);
+	[[nodiscard]] const Entry *currentEntry() const;
+	void playMessage(
+		not_null<HistoryItem*> item,
+		std::optional<Media::Player::PlaylistContext> context,
+		int step);
+	void startOver();
 	[[nodiscard]] const File *knownFile(TrackId id) const;
 
 	void load(Key key, Load args);
@@ -152,8 +226,9 @@ private:
 	const not_null<Music*> _music;
 
 	PlayOrder _order;
-	base::flat_map<Key, Track> _entries;
+	base::flat_map<Key, Entry> _entries;
 	Key _lastKey = 0;
+	int _passed = 0; // Lost tracks of a chat passed by in a row.
 	int _queue = 0; // Counts the queues: what is late is of an older one.
 	bool _radio = false;
 
@@ -162,7 +237,7 @@ private:
 	rpl::event_stream<> _goneChanges;
 
 	base::flat_map<TrackId, File> _files;
-	std::vector<Playing> _playing; // The last one is current.
+	std::vector<Started> _playing; // The last one is current.
 	Music::RequestId _fileRequestId = 0;
 	base::Timer _fileRetryTimer;
 	Fn<void()> _fileRetry;
@@ -172,6 +247,7 @@ private:
 	Fn<void()> _nextRetry;
 	Music::RequestId _radioRequestId = 0;
 
+	std::optional<Before> _before;
 	Load _lastLoad;
 	crl::time _position = 0;
 	bool _starting = false;

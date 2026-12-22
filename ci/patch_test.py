@@ -1667,7 +1667,7 @@ class UpstreamTest(unittest.TestCase):
         # Each file differs from the pinned upstream by its edits alone (and
         # by the other edits there: plm:// in place of tg://, the tags of
         # Saved Messages, the colour of QR codes, the name, "@all",
-        # the texts of the server's errors, the media of the Music section).
+        # the texts of the server's errors, the Music section).
         for rel in patch.links_edited():
             if rel == patch.TEXT_ENTITY:
                 continue  # its plm, which the brand's checks cover
@@ -1679,7 +1679,7 @@ class UpstreamTest(unittest.TestCase):
                      + [(o, n) for r, o, n in patch.MENTION_ALL_EDITS if r == rel]
                      + [(c, patch.error_text_wrap(c)) for r, c, _ in patch.ERROR_TEXT_CALLS if r == rel]
                      + [(o, n) for r, o, n, _ in patch.ERROR_TEXT_EDITS if r == rel]
-                     + [(o, n) for r, o, n in patch.MUSIC_SCHEMA_EDITS if r == rel])
+                     + [(o, n) for r, o, n in patch.MUSIC_SCHEMA_EDITS + patch.MUSIC_SECTION_EDITS if r == rel])
             for old, new in edits:
                 text = text.replace(old, new)
             self.assertEqual(tree.read(rel).replace("plm://", "tg://"), text, rel)
@@ -3150,8 +3150,8 @@ class UpstreamTest(unittest.TestCase):
             self.assertEqual(tree.read(rel), text)
         cmake = tree.read(patch.CMAKE_APP)
         self.assertIn(patch.MUSIC_SOURCES_AFTER + "    pluma_music/pluma_music_actions.cpp\n"
-                      "    pluma_music/pluma_music_actions.h\n    pluma_music/pluma_music_capability.h\n"
-                      "    pluma_music/pluma_music_cover.cpp\n", cmake)
+                      "    pluma_music/pluma_music_actions.h\n    pluma_music/pluma_music_attach.cpp\n"
+                      "    pluma_music/pluma_music_attach.h\n    pluma_music/pluma_music_bubble.cpp\n", cmake)
         self.assertIn("    pluma_music/pluma_music_types.cpp\n    pluma_music/pluma_music_types.h\n\n    api/", cmake)
         self.assertIn("    statistics/statistics.style\n    pluma_music/pluma_music.style\n)\n\nset(dependent_style_files\n",
                       tree.read(patch.TD_UI_CMAKE))
@@ -3185,8 +3185,9 @@ class UpstreamTest(unittest.TestCase):
 
     def test_music_schema(self):
         """The Music section's schema on the pinned upstream (task 143): its
-        lines in api.tl, its media where every media is matched, and the
-        capability in initConnection, which this build does not declare."""
+        lines in api.tl, its media where every media is matched, shown in a chat
+        by the catalog's class, and the capability in initConnection, which this
+        build does not declare."""
         tree, c = self.run_patch()
         api = tree.read(patch.API_TL)
         lines = [line for line in patch.MUSIC_SCHEMA.read_text(encoding="utf-8").splitlines()
@@ -3208,10 +3209,12 @@ class UpstreamTest(unittest.TestCase):
         for block, before in zip(patch.music_schema_blocks(), (patch.MUSIC_FUNCTIONS, patch.MUSIC_LAYER)):
             api = api.replace(block + before, before)
         self.assertNotRegex(api, "(?i)pluma")
-        for rel, one in ((patch.HISTORY_ITEM_HELPERS, "\t\treturn Result::Unsupported;\n"), (patch.HISTORY_ITEM, "\t\treturn nullptr;\n"),
+        for rel, one in ((patch.HISTORY_ITEM_HELPERS, "\t\treturn Result::Good;\n"),
+                         (patch.HISTORY_ITEM, "\t\treturn PlumaMusic::MessageMedia::Create(item, data);\n"),
                          (patch.EXPORT_TYPES, "\t\tresult.content = UnsupportedMedia();\n")):
             for name in patch.MUSIC_MEDIA:
-                self.assertRegex(tree.read(rel), rf"\(const MTPD{name} &\)(?: -> Result)? \{{ // pluma\n{re.escape(one)}")
+                self.assertRegex(tree.read(rel),
+                                 rf"\(const MTPD{name} &(?:data)?\)(?: -> Result)? \{{ // pluma\n{re.escape(one)}")
         session = tree.read(patch.SESSION_PRIVATE)
         self.assertIn("\t\t\tMTP_jsonObject(PlumaMusic::WithCapability(prepareInitParams())), // pluma: the Music section\n", session)
         self.assertIn('MTP_string("pluma_cdn")', session)
@@ -3223,12 +3226,12 @@ class UpstreamTest(unittest.TestCase):
         self.assertEqual([k for k in keys if re.search("(?i)message|histor|dialog", k)], [])
 
     def test_music_section(self):
-        """The Music section in the app on the pinned upstream (tasks 144-148): its
-        icons, its queue in the app's player and its entries; verify() fails on a
-        place that lost it."""
+        """The Music section in the app on the pinned upstream (tasks 144-155): its
+        icons, its queue in the app's player, its entries and its places in the
+        chats and the settings; verify() fails on a place that lost it."""
         tree, c = self.run_patch()
         self.assertEqual(sorted(p.name for p in (tree.root / patch.MUSIC_ICONS_TREE).iterdir()),
-                         ["album.svg", "artist.svg", "grip.svg", "note.svg", "playlist.svg"])
+                         sorted(p.name for p in patch.MUSIC_ICONS.iterdir()))
         style = tree.read(patch.MUSIC_TREE + "/pluma_music.style")
         for name in set(re.findall(r'"pluma_music/([a-z_]+)-\d+x\d+"', style)):
             self.assertTrue((tree.root / patch.MUSIC_ICONS_TREE / f"{name}.svg").is_file(), name)
@@ -3242,6 +3245,32 @@ class UpstreamTest(unittest.TestCase):
         self.assertLess(move.index("return player->move(delta);"), move.index("moveInItem(data, delta, autonext)"))
         failed = player[player.index("void Instance::handleStreamingError("):]
         self.assertLess(failed.index("player->streamFailed(contextId);\n\t} else if (error"), failed.index("SaveAndTrack("))
+        # In a chat a track is asked for its file before the media of the message is looked at,
+        # and the music goes on from the one that is awaited.
+        jump = move[move.index("const auto jumpByItem"):]
+        self.assertLess(jump.index("PlumaMusic::Player::PlayMessage(item"), jump.index("item->media()"))
+        self.assertIn("awaitedIndex.value_or(*data->playlistIndex)", move)
+        # Under the paperclip it is second, after the photos, and in place of the app's own item.
+        attach = tree.read(patch.MUSIC_ATTACH_MENU)
+        attach = attach[attach.index("MakeAttachBotsMenu("):]
+        self.assertLess(attach.index("tr::lng_attach_photo_or_video("), attach.index("PlumaMusic::AttachBox"))
+        self.assertLess(attach.index("PlumaMusic::AttachBox"), attach.index("tr::lng_attach_document("))
+        self.assertIn("if (!plumaMusic // pluma\n", attach)
+        # Both windows that forward a message ask the one with the timecode first.
+        self.assertEqual(tree.read(patch.MUSIC_SHARE_BOX).count("PlumaMusic::ShowForward("), 1)
+        self.assertEqual(tree.read(patch.MUSIC_PEER_MENU).count("PlumaMusic::ShowForward("), 1)
+        # What is listened to has a key of its own beside the music of the profile.
+        privacy = tree.read(patch.MUSIC_USER_PRIVACY)
+        self.assertIn("case Key::PlumaListening: return MTP_inputPrivacyKeyPlumaListening();", privacy)
+        self.assertIn("case mtpc_inputPrivacyKeyPlumaListening: return Key::PlumaListening;", privacy)
+        settings = tree.read(patch.MUSIC_PRIVACY_SETTINGS)
+        self.assertLess(settings.index('u"privacy/saved_music"_q'), settings.index('u"privacy/listening"_q'))
+        # The downloads are beside the cache, not in it, and go with the account.
+        account = tree.read(patch.MUSIC_STORAGE_ACCOUNT)
+        self.assertIn('return _databasePath + u"pluma_music/"_q;', account)
+        reset = account[account.index("void Account::reset() {"):account.index("void Account::writeLocations() {")]
+        self.assertIn("music = plumaMusicPath(), // pluma\n", reset)
+        self.assertIn("QDir(music).removeRecursively(); // pluma\n", reset)
         # The app shows nothing of it until the build declares the capability.
         section = tree.read(patch.MUSIC_TREE + "/pluma_music_section.cpp")
         self.assertIn("if constexpr (kCapability > 0) {", section)
@@ -3258,7 +3287,7 @@ class UpstreamTest(unittest.TestCase):
         patch.verify(tree, c)
 
     def test_music_section_damage(self):
-        """Every place of the app that reaches the Music section (tasks 144-148), damaged in the
+        """Every place of the app that reaches the Music section (tasks 144-155), damaged in the
         pinned upstream, stops the patch with the file's name before the section writes anything."""
         tree = patch.Tree(self.root)
         before = {rel: self.files[rel] for rel in patch.music_section_edited()}
@@ -4232,8 +4261,10 @@ class MusicTest(unittest.TestCase):
         files = patch.music_sources()
         self.assertEqual(set(files), {f"{patch.SOURCES}/pluma_music/pluma_music{name}" for name in (
             ".style", "_capability.h", "_order.h", "_palette.h", "_report.h",
-            *(f"_{part}.{suffix}" for part in ("actions", "cover", "home", "notice", "page", "player", "rows", "section",
-                                               "session", "shelf", "tracks", "types") for suffix in ("cpp", "h")))})
+            *(f"_{part}.{suffix}" for part in ("actions", "attach", "bubble", "chat", "cover", "downloads", "full", "home",
+                                               "ink", "line", "listening", "lyrics", "media", "notice", "page", "player",
+                                               "privacy", "queue", "rows", "section", "session", "share", "shelf", "storage",
+                                               "tracks", "types") for suffix in ("cpp", "h")))})
         strings = patch.music_strings()
         self.assertEqual(strings["lng_pluma_music_title"], "Music")
         # The charts are "CIS" and "World" (owner, 2026-12-21), not a country.

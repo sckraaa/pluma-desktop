@@ -21,6 +21,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "mainwidget.h"
 #include "mainwindow.h"
 #include "pluma_music/pluma_music_capability.h"
+#include "pluma_music/pluma_music_full.h"
 #include "pluma_music/pluma_music_notice.h"
 #include "pluma_music/pluma_music_rows.h"
 #include "settings/settings_common.h"
@@ -96,16 +97,22 @@ void SetupPageScroll(
 	) | rpl::on_next([=](Ui::ScrollToRequest request) {
 		scroll->scrollTo(request);
 	}, page->lifetime());
+
+	// What is seen: a list asks for its next page by that.
+	rpl::combine(
+		scroll->scrollTopValue(),
+		scroll->heightValue(),
+		page->heightValue()
+	) | rpl::on_next([=](int top, int height, int) {
+		page->setVisibleTopBottom(top, top + height);
+	}, page->lifetime());
 }
 
 } // namespace
 
 bool Available(not_null<Main::Session*> session) {
 	if constexpr (kCapability > 0) {
-		const auto config = &session->appConfig();
-		const auto key = u"pluma_music"_q;
-		return config->get<bool>(key, false)
-			|| (config->get<QString>(key, QString()) == u"enabled"_q);
+		return session->plumaMusic().available();
 	} else {
 		return false;
 	}
@@ -150,18 +157,18 @@ void Open(not_null<Window::SessionController*> controller, PageId id) {
 bool ShowForTrack(
 		not_null<Window::SessionController*> controller,
 		not_null<const HistoryItem*> item) {
-	const auto player = Player::Of(item);
+	const auto player = Player::Playing(item);
 	if (!player) {
 		return false;
 	}
 	const auto session = &item->history()->session();
 	if (session == &controller->session()) {
-		Show(controller);
+		ShowPlayer(controller);
 	} else if (const auto window = Core::App().windowFor(
 			not_null(&session->account()))) {
 		if (const auto other = window->sessionController()) {
 			window->activate();
-			Show(other);
+			ShowPlayer(other);
 		}
 	}
 	return true;

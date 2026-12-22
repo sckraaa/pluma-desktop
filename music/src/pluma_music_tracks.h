@@ -100,6 +100,8 @@ private:
 	void setFocused(int index);
 	void paintRow(QPainter &p, int index);
 	void paintStatus(QPainter &p, QRect rect, Player::Status status);
+	// What of it is on this computer; the width it took.
+	int paintDownload(QPainter &p, TrackId id, int left, int middle);
 	void activate(Over over);
 	void playFrom(int index);
 	void toggleSaved(int index);

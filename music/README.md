@@ -1,6 +1,6 @@
 # The Music section
 
-Task 141 and ADR 0077 of the server repository. The section is code of its
+Tasks 141-155 and ADR 0077 of the server repository. The section is code of its
 own, too large to live as strings of `ci/patch.py`: these are real sources,
 which the patch copies into the app and lists for CMake (`music()`), and the
 build compiles them with the app in the build jobs (`ci/build-linux.sh`,
@@ -22,6 +22,11 @@ build like any file of the app.
     for ahead; `MUSIC_TRACK_PREPARING` is waited for, and the strip of `_notice`
     says so. A reference that expired is got anew, and when the server dropped
     the copy meanwhile the track goes on from its place with the new document.
+    A track of a message plays as that message (`toggleMessage`): the bubble
+    shows its progress and the app's own playlist of the chat goes on from it,
+    asking for the file of the next track when it is its turn. `tryMoment` and
+    `endTrial` are the timecode chosen by ear in the window that sends a track:
+    what played before comes back at its place.
   - `_order.h`, `_report.h`, `_palette.h`: the order of the queue, when
     `plumaMusic.reportPlayback` is called and the colours of the cards, of the
     standard library alone.
@@ -30,6 +35,21 @@ build like any file of the app.
     fills a page, `_home` reads the sections of the home screen, `_tracks`,
     `_shelf`, `_rows` and `_cover` are what the pages are made of, `_actions`
     the menus and the boxes.
+  - `_media` (`MessageMedia`, the media of a message with a track, an album or a
+    playlist), `_bubble` (how it looks: the line of a track only shows, nobody
+    drags it), `_chat` (its row in the shared music of a chat and its menu).
+  - `_share`: what is sent, the window "Share to" with the line of the timecode
+    (`MomentPicker`), and the same for a message that is forwarded;
+    `_attach`: the window under the paperclip; `_line`: the line itself.
+  - `_full` (`PlayerSection`): the full player, with `_lyrics` and `_queue` beside
+    the cover or in place of it; `_ink`: its colours, over those of the cover.
+    The clip of a track opens from here in the app's viewer of videos.
+  - `_listening`: what people listen to: the title of a chat, the mark in the
+    list of chats, the strip of a profile; `_privacy`: the setting of its key.
+  - `_downloads`: the music kept on this computer, by the ids of the tracks, in
+    `tdata/user_<account>/pluma_music`, beside the cache; it is not encrypted, as
+    the files the person saves are not. `_storage`: its part of the settings of
+    the local storage. A logout deletes the folder (`Storage::Account::reset`).
   - `_capability.h`: the version of the schema this build declares in
     `initConnection` (`kCapability`, 0 until task 156). At 0 nothing of the
     section is shown; at 1 it also needs `pluma_music` of the app config, true
@@ -51,9 +71,12 @@ build like any file of the app.
   languages come from the server's `pkg/langpack/own.json`.
 
 The app reaches the section in a few lines of its own files
-(`MUSIC_SECTION_EDITS` of `ci/patch.py`): the session, the player, the refresh
-of a file reference, the updates, the main menu (where News stands) and the
-folders strip.
+(`MUSIC_SECTION_EDITS` of `ci/patch.py`): the session, the player and its bar, the
+refresh of a file reference, the updates, the main menu (where News stands), the
+folders strip, the sending of a message and the windows that forward one, the
+menu of the paperclip, the shared music and the menu of a message, the title of a
+chat, the list of chats, the strips of a profile, the privacy settings and the
+local storage.
 
 What the patch checks (`ci/patch.py`, tests in `MusicTest`, `MusicIconsTest`,
 `UpstreamTest.test_music` and `test_music_section` of `ci/patch_test.py`):

@@ -17,7 +17,18 @@ class Session;
 
 namespace PlumaMusic {
 
+class Downloads;
+class Listening;
 class Player;
+
+struct LyricsLine {
+	crl::time time = -1; // None if the text is not timed.
+	QString text;
+};
+struct Lyrics {
+	bool synced = false;
+	std::vector<LyricsLine> lines;
+};
 
 // The Music section of an account: its requests, what is in the person's
 // library, and the player of its tracks. A client of the section talks only to
@@ -71,6 +82,13 @@ public:
 
 	[[nodiscard]] Main::Session &session() const;
 	[[nodiscard]] Player &player() const;
+	[[nodiscard]] Downloads &downloads() const;
+	[[nodiscard]] Listening &listening() const;
+
+	// Whether the server has the section. The app keeps no config between its
+	// starts, so without the network it is what the last start knew: the
+	// downloaded music is there then.
+	[[nodiscard]] bool available() const;
 
 	// Before the data of the session goes: the player's messages live there.
 	void clear();
@@ -104,6 +122,15 @@ public:
 		TrackId id,
 		Done<Track, not_null<DocumentData*>> done,
 		Fail fail);
+	RequestId requestTrackClip(
+		TrackId id,
+		Done<not_null<DocumentData*>> done,
+		Fail fail);
+	RequestId requestTracks(
+		const std::vector<TrackId> &ids,
+		Done<std::vector<Track>> done,
+		Fail fail);
+	RequestId requestLyrics(TrackId id, Done<Lyrics> done, Fail fail);
 	// limited gets the time to wait when the server refused to count it now.
 	void reportPlayback(
 		PlaybackReport::Said said,
@@ -135,6 +162,7 @@ public:
 	void clearHistory(Done<> done, Fail fail);
 
 private:
+	void trackAvailable();
 	void requestLibraryIds();
 	void applySaved(Kind kind, int64 id, bool saved);
 	void sendSaved(
@@ -146,6 +174,8 @@ private:
 
 	const not_null<Main::Session*> _session;
 	MTP::Sender _api;
+
+	bool _available = false;
 
 	std::optional<std::vector<HomeSection>> _home;
 	uint64 _homeHash = 0;
@@ -163,7 +193,10 @@ private:
 	rpl::event_stream<> _savedChanges;
 	rpl::event_stream<> _libraryChanges;
 
+	std::unique_ptr<Downloads> _downloads;
+	std::unique_ptr<Listening> _listening;
 	std::unique_ptr<Player> _player;
+	rpl::lifetime _lifetime;
 
 };
 

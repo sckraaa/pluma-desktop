@@ -9,17 +9,22 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "lang/lang_keys.h"
 #include "main/main_session.h"
 #include "pluma_music/pluma_music_actions.h"
+#include "pluma_music/pluma_music_downloads.h"
 #include "pluma_music/pluma_music_home.h"
 #include "pluma_music/pluma_music_player.h"
 #include "pluma_music/pluma_music_rows.h"
 #include "pluma_music/pluma_music_section.h"
+#include "pluma_music/pluma_music_share.h"
 #include "pluma_music/pluma_music_shelf.h"
 #include "pluma_music/pluma_music_tracks.h"
 #include "ui/widgets/menu/menu_add_action_callback.h"
 #include "ui/widgets/menu/menu_add_action_callback_factory.h"
+#include "ui/effects/radial_animation.h"
 #include "ui/widgets/buttons.h"
 #include "ui/widgets/labels.h"
 #include "ui/widgets/popup_menu.h"
+#include "ui/boxes/confirm_box.h"
+#include "ui/text/format_values.h"
 #include "ui/painter.h"
 #include "window/window_session_controller.h"
 #include "styles/style_menu_icons.h"
@@ -104,9 +109,13 @@ struct Page::HeaderDescriptor {
 	QString subtitle;
 	Fn<void()> subtitleClicked;
 	QString about;
+	bool playable = true;
 	Fn<bool()> saved; // No heart without it.
 	Fn<void()> toggleSaved;
 	Fn<void(const Ui::Menu::MenuCallback &)> fillMenu;
+	// What the button of the downloads keeps on this computer.
+	std::optional<DownloadedList> download;
+	std::vector<Track> downloadTracks;
 };
 
 QString PageTitle(const PageId &id) {
@@ -120,6 +129,8 @@ QString PageTitle(const PageId &id) {
 		return FilterTitleNow(data.filter);
 	}, [](const HistoryPage &) {
 		return tr::lng_pluma_music_history(tr::now);
+	}, [](const DownloadsPage &) {
+		return tr::lng_pluma_music_downloads(tr::now);
 	}, [](const ChartPage &data) {
 		return ChartTitle(data.chart);
 	}, [](const AlbumPage &) {
@@ -147,6 +158,8 @@ bool SamePage(const PageId &a, const PageId &b) {
 	}, [&](const LibraryListPage &data) {
 		return (data.filter == v::get<LibraryListPage>(b).filter);
 	}, [](const HistoryPage &) {
+		return true;
+	}, [](const DownloadsPage &) {
 		return true;
 	}, [&](const ChartPage &data) {
 		return (data.chart == v::get<ChartPage>(b).chart);
@@ -207,6 +220,18 @@ Page::Page(
 	) | rpl::on_next([=] {
 		reloadForLibrary();
 	}, lifetime());
+	if (v::is<DownloadsPage>(_id)) {
+		_reloadTimer.setCallback([=] { load(); });
+		_music->downloads().changes(
+		) | rpl::map([=] {
+			auto &downloads = _music->downloads();
+			return std::pair(
+				downloads.tracks().size(),
+				downloads.unfinished().size());
+		}) | rpl::distinct_until_changed() | rpl::on_next([=] {
+			_reloadTimer.callOnce(0);
+		}, lifetime());
+	}
 	if (v::is<HistoryPage>(_id)) {
 		// Nothing tells of a new listen: a track is there once it was heard,
 		// which the server learns when it is over.
@@ -264,12 +289,22 @@ void Page::load() {
 	_music->cancel(base::take(_requestId));
 	if (!_filled) {
 		startOver();
-		showLoading();
+		if (v::is<LibraryPage>(_id)) {
+			// The ways to the lists do not wait for the server: what was
+			// downloaded is there without it.
+			addLibraryRows();
+		}
+		if (!showDownloaded()) {
+			showLoading();
+		}
 	}
 	const auto fail = [=](Error error) {
 		_requestId = 0;
 		if (!_filled) {
-			showError(error);
+			// What was downloaded stays on the screen.
+			if (!_onDisk) {
+				showError(error);
+			}
 		} else if (error == Error::NoPlaylist) {
 			// It was there and is not: deleted, here or by its owner.
 			_closeRequests.fire({});
@@ -313,6 +348,8 @@ void Page::load() {
 	}, [&](const HistoryPage &) {
 		_query = Music::HistoryQuery();
 		loadList();
+	}, [&](const DownloadsPage &) {
+		fillDownloads();
 	}, [&](const ChartPage &data) {
 		_query = Music::ChartQuery{ data.chart };
 		loadList();
@@ -393,6 +430,7 @@ void Page::startOver() {
 	_music->cancel(base::take(_moreRequestId));
 	_moreFailed = false;
 	_paged = false;
+	_onDisk = false;
 	_nextOffset = QString();
 	_tracks = nullptr;
 	_menu = nullptr;
@@ -405,8 +443,36 @@ void Page::showLoading() {
 	resizeToWidth(width());
 }
 
+bool Page::showDownloaded() {
+	auto &downloads = _music->downloads();
+	const auto album = std::get_if<AlbumPage>(&_id);
+	const auto playlist = std::get_if<PlaylistPage>(&_id);
+	const auto list = album
+		? downloads.list(Music::Kind::Album, album->id)
+		: playlist
+		? downloads.list(Music::Kind::Playlist, playlist->playlist.id)
+		: nullptr;
+	auto tracks = list ? downloads.tracks(*list) : std::vector<Track>();
+	if (tracks.empty()) {
+		return false;
+	}
+	_fromDisk = true;
+	v::match(list->what, [&](const Album &album) {
+		fillAlbum({ album, std::move(tracks) });
+	}, [&](const Playlist &playlist) {
+		const auto count = int(tracks.size());
+		fillPlaylist({ playlist, count, std::move(tracks) });
+	});
+	_fromDisk = false;
+	_onDisk = true;
+	return true;
+}
+
 void Page::showError(Error error) {
 	startOver();
+	if (v::is<LibraryPage>(_id)) {
+		addLibraryRows();
+	}
 	AddMessage(
 		this,
 		LoadErrorText(error),
@@ -419,7 +485,7 @@ void Page::showError(Error error) {
 }
 
 void Page::finish() {
-	_filled = true;
+	_filled = !_fromDisk;
 	add(object_ptr<Ui::FixedHeightWidget>(
 		this,
 		st::plumaMusicBottomSkip));
@@ -566,9 +632,9 @@ void Page::fillHome(const std::vector<HomeSection> &sections) {
 	finish();
 }
 
-void Page::fillLibrary(Items items) {
-	startOver();
+void Page::addLibraryRows() {
 	const auto controller = _controller;
+	add(object_ptr<Ui::FixedHeightWidget>(this, st::plumaMusicLibraryTop));
 	const auto row = [&](Filter filter, const style::icon &icon) {
 		AddIconRow(
 			this,
@@ -589,6 +655,90 @@ void Page::fillLibrary(Items items) {
 	)->setClickedCallback([=] {
 		Open(controller, HistoryPage());
 	});
+	AddIconRow(
+		this,
+		tr::lng_pluma_music_downloads(),
+		st::plumaMusicLibraryDownloads
+	)->setClickedCallback([=] {
+		Open(controller, DownloadsPage());
+	});
+}
+
+void Page::fillDownloads() {
+	startOver();
+	auto &downloads = _music->downloads();
+	const auto controller = _controller;
+	auto tracks = downloads.tracks();
+	auto unfinished = downloads.unfinished();
+	if (tracks.empty() && unfinished.empty()) {
+		AddMessage(
+			this,
+			tr::lng_pluma_music_no_downloads(tr::now),
+			tr::lng_pluma_music_no_downloads_text(tr::now));
+		finish();
+		return;
+	}
+	add(
+		object_ptr<Ui::FlatLabel>(
+			this,
+			(tr::lng_pluma_music_on_device(tr::now)
+				+ u" \u00B7 "_q
+				+ Ui::FormatSizeText(downloads.size())),
+			st::plumaMusicDownloadsSize),
+		st::plumaMusicHeaderPadding);
+	if (!tracks.empty()) {
+		addPlayButtons();
+	}
+	if (!unfinished.empty()) {
+		AddShelfTitle(this, tr::lng_pluma_music_downloading());
+		addTracks(
+			std::move(unfinished),
+			QString(),
+			false,
+			true,
+			std::nullopt,
+			std::nullopt);
+	}
+	auto albums = std::vector<Album>();
+	auto playlists = std::vector<Playlist>();
+	for (const auto &list : downloads.lists()) {
+		v::match(list.what, [&](const Album &album) {
+			albums.push_back(album);
+		}, [&](const Playlist &playlist) {
+			playlists.push_back(playlist);
+		});
+	}
+	if (!playlists.empty()) {
+		AddShelfTitle(this, tr::lng_pluma_music_playlists());
+		addShelf(playlists, {});
+	}
+	if (!albums.empty()) {
+		AddShelfTitle(this, tr::lng_pluma_music_albums());
+		addShelf({}, albums);
+	}
+	if (!tracks.empty()) {
+		AddShelfTitle(this, tr::lng_pluma_music_tracks());
+		addTracks(
+			std::move(tracks),
+			QString(),
+			false,
+			true,
+			std::nullopt,
+			std::nullopt);
+	}
+	const auto remove = AddIconRow(
+		this,
+		tr::lng_pluma_music_remove_downloads(),
+		st::menuIconDeleteAttention);
+	remove->setClickedCallback([=] {
+		ShowRemoveDownloads(controller);
+	});
+	finish();
+}
+
+void Page::fillLibrary(Items items) {
+	startOver();
+	addLibraryRows();
 	if (items.empty()) {
 		AddMessage(
 			this,
@@ -660,6 +810,7 @@ void Page::fillAlbum(AlbumFull full) {
 	const auto album = full.album;
 	const auto controller = _controller;
 	const auto music = _music;
+	const auto download = full.tracks;
 	addHeader({
 		.cover = MakeCover(album),
 		.caption = JoinFacts({
@@ -677,6 +828,9 @@ void Page::fillAlbum(AlbumFull full) {
 		.toggleSaved = [=] { ToggleSaved(controller, album); },
 		.fillMenu = [=, tracks = full.tracks](
 				const Ui::Menu::MenuCallback &add) {
+			add(tr::lng_context_forward_msg(tr::now), [=] {
+				ShowShare(controller->uiShow(), album);
+			}, &st::plumaMusicMenuForward);
 			auto ids = tracks
 				| ranges::views::transform(&Track::id)
 				| ranges::to_vector;
@@ -686,6 +840,8 @@ void Page::fillAlbum(AlbumFull full) {
 				}, &st::plumaMusicMenuPlaylist);
 			}
 		},
+		.download = DownloadedList{ album },
+		.downloadTracks = download,
 	});
 	addTracks(
 		std::move(full.tracks),
@@ -752,10 +908,21 @@ void Page::fillPlaylist(PlaylistFull full) {
 			: tr::lng_pluma_music_playlist(tr::now),
 		.title = playlist.title,
 		.about = playlist.about,
+		.playable = !full.tracks.empty(),
+	};
+	if (int(full.tracks.size()) >= full.count) {
+		header.download = DownloadedList{ playlist };
+		header.downloadTracks = full.tracks;
+	}
+	const auto forward = [=](const Ui::Menu::MenuCallback &add) {
+		add(tr::lng_context_forward_msg(tr::now), [=] {
+			ShowShare(controller->uiShow(), playlist);
+		}, &st::plumaMusicMenuForward);
 	};
 	if (playlist.mine) {
 		// The own one is always in the library: only deleting takes it out.
 		header.fillMenu = [=](const Ui::Menu::MenuCallback &add) {
+			forward(add);
 			add(tr::lng_pluma_music_edit_playlist(tr::now), [=] {
 				ShowEditPlaylist(controller, playlist);
 			}, &st::menuIconEdit);
@@ -780,6 +947,7 @@ void Page::fillPlaylist(PlaylistFull full) {
 			return music->saved(Music::Kind::Playlist, playlist.id);
 		};
 		header.toggleSaved = [=] { ToggleSaved(controller, playlist); };
+		header.fillMenu = forward;
 	}
 	addHeader(std::move(header));
 	if (full.tracks.empty()) {
@@ -1156,6 +1324,9 @@ void Page::addHeader(HeaderDescriptor descriptor) {
 			_tracks->playAll(true);
 		}
 	});
+	const auto playable = descriptor.playable;
+	play->setVisible(playable);
+	shuffle->setVisible(playable);
 	auto icons = std::vector<not_null<Ui::IconButton*>>();
 	if (const auto saved = descriptor.saved) {
 		const auto heart = Ui::CreateChild<Ui::IconButton>(
@@ -1174,6 +1345,16 @@ void Page::addHeader(HeaderDescriptor descriptor) {
 				: tr::lng_pluma_music_add_to_library(tr::now));
 		}, heart->lifetime());
 		icons.push_back(heart);
+	}
+	if (descriptor.download && !descriptor.downloadTracks.empty()) {
+		const auto button = Ui::CreateChild<Ui::IconButton>(
+			buttons,
+			st::plumaMusicHeaderIcon);
+		addDownloadButton(
+			button,
+			*descriptor.download,
+			descriptor.downloadTracks);
+		icons.push_back(button);
 	}
 	if (const auto fill = descriptor.fillMenu) {
 		const auto menu = Ui::CreateChild<Ui::IconButton>(
@@ -1222,8 +1403,10 @@ void Page::addHeader(HeaderDescriptor descriptor) {
 			left += widget->width() + skip;
 			bottom = std::max(bottom, top + widget->height());
 		};
-		place(play);
-		place(shuffle);
+		if (playable) {
+			place(play);
+			place(shuffle);
+		}
 		for (const auto &icon : icons) {
 			place(icon);
 		}
@@ -1249,6 +1432,92 @@ void Page::addHeader(HeaderDescriptor descriptor) {
 		icon->show();
 	}
 	side->show();
+}
+
+void Page::addDownloadButton(
+		not_null<Ui::IconButton*> button,
+		DownloadedList list,
+		std::vector<Track> tracks) {
+	using Status = DownloadState::Status;
+	const auto downloads = &_music->downloads();
+	const auto count = [=](auto &&check) {
+		return int(ranges::count_if(tracks, [&](const Track &track) {
+			return check(downloads->state(track.id).status);
+		}));
+	};
+	const auto total = int(ranges::count_if(tracks, [&](const Track &track) {
+		return !_music->player().gone(track);
+	}));
+	const auto done = [=] {
+		return total > 0 && count([](Status status) {
+			return (status == Status::Done);
+		}) >= total;
+	};
+	const auto active = [=] {
+		return count([](Status status) {
+			return (status == Status::Queued) || (status == Status::Loading);
+		}) > 0;
+	};
+	const auto loading = button->lifetime().make_state<
+		Ui::InfiniteRadialAnimation>(
+			[=] { button->update(); },
+			st::plumaMusicHeaderLoading);
+	button->paintRequest() | rpl::on_next([=] {
+		if (loading->animating()) {
+			auto p = QPainter(button);
+			const auto size = st::plumaMusicHeaderLoading.size;
+			loading->draw(
+				p,
+				QPoint(
+					(button->width() - size.width()) / 2,
+					(button->height() - size.height()) / 2),
+				button->width());
+		}
+	}, button->lifetime());
+	rpl::single(rpl::empty) | rpl::then(
+		downloads->changes()
+	) | rpl::on_next([=] {
+		const auto now = done();
+		const auto working = !now && active();
+		if (working && !loading->animating()) {
+			loading->start();
+		} else if (!working && loading->animating()) {
+			loading->stop(anim::type::instant);
+		}
+		button->setIconOverride(
+			(working
+				? &st::plumaMusicNoIcon
+				: now
+				? &st::plumaMusicHeaderDownloaded
+				: &st::plumaMusicHeaderDownload),
+			(working
+				? &st::plumaMusicNoIcon
+				: now
+				? &st::plumaMusicHeaderDownloaded
+				: &st::plumaMusicHeaderDownloadOver));
+		button->setAccessibleName(now
+			? tr::lng_pluma_music_remove_download(tr::now)
+			: working
+			? tr::lng_context_cancel_download(tr::now)
+			: tr::lng_pluma_music_download(tr::now));
+	}, button->lifetime());
+	button->setClickedCallback([=] {
+		if (!done() && !active()) {
+			downloads->add(list, tracks);
+			_controller->showToast(tr::lng_pluma_music_downloading(tr::now));
+			return;
+		}
+		const auto finished = done();
+		auto known = list;
+		known.tracks = tracks
+			| ranges::views::transform(&Track::id)
+			| ranges::to_vector;
+		downloads->remove(known);
+		if (finished) {
+			_controller->showToast(
+				tr::lng_pluma_music_download_removed(tr::now));
+		}
+	});
 }
 
 } // namespace PlumaMusic

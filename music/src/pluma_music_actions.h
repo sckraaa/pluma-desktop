@@ -34,10 +34,21 @@ void ToggleSaved(
 	not_null<Window::SessionController*> controller,
 	const Playlist &playlist);
 
+// The menu of a message forwards it by itself.
+enum class TrackPlace {
+	Section,
+	Message,
+};
 void AddTrackActions(
 	not_null<Window::SessionController*> controller,
 	const Track &track,
-	const Ui::Menu::MenuCallback &add);
+	const Ui::Menu::MenuCallback &add,
+	TrackPlace place = TrackPlace::Section);
+
+// Downloads a track, stops that or deletes what was downloaded.
+void ToggleDownloaded(
+	not_null<Window::SessionController*> controller,
+	const Track &track);
 
 void PlayAlbum(
 	not_null<Window::SessionController*> controller,
@@ -61,5 +72,6 @@ void ShowDeletePlaylist(
 	const Playlist &playlist,
 	Fn<void()> done);
 void ShowClearHistory(not_null<Window::SessionController*> controller);
+void ShowRemoveDownloads(not_null<Window::SessionController*> controller);
 
 } // namespace PlumaMusic

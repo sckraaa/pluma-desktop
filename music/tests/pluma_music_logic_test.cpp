@@ -103,6 +103,50 @@ void TestInsert() {
 	CHECK((Forward(order) == Keys{ 9, 1 }));
 }
 
+void TestUpcoming() {
+	auto order = PlayOrder([](int bound) { return bound - 1; });
+	order.reset({ 1, 2, 3, 4, 5 }, 2);
+	CHECK((order.upcoming() == Keys{ 3, 4, 5 }));
+
+	// What the person moves in the queue plays in that place.
+	CHECK(order.move(5, 3));
+	CHECK((order.upcoming() == Keys{ 5, 3, 4 }));
+	CHECK((order.listed() == Keys{ 1, 2, 5, 3, 4 }));
+	CHECK(order.move(5, std::nullopt));
+	CHECK((order.upcoming() == Keys{ 3, 4, 5 }));
+	CHECK(order.move(3, 5));
+	CHECK((order.upcoming() == Keys{ 4, 3, 5 }));
+
+	// Not what played already, nor before the current one.
+	CHECK(!order.move(1, 5));
+	CHECK(!order.move(5, 1));
+	CHECK(!order.move(5, 2));
+	CHECK(!order.move(9, 5));
+
+	order.remove(3);
+	CHECK((order.upcoming() == Keys{ 4, 5 }));
+	CHECK((order.listed() == Keys{ 1, 2, 4, 5 }));
+
+	order.setMode(PlayOrder::Mode::Reverse);
+	CHECK((order.upcoming() == Keys{ 1 }));
+	order.setCurrent(5);
+	CHECK((order.upcoming() == Keys{ 4, 2, 1 }));
+	CHECK(order.move(1, 4));
+	CHECK((order.upcoming() == Keys{ 1, 4, 2 }));
+	CHECK((order.listed() == Keys{ 2, 4, 1, 5 }));
+
+	// The shuffled order is moved, the queue under it stays as listed.
+	order.setMode(PlayOrder::Mode::Shuffle);
+	const auto shuffled = order.upcoming();
+	CHECK(shuffled.size() == 3);
+	CHECK(order.move(shuffled[2], shuffled[0]));
+	CHECK((order.upcoming() == Keys{ shuffled[2], shuffled[0], shuffled[1] }));
+	CHECK((order.listed() == Keys{ 2, 4, 1, 5 }));
+
+	order.reset({}, std::nullopt);
+	CHECK(order.upcoming().empty());
+}
+
 void TestReport() {
 	using State = PlaybackReport::State;
 	using Said = PlaybackReport::Said;
@@ -166,6 +210,9 @@ void TestPalette() {
 	}
 	CHECK(PaletteBySeed(42).from == PaletteBySeed(42).from);
 	CHECK(PaletteBySeed(-5).from != 0);
+	for (const auto &palette : kOrderedPalette) {
+		CHECK(PaletteAfter(palette).from != palette.from);
+	}
 }
 
 } // namespace
@@ -174,6 +221,7 @@ int main() {
 	TestOrder();
 	TestShuffle();
 	TestInsert();
+	TestUpcoming();
 	TestReport();
 	TestPalette();
 	if (Failures) {

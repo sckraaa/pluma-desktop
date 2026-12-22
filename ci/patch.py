@@ -11138,9 +11138,9 @@ def music_edited():
 #   connection not inited (mtproto_dcenter.h 64), so each run of the app says its
 #   params anew. pluma_music goes in there, with PlumaMusic::kCapability of the
 #   catalog; 0, a build that cannot show the section's media, says nothing.
-# - The section's media are matched where every media of a message must be:
-#   until their views come (task 150) such a message is one this version does
-#   not support, in a chat, in the list of chats and in an export.
+# - The section's media are matched where every media of a message must be: in
+#   a chat it is PlumaMusic::MessageMedia of the catalog (task 150). An export
+#   of a chat has no kind for it and names it as media it does not support.
 # - Nothing is asked for again after an update: tdesktop keeps no messages
 #   between runs. What it stores for an account is the list lsk* of
 #   storage/storage_account.cpp (77-111), with drafts, stickers and settings
@@ -11159,21 +11159,29 @@ EXPORT_TYPES = SOURCES + "/export/data/export_data_types.cpp"
 MUSIC_MEDIA = ("messageMediaPlumaTrack", "messageMediaPlumaAlbum", "messageMediaPlumaPlaylist")
 
 
+def _before(line, added):
+    """An edit that puts added before a line of upstream."""
+    return line, added + line
+
+
 def _music_media(capture, result, body):
     """The handlers of the section's media in a match, after the one of the
-    unsupported media: they do the same."""
-    return "".join(f"\t}}, [{capture}](const MTPD{name} &){result} {{ // pluma\n{body}" for name in MUSIC_MEDIA)
+    unsupported media."""
+    return "".join(f"\t}}, [{capture}](const MTPD{name} &{'data' if 'data' in body else ''}){result} {{ // pluma\n{body}"
+                   for name in MUSIC_MEDIA)
 
 
 MUSIC_SCHEMA_EDITS = (
     (HISTORY_ITEM_HELPERS,
      "\t}, [](const MTPDmessageMediaUnsupported &) {\n\t\treturn Result::Unsupported;\n",
      "\t}, [](const MTPDmessageMediaUnsupported &) {\n\t\treturn Result::Unsupported;\n"
-     + _music_media("", "", "\t\treturn Result::Unsupported;\n")),
+     + _music_media("", "", "\t\treturn Result::Good;\n")),
+    (HISTORY_ITEM, *_before('#include "platform/platform_notifications_manager.h"\n',
+                            '#include "pluma_music/pluma_music_media.h" // pluma\n')),
     (HISTORY_ITEM,
      "\t}, [](const MTPDmessageMediaUnsupported &) -> Result {\n\t\treturn nullptr;\n",
      "\t}, [](const MTPDmessageMediaUnsupported &) -> Result {\n\t\treturn nullptr;\n"
-     + _music_media("", " -> Result", "\t\treturn nullptr;\n")),
+     + _music_media("&", " -> Result", "\t\treturn PlumaMusic::MessageMedia::Create(item, data);\n")),
     (EXPORT_TYPES,
      "\t}, [&](const MTPDmessageMediaUnsupported &data) {\n\t\tresult.content = UnsupportedMedia();\n",
      "\t}, [&](const MTPDmessageMediaUnsupported &data) {\n\t\tresult.content = UnsupportedMedia();\n"
@@ -11272,7 +11280,7 @@ def music_schema_edited():
 
 
 # --- The Music section in the app -------------------------------------------------
-# Tasks 144-148 of the server repository (ADR 0077, sections 10 and 11). The code
+# Tasks 144-155 of the server repository (ADR 0077, sections 6-11). The code
 # of the section is music/src; what follows are the places of the app that reach
 # it, one line or a few each:
 # - the session owns the section's data (Session::plumaMusic), cleared with the
@@ -11285,7 +11293,16 @@ def music_schema_edited():
 #   Telegram's music aside and never saves the file when its bytes stop coming;
 # - the reference of its document is got anew by plumaMusic.getTrackFile;
 # - the entry is where News stands in the main menu, and over the folders strip;
-#   the section takes the place of the chats list by the way News does.
+#   the section takes the place of the chats list by the way News does;
+# - a message with a track plays as a song of its chat: the playlist of the app
+#   asks the section for its file when its turn comes, and goes on from it while
+#   the server prepares it. The shared music shows it in a row of its own;
+# - what is sent goes by messages.sendMedia as a location does (SendSimpleMedia),
+#   and a forwarded track gets the window with the line of its timecode, which is
+#   video_timestamp of messages.forwardMessages;
+# - what a person listens to is read where "online" is: the title of a chat, the
+#   list of chats and the pills of a profile. Its privacy is a key of its own;
+# - the downloaded music is a folder beside the cache of the account.
 MUSIC_ICONS = MUSIC / "icons"
 MUSIC_ICONS_TREE = f"{ICONS}/{MUSIC_FOLDER}"
 MUSIC_PLAYER = SOURCES + "/media/player/media_player_instance.cpp"
@@ -11297,15 +11314,36 @@ MUSIC_API_WRAP = SOURCES + "/apiwrap.cpp"
 MUSIC_API_UPDATES = SOURCES + "/api/api_updates.cpp"
 MUSIC_DATA_SESSION = SOURCES + "/data/data_session.cpp"
 MUSIC_FILTERS_MENU = SOURCES + "/window/window_filters_menu.cpp"
+MUSIC_PLAYER_WIDGET_H = SOURCES + "/media/player/media_player_widget.h"
+MUSIC_USER_PRIVACY = SOURCES + "/api/api_user_privacy.cpp"
+MUSIC_USER_PRIVACY_H = SOURCES + "/api/api_user_privacy.h"
+MUSIC_PRIVACY_SETTINGS = SOURCES + "/settings/sections/settings_privacy_security.cpp"
+MUSIC_TOP_BAR = SOURCES + "/history/view/history_view_top_bar_widget.cpp"
+MUSIC_TOP_BAR_H = SOURCES + "/history/view/history_view_top_bar_widget.h"
+MUSIC_DIALOGS_LAYOUT = SOURCES + "/dialogs/ui/dialogs_layout.cpp"
+MUSIC_PILLS = SOURCES + "/info/profile/info_profile_pills.cpp"
+MUSIC_PILLS_H = SOURCES + "/info/profile/info_profile_pills.h"
+MUSIC_LOCAL_STORAGE = SOURCES + "/settings/sections/settings_local_storage.cpp"
+MUSIC_STORAGE_ACCOUNT = SOURCES + "/storage/storage_account.cpp"
+MUSIC_STORAGE_ACCOUNT_H = SOURCES + "/storage/storage_account.h"
+MUSIC_API_SENDING = SOURCES + "/api/api_sending.cpp"
+MUSIC_API_SENDING_H = SOURCES + "/api/api_sending.h"
+MUSIC_SHARE_BOX = SOURCES + "/boxes/share_box.cpp"
+MUSIC_PEER_MENU = SOURCES + "/window/window_peer_menu.cpp"
+MUSIC_ATTACH_MENU = SOURCES + "/inline_bots/bot_attach_web_view.cpp"
+MUSIC_PLAYER_PANEL = SOURCES + "/media/player/media_player_panel.cpp"
+MUSIC_SHARED_MEDIA = SOURCES + "/info/media/info_media_provider.cpp"
+MUSIC_CONTEXT_MENU = SOURCES + "/history/view/history_view_context_menu.cpp"
+MUSIC_HISTORY_INNER = SOURCES + "/history/history_inner_widget.cpp"
 MUSIC_FILTERS_MENU_H = SOURCES + "/window/window_filters_menu.h"
 MUSIC_PLAYER_INCLUDE = '#include "pluma_music/pluma_music_player.h" // pluma\n'
+MUSIC_LISTENING_INCLUDE = '#include "pluma_music/pluma_music_listening.h" // pluma\n'
+MUSIC_STYLE_INCLUDE = '#include "styles/style_pluma_music.h" // pluma\n'
+MUSIC_SHARE_INCLUDE = '#include "pluma_music/pluma_music_share.h" // pluma\n'
+MUSIC_ATTACH_INCLUDE = '#include "pluma_music/pluma_music_attach.h" // pluma\n'
+MUSIC_CHAT_INCLUDE = '#include "pluma_music/pluma_music_chat.h" // pluma\n'
 MUSIC_SECTION_INCLUDE = '#include "pluma_music/pluma_music_section.h" // pluma\n'
 MUSIC_SESSION_INCLUDE = '#include "pluma_music/pluma_music_session.h" // pluma\n'
-
-
-def _before(line, added):
-    """An edit that puts added before a line of upstream."""
-    return line, added + line
 
 
 MUSIC_SECTION_EDITS = (
@@ -11327,26 +11365,32 @@ MUSIC_SECTION_EDITS = (
      '#include "data/data_saved_music.h"\n' + MUSIC_SESSION_INCLUDE),
     (MUSIC_DATA_SESSION, "\t_savedMusic->clear();\n",
      "\t_savedMusic->clear();\n\t_session->plumaMusic().clear(); // pluma\n"),
-    (MUSIC_API_UPDATES, *_before('#include "main/main_session.h"\n', MUSIC_SESSION_INCLUDE)),
+    (MUSIC_API_UPDATES, *_before('#include "main/main_session.h"\n', MUSIC_LISTENING_INCLUDE + MUSIC_SESSION_INCLUDE)),
     (MUSIC_API_UPDATES, *_before(
         "\tcase mtpc_updateSavedRingtones: {\n",
         "\t// pluma: the library of the Music section changed on another device.\n"
         "\tcase mtpc_updatePlumaMusicLibrary: {\n"
         "\t\tsession().plumaMusic().applyLibraryUpdate();\n"
+        "\t} break;\n\n"
+        "\t// pluma: what a person listens to.\n"
+        "\tcase mtpc_updatePlumaUserListening: {\n"
+        "\t\tsession().plumaMusic().listening().apply(\n"
+        "\t\t\tupdate.c_updatePlumaUserListening().vlistening());\n"
         "\t} break;\n\n")),
     # The document of a track.
     (MUSIC_API_WRAP, *_before('#include "main/main_session.h"\n', MUSIC_PLAYER_INCLUDE)),
     (MUSIC_API_WRAP, *_before(
         "\t\t\tif (const auto iv = item->Get<HistoryMessageMediaForInstantView>()) {\n",
         "\t\t\t// pluma: a track of the Music section.\n"
-        "\t\t\tif (const auto player = PlumaMusic::Player::Of(item)) {\n"
+        "\t\t\tif (const auto player = PlumaMusic::Player::Playing(item)) {\n"
         "\t\t\t\tplayer->refreshFileReference(item, std::move(handler));\n"
         "\t\t\t\treturn;\n\t\t\t}\n")),
     # The player.
     (MUSIC_PLAYER_H, *_before(
         "\tvoid playPause(\n\t\tconst AudioMsgId &audioId,\n",
         "\t// pluma: from a place that is stronger than the one remembered.\n"
-        "\tvoid playFrom(const AudioMsgId &audioId, crl::time position);\n")),
+        "\tvoid playFrom(\n\t\tconst AudioMsgId &audioId,\n\t\tcrl::time position,\n"
+        "\t\tstd::optional<PlaylistContext> context = {});\n")),
     (MUSIC_PLAYER_H, "\tAudioMsgId _pendingContextFor;\n",
      "\tAudioMsgId _pendingContextFor;\n\tstd::optional<crl::time> _playFrom; // pluma\n"),
     (MUSIC_PLAYER, *_before('#include "storage/storage_account.h"\n', MUSIC_PLAYER_INCLUDE)),
@@ -11368,35 +11412,347 @@ MUSIC_SECTION_EDITS = (
     (MUSIC_PLAYER, *_before(
         "void Instance::playPause(\n\t\tconst AudioMsgId &audioId,\n",
         "// pluma: the Music section.\n"
-        "void Instance::playFrom(const AudioMsgId &audioId, crl::time position) {\n"
+        "void Instance::playFrom(\n\t\tconst AudioMsgId &audioId,\n\t\tcrl::time position,\n"
+        "\t\tstd::optional<PlaylistContext> context) {\n"
         "\t_playFrom = std::max(position, crl::time(0));\n"
-        "\tplay(audioId);\n"
+        "\tplay(audioId, context);\n"
         "\t_playFrom = std::nullopt;\n"
         "}\n\n")),
     (MUSIC_PLAYER, "\tdata->streamed->instance.play(streamingOptions(audioId));\n",
      "\tdata->streamed->instance.play(streamingOptions(\n"
      "\t\taudioId,\n\t\t_playFrom.value_or(-1))); // pluma\n"),
     (MUSIC_PLAYER, "\tif (error == Streaming::Error::NotStreamable\n",
-     "\tif (const auto player = PlumaMusic::Player::Of(data->streamed->id)) {\n"
+     "\tif (const auto player = PlumaMusic::Player::Playing(data->streamed->id)) {\n"
      "\t\t// pluma: the queue goes on with a new document of the track.\n"
      "\t\tplayer->streamFailed(contextId);\n"
      "\t} else if (error == Streaming::Error::NotStreamable\n"),
     (MUSIC_LISTEN_TRACKER, *_before('#include "main/main_session.h"\n', MUSIC_PLAYER_INCLUDE)),
     (MUSIC_LISTEN_TRACKER, "\tif (!document || !document->isSong()) {\n",
      "\tif (!document\n\t\t|| !document->isSong()\n"
-     "\t\t|| PlumaMusic::Player::Of(state.id)) { // pluma: it reports itself\n"),
+     "\t\t|| PlumaMusic::Player::Playing(state.id)) { // pluma: it reports itself\n"),
     # A press on the name of the track opens the section.
-    (MUSIC_PLAYER_WIDGET, *_before('#include "main/main_session.h"\n', MUSIC_PLAYER_INCLUDE)),
+    (MUSIC_PLAYER_WIDGET, *_before('#include "main/main_session.h"\n', MUSIC_PLAYER_INCLUDE + MUSIC_SHARE_INCLUDE)),
     (MUSIC_PLAYER_WIDGET,
      "\t\t&& (document->session().uniqueId()\n\t\t\t!= _controller->session().uniqueId());\n",
      "\t\t&& ((document->session().uniqueId()\n\t\t\t!= _controller->session().uniqueId())\n"
-     "\t\t\t|| PlumaMusic::Player::Of(current)); // pluma: opens the section\n"),
+     "\t\t\t|| PlumaMusic::Player::Playing(current)); // pluma: opens the player\n"),
     (MUSIC_MAIN_WIDGET, *_before('#include "main/main_session.h"\n', MUSIC_SECTION_INCLUDE)),
     (MUSIC_MAIN_WIDGET,
      "\t\t\t\tnot_null<const HistoryItem*> item) {\n\t\t\tconst auto peer = item->history()->peer;\n",
      "\t\t\t\tnot_null<const HistoryItem*> item) {\n"
      "\t\t\tif (PlumaMusic::ShowForTrack(_controller, item)) { // pluma\n\t\t\t\treturn;\n\t\t\t}\n"
      "\t\t\tconst auto peer = item->history()->peer;\n"),
+    # The music of a chat (task 150): a message with a track plays as a song of it.
+    (MUSIC_PLAYER,
+     "\tconst auto jumpByItem = [&](not_null<HistoryItem*> item) {\n"
+     "\t\tif (const auto media = item->media()) {\n",
+     "\tconst auto jumpByItem = [&](not_null<HistoryItem*> item) {\n"
+     "\t\t// pluma: a track of the Music section, whose file is asked for now.\n"
+     "\t\tif (PlumaMusic::Player::PlayMessage(item, PlaylistContext{\n"
+     "\t\t\tdata->topicRootId,\n\t\t\tdata->monoforumPeerId,\n"
+     "\t\t}, delta)) {\n\t\t\treturn true;\n\t\t}\n"
+     "\t\tif (const auto media = item->media()) {\n"),
+    (MUSIC_PLAYER,
+     "\tconst auto newIndex = *data->playlistIndex\n"
+     "\t\t+ (order(data) == OrderMode::Reverse ? -delta : delta);\n",
+     "\t// pluma: while a track is prepared the chat goes on from it.\n"
+     "\tconst auto awaited = PlumaMusic::Player::Awaited(data->history);\n"
+     "\tconst auto awaitedIndex = (awaited && data->playlistSlice)\n"
+     "\t\t? data->playlistSlice->indexOf(awaited)\n"
+     "\t\t: std::nullopt;\n"
+     "\tconst auto newIndex = awaitedIndex.value_or(*data->playlistIndex)\n"
+     "\t\t+ (order(data) == OrderMode::Reverse ? -delta : delta);\n"),
+    (MUSIC_PLAYER_PANEL, *_before('#include "styles/style_overview.h"\n', MUSIC_CHAT_INCLUDE)),
+    (MUSIC_PLAYER_PANEL,
+     "\t\tif (!document\n\t\t\t|| !document->isSharedMediaMusic()\n",
+     "\t\tconst auto section = PlumaMusic::IsTrackMessage(item); // pluma\n"
+     "\t\tif ((!section && (!document || !document->isSharedMediaMusic()))\n"),
+    (MUSIC_SHARED_MEDIA, *_before('#include "styles/style_chat_helpers.h"\n', MUSIC_CHAT_INCLUDE)),
+    (MUSIC_SHARED_MEDIA,
+     "\tcase Type::MusicFile:\n\t\tif (const auto file = getFile()) {\n",
+     "\tcase Type::MusicFile:\n"
+     "\t\tif (auto track = PlumaMusic::CreateSharedTrack(delegate, item)) { // pluma\n"
+     "\t\t\treturn track;\n\t\t}\n"
+     "\t\tif (const auto file = getFile()) {\n"),
+    (HISTORY_ITEM,
+     "\t} else if (media && media->poll()) {\n\t\treturn ChatRestriction::SendPolls;\n",
+     "\t} else if (media && media->poll()) {\n\t\treturn ChatRestriction::SendPolls;\n"
+     "\t} else if (PlumaMusic::MessageMedia::Of(this)) { // pluma\n"
+     "\t\treturn ChatRestriction::SendMusic;\n"),
+    (MUSIC_CONTEXT_MENU, *_before('#include "main/main_session.h"\n', MUSIC_CHAT_INCLUDE)),
+    (MUSIC_CONTEXT_MENU,
+     "\tFillContextMenuItems(result, list, request, hasPollOption);\n",
+     "\tFillContextMenuItems(result, list, request, hasPollOption);\n"
+     "\tPlumaMusic::AddMessageActions(result.get(), list->controller(), item); // pluma\n"),
+    (MUSIC_HISTORY_INNER, *_before('#include "main/main_session.h"\n', MUSIC_CHAT_INCLUDE)),
+    (MUSIC_HISTORY_INNER,
+     "\t\t\t\t\t} else if (media->gift()) {\n\t\t\t\t\t\tHistoryView::AddGiftMessageAction(\n",
+     "\t\t\t\t\t} else if (PlumaMusic::IsMusicMessage(item)) { // pluma\n"
+     "\t\t\t\t\t\tPlumaMusic::AddMessageActions(_menu, controller, item);\n"
+     "\t\t\t\t\t} else if (media->gift()) {\n\t\t\t\t\t\tHistoryView::AddGiftMessageAction(\n"),
+    # What is sent (tasks 151 and 152).
+    (MUSIC_API_SENDING_H, *_before("bool SendDice(MessageToSend &message);\n",
+     "// pluma: a track, an album or a playlist of the Music section. failed gets\n"
+     "// the type of the error and says whether it told the person of it.\n"
+     "void SendPlumaMusic(\n\tSendAction action,\n\tconst MTPInputMedia &media,\n"
+     "\tFn<void()> done,\n\tFn<bool(const QString &)> failed);\n\n")),
+    (MUSIC_API_SENDING, "void SendSimpleMedia(SendAction action, MTPInputMedia inputMedia) {\n",
+     "void SendSimpleMedia(\n\t\tSendAction action,\n\t\tMTPInputMedia inputMedia,\n"
+     "\t\tFn<void()> done = nullptr, // pluma\n"
+     "\t\tFn<bool(const QString &)> failed = nullptr) {\n"),
+    (MUSIC_API_SENDING,
+     "\t\t), [=](const MTPUpdates &result, const MTP::Response &response) {\n"
+     "\t}, [=](const MTP::Error &error, const MTP::Response &response) {\n"
+     "\t\tapi->sendMessageFail(error, peer, randomId);\n",
+     "\t\t), [=](const MTPUpdates &result, const MTP::Response &response) {\n"
+     "\t\tif (done) { // pluma\n\t\t\tdone();\n\t\t}\n"
+     "\t}, [=](const MTP::Error &error, const MTP::Response &response) {\n"
+     "\t\tif (failed && failed(error.type())) { // pluma\n\t\t\treturn;\n\t\t}\n"
+     "\t\tapi->sendMessageFail(error, peer, randomId);\n"),
+    (MUSIC_API_SENDING, *_before(
+        "void SendLocation(SendAction action, float64 lat, float64 lon) {\n",
+        "void SendPlumaMusic( // pluma\n\t\tSendAction action,\n\t\tconst MTPInputMedia &media,\n"
+        "\t\tFn<void()> done,\n\t\tFn<bool(const QString &)> failed) {\n"
+        "\tSendSimpleMedia(action, media, std::move(done), std::move(failed));\n}\n\n")),
+    (MUSIC_SHARE_BOX, *_before('#include "main/main_session.h"\n', MUSIC_SHARE_INCLUDE)),
+    (MUSIC_SHARE_BOX,
+     "\t\tWindow::SessionController *controller) {\n\tconst auto history = item->history();\n",
+     "\t\tWindow::SessionController *controller) {\n"
+     "\tif (PlumaMusic::ShowForward(show, { 1, item->fullId() })) { // pluma\n\t\treturn;\n\t}\n"
+     "\tconst auto history = item->history();\n"),
+    (MUSIC_PEER_MENU, *_before('#include "main/main_session.h"\n', MUSIC_SHARE_INCLUDE)),
+    (MUSIC_PEER_MENU,
+     "\t\tstd::shared_ptr<ChatHelpers::Show> show,\n\t\tData::ForwardDraft &&draft,\n"
+     "\t\tFn<void()> &&successCallback) {\n",
+     "\t\tstd::shared_ptr<ChatHelpers::Show> show,\n\t\tData::ForwardDraft &&draft,\n"
+     "\t\tFn<void()> &&successCallback) {\n"
+     "\t// pluma: a track is forwarded with the line of its timecode.\n"
+     "\tif (const auto box = PlumaMusic::ShowForward(\n"
+     "\t\t\tshow,\n\t\t\tdraft.ids,\n\t\t\tsuccessCallback)) {\n\t\treturn box;\n\t}\n"),
+    (MUSIC_ATTACH_MENU, *_before('#include "main/main_session.h"\n', MUSIC_ATTACH_INCLUDE)),
+    (MUSIC_ATTACH_MENU,
+     "\t\t}, &st::menuIconPhoto);\n\t}\n\tconst auto fileTypes = ChatRestriction::SendVideos\n",
+     "\t\t}, &st::menuIconPhoto);\n\t}\n"
+     "\t// pluma: the Music section stands second, the music of files is behind it.\n"
+     "\tconst auto plumaMusic = PlumaMusic::CanAttach(controller, peer);\n"
+     "\tconst auto showMusicFiles = [=] {\n"
+     "\t\tconst auto box = controller->show(\n"
+     "\t\t\tBox(MusicAttachBox, controller, peer, actionFactory));\n"
+     "\t\tif (const auto strong = box.get()) {\n"
+     "\t\t\tQObject::connect(parent, &QObject::destroyed, strong, [=] {\n"
+     "\t\t\t\tstrong->closeBox();\n\t\t\t});\n\t\t}\n\t};\n"
+     "\tif (plumaMusic) {\n"
+     "\t\traw->addAction(tr::lng_pluma_music_title(tr::now), [=] {\n"
+     "\t\t\tconst auto box = controller->show(Box(\n"
+     "\t\t\t\tPlumaMusic::AttachBox,\n\t\t\t\tcontroller,\n\t\t\t\tpeer,\n"
+     "\t\t\t\tactionFactory,\n\t\t\t\tcrl::guard(parent, showMusicFiles)));\n"
+     "\t\t\tif (const auto strong = box.get()) {\n"
+     "\t\t\t\tQObject::connect(parent, &QObject::destroyed, strong, [=] {\n"
+     "\t\t\t\t\tstrong->closeBox();\n\t\t\t\t});\n\t\t\t}\n"
+     "\t\t}, &st::plumaMusicMenuIcon);\n\t}\n"
+     "\tconst auto fileTypes = ChatRestriction::SendVideos\n"),
+    (MUSIC_ATTACH_MENU, "\tif (Data::CanSend(peer, ChatRestriction::SendMusic, false)) {\n",
+     "\tif (!plumaMusic // pluma\n\t\t&& Data::CanSend(peer, ChatRestriction::SendMusic, false)) {\n"),
+    (MUSIC_ATTACH_MENU, '#include "styles/style_menu_icons.h"\n',
+     '#include "styles/style_menu_icons.h"\n#include "styles/style_pluma_music.h" // pluma\n'),
+    # The queue of a chat, as the full player shows it (task 149).
+    (MUSIC_PLAYER_H, *_before(
+        "\t[[nodiscard]] bool nextAvailable(AudioMsgId::Type type) const;\n",
+        "\t// pluma: the music of the chat after the one that plays.\n"
+        "\t[[nodiscard]] std::vector<FullMsgId> plumaUpcoming(int limit) const;\n")),
+    (MUSIC_PLAYER, *_before(
+        "bool Instance::previousAvailable(AudioMsgId::Type type) const {\n",
+        "// pluma: in the order it goes; with the shuffle nobody knows it yet.\n"
+        "std::vector<FullMsgId> Instance::plumaUpcoming(int limit) const {\n"
+        "\tauto result = std::vector<FullMsgId>();\n"
+        "\tconst auto data = &_songData;\n"
+        "\tconst auto mode = order(data);\n"
+        "\tif (!data->playlistIndex\n\t\t|| !data->playlistSlice\n"
+        "\t\t|| mode == OrderMode::Shuffle) {\n\t\treturn result;\n\t}\n"
+        "\tconst auto by = (mode == OrderMode::Reverse) ? -1 : 1;\n"
+        "\tconst auto size = int(data->playlistSlice->size());\n"
+        "\tfor (auto i = *data->playlistIndex + by\n"
+        "\t\t; i >= 0 && i < size && int(result.size()) < limit\n"
+        "\t\t; i += by) {\n\t\tresult.push_back((*data->playlistSlice)[i]);\n\t}\n"
+        "\treturn result;\n}\n\n")),
+    # "Forward" in the bar over the chats, beside the other buttons.
+    (MUSIC_PLAYER_WIDGET_H, "\tobject_ptr<Ui::IconButton> _repeatToggle;\n",
+     "\tobject_ptr<Ui::IconButton> _plumaForward; // pluma\n\tobject_ptr<Ui::IconButton> _repeatToggle;\n"),
+    (MUSIC_PLAYER_WIDGET, ", _repeatToggle(rightControls(), st::mediaPlayerRepeatButton)\n",
+     ", _plumaForward(rightControls(), st::plumaMusicBarForward) // pluma\n"
+     ", _repeatToggle(rightControls(), st::mediaPlayerRepeatButton)\n"),
+    (MUSIC_PLAYER_WIDGET,
+     "\t_repeatToggle->setAccessibleName(tr::lng_schedule_repeat_label(tr::now));\n",
+     "\t_repeatToggle->setAccessibleName(tr::lng_schedule_repeat_label(tr::now));\n"
+     "\t// pluma: a track of the Music section is sent from here too.\n"
+     "\t_plumaForward->setAccessibleName(tr::lng_context_forward_msg(tr::now));\n"
+     "\t_plumaForward->setClickedCallback([=] {\n"
+     "\t\tPlumaMusic::ShareCurrent(_controller);\n\t});\n"),
+    (MUSIC_PLAYER_WIDGET, "\t_volumeToggle->moveToRight(right, 0); right += _volumeToggle->width();\n",
+     "\t_volumeToggle->moveToRight(right, 0); right += _volumeToggle->width();\n"
+     "\tif (!_plumaForward->isHidden()) { // pluma\n"
+     "\t\t_plumaForward->moveToRight(right, 0); right += _plumaForward->width();\n\t}\n"),
+    (MUSIC_PLAYER_WIDGET, "\t_repeatToggle->setVisible(_type == AudioMsgId::Type::Song);\n",
+     "\t_plumaForward->setVisible((_type == AudioMsgId::Type::Song) // pluma\n"
+     "\t\t&& PlumaMusic::Player::Playing(instance()->current(_type)));\n"
+     "\t_repeatToggle->setVisible(_type == AudioMsgId::Type::Song);\n"),
+    (MUSIC_PLAYER_WIDGET, "\t\tresult += _repeatToggle->width()\n",
+     "\t\tif (!_plumaForward->isHidden()) { // pluma\n"
+     "\t\t\tresult += _plumaForward->width();\n\t\t}\n"
+     "\t\tresult += _repeatToggle->width()\n"),
+    (MUSIC_PLAYER_WIDGET, *_before('#include "styles/style_media_player.h"\n', MUSIC_STYLE_INCLUDE)),
+    # What people listen to (task 154).
+    (MUSIC_USER_PRIVACY_H, "\t\tSavedMusic,\n", "\t\tSavedMusic,\n\t\tPlumaListening, // pluma\n"),
+    (MUSIC_USER_PRIVACY, "\tcase Key::SavedMusic: return MTP_inputPrivacyKeySavedMusic();\n",
+     "\tcase Key::SavedMusic: return MTP_inputPrivacyKeySavedMusic();\n"
+     "\tcase Key::PlumaListening: return MTP_inputPrivacyKeyPlumaListening();\n"),
+    (MUSIC_USER_PRIVACY, "\tcase mtpc_inputPrivacyKeySavedMusic: return Key::SavedMusic;\n",
+     "\tcase mtpc_inputPrivacyKeySavedMusic: return Key::SavedMusic;\n"
+     "\tcase mtpc_privacyKeyPlumaListening:\n"
+     "\tcase mtpc_inputPrivacyKeyPlumaListening: return Key::PlumaListening;\n"),
+    (MUSIC_PRIVACY_SETTINGS, *_before('#include "main/main_session.h"\n',
+     '#include "pluma_music/pluma_music_privacy.h" // pluma\n' + MUSIC_SECTION_INCLUDE)),
+    (MUSIC_PRIVACY_SETTINGS, *_before(
+        "\tbuilder.addPrivacyButton({\n\t\t.id = u\"privacy/groups\"_q,\n",
+        "\t// pluma: what plays now, apart from the music of the profile.\n"
+        "\tif (PlumaMusic::Available(builder.session())) {\n"
+        "\t\tbuilder.addPrivacyButton({\n"
+        "\t\t\t.id = u\"privacy/listening\"_q,\n"
+        "\t\t\t.title = tr::lng_pluma_music_listening_privacy(),\n"
+        "\t\t\t.key = Key::PlumaListening,\n"
+        "\t\t\t.controllerFactory = [] {\n"
+        "\t\t\t\treturn std::make_unique<PlumaMusic::ListeningPrivacyController>();\n"
+        "\t\t\t},\n"
+        "\t\t\t.keywords = { u\"music\"_q, u\"listening\"_q },\n"
+        "\t\t});\n\t}\n\n")),
+    (MUSIC_TOP_BAR, *_before('#include "main/main_session.h"\n', MUSIC_LISTENING_INCLUDE + MUSIC_SESSION_INCLUDE)),
+    (MUSIC_TOP_BAR, "\t\t\ttitlePeerTextOnline = Data::OnlineTextActive(user, now);\n",
+     "\t\t\ttitlePeerTextOnline = Data::OnlineTextActive(user, now);\n"
+     "\t\t\t// pluma: what the person listens to stands where \"online\" does.\n"
+     "\t\t\tconst auto listening = session().plumaMusic().listening().status(user);\n"
+     "\t\t\t_plumaListening = !listening.isEmpty();\n"
+     "\t\t\tif (_plumaListening) {\n"
+     "\t\t\t\ttext = listening;\n\t\t\t\ttitlePeerTextOnline = true;\n\t\t\t}\n"),
+    (MUSIC_TOP_BAR, "\tQString text;\n\tconst auto now = base::unixtime::now();\n"
+     "\tbool titlePeerTextOnline = false;\n",
+     "\tQString text;\n\tconst auto now = base::unixtime::now();\n"
+     "\tbool titlePeerTextOnline = false;\n\t_plumaListening = false; // pluma\n"),
+    (MUSIC_TOP_BAR,
+     "\t\t\t? st::historyStatusFgActive\n\t\t\t: st::historyStatusFg);\n"
+     "\t\t_titlePeerText.drawLeftElided(\n",
+     "\t\t\t? st::historyStatusFgActive\n\t\t\t: st::historyStatusFg);\n"
+     "\t\tif (_plumaListening) { // pluma: the bars that move while music plays\n"
+     "\t\t\tconst auto skip = PlumaMusic::PaintStatusBars(p, left, top);\n"
+     "\t\t\tleft += skip;\n\t\t\tavailableWidth -= skip;\n"
+     "\t\t\t_plumaBarsTimer.callOnce(PlumaMusic::kBarsFrame);\n\t\t}\n"
+     "\t\t_titlePeerText.drawLeftElided(\n"),
+    (MUSIC_TOP_BAR, ", _onlineUpdater([=] { updateOnlineDisplay(); }) {\n",
+     ", _onlineUpdater([=] { updateOnlineDisplay(); })\n"
+     ", _plumaBarsTimer([=] { update(); }) { // pluma\n"
+     "\tcontroller->session().plumaMusic().listening().changes(\n"
+     "\t) | rpl::on_next([=](not_null<UserData*> user) {\n"
+     "\t\tif (_activeChat.key.peer() == user) {\n\t\t\tupdateOnlineDisplay();\n\t\t}\n"
+     "\t}, lifetime());\n"),
+    (MUSIC_TOP_BAR_H, "\tbase::Timer _onlineUpdater;\n",
+     "\tbase::Timer _onlineUpdater;\n\tbool _plumaListening = false; // pluma\n\tbase::Timer _plumaBarsTimer;\n"),
+    (MUSIC_DIALOGS_LAYOUT, *_before('#include "main/main_session.h"\n', MUSIC_LISTENING_INCLUDE + MUSIC_SESSION_INCLUDE)),
+    (MUSIC_DIALOGS_LAYOUT,
+     "\t\tauto badgeWidth = 0;\n\t\tif ((history || sublist) && !context.search) {\n",
+     "\t\t// pluma: the mark of a person who listens to music now.\n"
+     "\t\tconst auto plumaBars = (history && from->isUser())\n"
+     "\t\t\t? PlumaMusic::ListeningMarkWidth(from->asUser())\n\t\t\t: 0;\n"
+     "\t\trectForName.setWidth(rectForName.width() - plumaBars);\n"
+     "\t\tauto badgeWidth = 0;\n\t\tif ((history || sublist) && !context.search) {\n"),
+    (MUSIC_DIALOGS_LAYOUT,
+     "\t\tif (drawMuteIcon) {\n\t\t\tconst auto &muteIcon = ThreeStateIcon(\n"
+     "\t\t\t\tst::dialogsMuteIcon,\n\t\t\t\tcontext.active,\n\t\t\t\tcontext.selected);\n"
+     "\t\t\tconst auto nameW = std::min(\n",
+     "\t\tif (plumaBars) { // pluma\n"
+     "\t\t\tPlumaMusic::PaintListeningMark(\n\t\t\t\tp,\n"
+     "\t\t\t\tQPoint(\n"
+     "\t\t\t\t\trectForName.left()\n"
+     "\t\t\t\t\t\t+ std::min(rowName.maxWidth(), rectForName.width())\n"
+     "\t\t\t\t\t\t+ badgeWidth,\n"
+     "\t\t\t\t\trectForName.top()),\n"
+     "\t\t\t\tcontext.active);\n"
+     "\t\t\tbadgeWidth += plumaBars;\n\t\t}\n"
+     "\t\tif (drawMuteIcon) {\n\t\t\tconst auto &muteIcon = ThreeStateIcon(\n"
+     "\t\t\t\tst::dialogsMuteIcon,\n\t\t\t\tcontext.active,\n\t\t\t\tcontext.selected);\n"
+     "\t\t\tconst auto nameW = std::min(\n"),
+    # The strip in a profile stands beside the one of the profile's music.
+    (MUSIC_PILLS_H, "\tconst std::unique_ptr<MusicButton> _music;\n",
+     "\tconst std::unique_ptr<MusicButton> _music;\n"
+     "\tconst std::unique_ptr<MusicButton> _plumaListening; // pluma\n"),
+    (MUSIC_PILLS, "namespace Info::Profile {\nnamespace {\n\nconstexpr auto kFadeStart = 0.6;\n",
+     MUSIC_LISTENING_INCLUDE + MUSIC_SESSION_INCLUDE
+     + "namespace Info::Profile {\nnamespace {\n\nconstexpr auto kFadeStart = 0.6;\n"),
+    (MUSIC_PILLS, ", _music(std::make_unique<MusicButton>(parent)) {\n",
+     ", _music(std::make_unique<MusicButton>(parent))\n"
+     ", _plumaListening(std::make_unique<MusicButton>(parent)) { // pluma\n"
+     "\tPlumaMusic::SetupListeningPill(_plumaListening.get(), controller, user);\n"
+     "\trpl::duplicate(edgeColor) | rpl::on_next([=](std::optional<QColor> color) {\n"
+     "\t\t_plumaListening->setOverrideBg(color);\n\t}, _lifetime);\n"),
+    (MUSIC_PILLS,
+     "\t\t_reserve = rpl::combine(\n\t\t\tbalance->shownValue(),\n\t\t\tmusic->shownValue()\n"
+     "\t\t) | rpl::map([](bool hasBalance, bool hasMusic) {\n\t\t\treturn (hasBalance || hasMusic)\n",
+     "\t\t_reserve = rpl::combine(\n\t\t\tbalance->shownValue(),\n\t\t\tmusic->shownValue(),\n"
+     "\t\t\t_plumaListening->shownValue() // pluma\n"
+     "\t\t) | rpl::map([](bool hasBalance, bool hasMusic, bool listening) {\n"
+     "\t\t\treturn (hasBalance || hasMusic || listening)\n"),
+    (MUSIC_PILLS, "\t\tmusic->naturalWidthValue() | rpl::to_empty,\n",
+     "\t\t_plumaListening->naturalWidthValue() | rpl::to_empty, // pluma\n"
+     "\t\t_plumaListening->shownValue() | rpl::to_empty,\n"
+     "\t\tmusic->naturalWidthValue() | rpl::to_empty,\n"),
+    (MUSIC_PILLS, "\t_music->setOpacity(opacity);\n",
+     "\t_music->setOpacity(opacity);\n\t_plumaListening->setOpacity(opacity); // pluma\n"),
+    (MUSIC_PILLS, "\t\t_music->move(_music->x(), _top);\n",
+     "\t\t_music->move(_music->x(), _top);\n"
+     "\t\t_plumaListening->move(_plumaListening->x(), _top); // pluma\n"),
+    (MUSIC_PILLS,
+     "\tconst auto available = _outerWidth - rect::m::sum::h(padding);\n"
+     "\tif (available <= 0) {\n\t\treturn;\n\t}\n",
+     "\t// pluma: the track that plays now goes first; the rest shares what is left.\n"
+     "\tconst auto whole = _outerWidth - rect::m::sum::h(padding);\n"
+     "\tconst auto alone = _balance->isHidden() && _music->isHidden();\n"
+     "\tconst auto listening = _plumaListening->isHidden()\n\t\t? 0\n"
+     "\t\t: std::min(\n\t\t\t_plumaListening->naturalWidth(),\n"
+     "\t\t\talone ? whole : (whole / 2));\n"
+     "\tif (listening > 0) {\n\t\t_plumaListening->resizeToWidth(listening);\n\t}\n"
+     "\tconst auto listeningSkip = (listening > 0 && !alone)\n"
+     "\t\t? (listening + st::infoProfileTopBarPillsGap)\n\t\t: listening;\n"
+     "\tconst auto available = whole - listeningSkip;\n"
+     "\tif (available <= 0) {\n"
+     "\t\t_plumaListening->move(padding.left() + (whole - listening) / 2, _top);\n"
+     "\t\treturn;\n\t}\n"),
+    (MUSIC_PILLS,
+     "\tconst auto left = padding.left()\n\t\t+ (available - musicWidth - gap - balanceWidth) / 2;\n",
+     "\tconst auto left = padding.left()\n\t\t+ (available - musicWidth - gap - balanceWidth) / 2\n"
+     "\t\t+ listeningSkip; // pluma\n"
+     "\t_plumaListening->move(left - listeningSkip, _top);\n"),
+    # The downloaded music in the settings of the storage (task 153). It goes
+    # with the account, not with the cache.
+    (MUSIC_LOCAL_STORAGE, *_before('#include "main/main_session.h"\n',
+     MUSIC_SECTION_INCLUDE + '#include "pluma_music/pluma_music_storage.h" // pluma\n')),
+    (MUSIC_LOCAL_STORAGE,
+     "\taddAbout(tr::lng_local_storage_about());\n",
+     "\taddAbout(tr::lng_local_storage_about());\n\n"
+     "\tif (PlumaMusic::Available(&controller()->session())) { // pluma\n"
+     "\t\tconst auto musicIsland = AddIsland(container);\n"
+     "\t\tPlumaMusic::FillStorage(musicIsland, controller());\n"
+     "\t\tUi::AddSkip(musicIsland, st::localStorageIslandPadding);\n"
+     "\t\taddAbout(tr::lng_pluma_music_downloads_about());\n\t}\n"),
+    (MUSIC_STORAGE_ACCOUNT_H, "\t[[nodiscard]] QString cachePath() const;\n",
+     "\t[[nodiscard]] QString cachePath() const;\n"
+     "\t[[nodiscard]] QString plumaMusicPath() const; // pluma: the downloaded music\n"),
+    (MUSIC_STORAGE_ACCOUNT, *_before("QString Account::cachePath() const {\n",
+     "// pluma: beside the cache, so that its cleaning leaves the music alone.\n"
+     "QString Account::plumaMusicPath() const {\n"
+     "\tExpects(!_databasePath.isEmpty());\n\n"
+     "\treturn _databasePath + u\"pluma_music/\"_q;\n}\n\n")),
+    (MUSIC_STORAGE_ACCOUNT, "\t\ttemp = _tempPath,\n\t\tnames = std::move(names),\n",
+     "\t\ttemp = _tempPath,\n\t\tmusic = plumaMusicPath(), // pluma\n\t\tnames = std::move(names),\n"),
+    (MUSIC_STORAGE_ACCOUNT, "\t\tQDir(temp).removeRecursively();\n\t});\n",
+     "\t\tQDir(temp).removeRecursively();\n\t\tQDir(music).removeRecursively(); // pluma\n\t});\n"),
     # The entries.
     (MAIN_MENU, *_before('#include "main/main_session.h"\n', MUSIC_SECTION_INCLUDE)),
     (MAIN_MENU, *_before('#include "styles/style_menu_icons.h"\n', '#include "styles/style_pluma_music.h" // pluma\n')),
@@ -11481,7 +11837,8 @@ def verify_music_section(tree):
     for rel, _, new in MUSIC_SECTION_EDITS:
         if tree.read(rel).count(new) != 1:
             raise PatchError(f"{rel}: the Music section's {new.strip().splitlines()[0].strip()!r} is not there once")
-    # A song the app's player loads by itself would leave the queue out.
+    # A song the app's player loads by itself would leave the queue out: three
+    # places ask it, the fourth (plumaUpcoming) is the queue of a chat.
     player = tree.read(MUSIC_PLAYER)
     if player.count("PlumaMusic::Player::Of(data->current)") != 3:
         raise PatchError(f"{MUSIC_PLAYER}: the queue of the Music section is asked in other places than three")

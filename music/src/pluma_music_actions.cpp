@@ -8,9 +8,11 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "lang/lang_keys.h"
 #include "main/main_session.h"
+#include "pluma_music/pluma_music_downloads.h"
 #include "pluma_music/pluma_music_player.h"
 #include "pluma_music/pluma_music_rows.h"
 #include "pluma_music/pluma_music_section.h"
+#include "pluma_music/pluma_music_share.h"
 #include "ui/boxes/confirm_box.h"
 #include "ui/effects/radial_animation.h"
 #include "ui/layers/generic_box.h"
@@ -138,7 +140,8 @@ void ToggleSaved(
 void AddTrackActions(
 		not_null<Window::SessionController*> controller,
 		const Track &track,
-		const Ui::Menu::MenuCallback &add) {
+		const Ui::Menu::MenuCallback &add,
+		TrackPlace place) {
 	auto &music = controller->session().plumaMusic();
 	const auto player = &music.player();
 	if (!player->gone(track)) {
@@ -161,9 +164,31 @@ void AddTrackActions(
 			player->startRadio(track.id, track);
 		}), &st::menuIconStartStream);
 	}
+	if (place == TrackPlace::Section) {
+		add(tr::lng_context_forward_msg(tr::now), [=] {
+			ShowShare(controller->uiShow(), track);
+		}, &st::plumaMusicMenuForward);
+	}
 	add(tr::lng_pluma_music_add_to_playlist(tr::now), [=] {
 		ShowAddToPlaylist(controller, { track.id });
 	}, &st::plumaMusicMenuPlaylist);
+	{
+		using Status = DownloadState::Status;
+		const auto status = music.downloads().state(track.id).status;
+		if (status == Status::Done) {
+			add(tr::lng_pluma_music_remove_download(tr::now), [=] {
+				ToggleDownloaded(controller, track);
+			}, &st::plumaMusicMenuDownloaded);
+		} else if (!player->gone(track)) {
+			const auto start = (status == Status::None)
+				|| (status == Status::Failed);
+			add(start
+				? tr::lng_pluma_music_download(tr::now)
+				: tr::lng_context_cancel_download(tr::now), [=] {
+				ToggleDownloaded(controller, track);
+			}, start ? &st::plumaMusicMenuDownload : &st::menuIconCancel);
+		}
+	}
 	const auto saved = music.saved(Music::Kind::Track, track.id);
 	add(saved
 		? tr::lng_pluma_music_remove_from_library(tr::now)
@@ -179,6 +204,24 @@ void AddTrackActions(
 		add(tr::lng_pluma_music_open_artist(tr::now), [=] {
 			Open(controller, ArtistPage{ track.artistId });
 		}, &st::plumaMusicMenuArtist);
+	}
+}
+
+void ToggleDownloaded(
+		not_null<Window::SessionController*> controller,
+		const Track &track) {
+	using Status = DownloadState::Status;
+	auto &downloads = controller->session().plumaMusic().downloads();
+	const auto status = downloads.state(track.id).status;
+	if (status == Status::None || status == Status::Failed) {
+		downloads.add({ track });
+		controller->showToast(tr::lng_pluma_music_downloading(tr::now));
+	} else {
+		downloads.remove(track.id);
+		if (status == Status::Done) {
+			controller->showToast(
+				tr::lng_pluma_music_download_removed(tr::now));
+		}
 	}
 }
 
@@ -296,6 +339,20 @@ void ShowClearHistory(not_null<Window::SessionController*> controller) {
 		.confirmText = tr::lng_box_delete(),
 		.confirmStyle = &st::attentionBoxButton,
 		.title = tr::lng_pluma_music_clear_history(),
+	}));
+}
+
+void ShowRemoveDownloads(not_null<Window::SessionController*> controller) {
+	const auto music = &controller->session().plumaMusic();
+	controller->show(Ui::MakeConfirmBox({
+		.text = tr::lng_pluma_music_remove_downloads_text(),
+		.confirmed = [=](Fn<void()> close) {
+			music->downloads().removeAll();
+			close();
+		},
+		.confirmText = tr::lng_box_delete(),
+		.confirmStyle = &st::attentionBoxButton,
+		.title = tr::lng_pluma_music_remove_downloads(),
 	}));
 }
 

@@ -34,6 +34,8 @@ struct Track {
 	PhotoData *cover = nullptr;
 	bool explicitContent = false;
 	bool unavailable = false;
+	bool hasClip = false;
+	bool hasLyrics = false;
 };
 
 struct Album {
@@ -152,5 +154,8 @@ enum class Error {
 [[nodiscard]] QString PlayErrorText(Error error);
 [[nodiscard]] QString LoadErrorText(Error error);
 [[nodiscard]] QString ActionErrorText(Error error);
+
+// "1:12", a moment of a track.
+[[nodiscard]] QString MomentText(int seconds);
 
 } // namespace PlumaMusic

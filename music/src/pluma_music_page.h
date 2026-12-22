@@ -23,6 +23,7 @@ class SessionController;
 namespace PlumaMusic {
 
 class TrackList;
+struct DownloadedList;
 
 // The screens of the section.
 struct HomePage {
@@ -37,6 +38,8 @@ struct LibraryListPage {
 	Filter filter = Filter::Tracks;
 };
 struct HistoryPage {
+};
+struct DownloadsPage {
 };
 struct ChartPage {
 	Chart chart = Chart::Cis;
@@ -61,6 +64,7 @@ using PageId = std::variant<
 	SearchPage,
 	LibraryListPage,
 	HistoryPage,
+	DownloadsPage,
 	ChartPage,
 	AlbumPage,
 	ArtistPage,
@@ -106,7 +110,9 @@ private:
 	void finish();
 
 	void fillHome(const std::vector<HomeSection> &sections);
+	void addLibraryRows();
 	void fillLibrary(Items items);
+	void fillDownloads();
 	void fillSearch(Items items);
 	void fillAlbum(AlbumFull full);
 	void fillArtist(ArtistFull full);
@@ -116,6 +122,11 @@ private:
 	void addListRows(const Items &items);
 
 	void addHeader(HeaderDescriptor descriptor);
+	void addDownloadButton(
+		not_null<Ui::IconButton*> button,
+		DownloadedList list,
+		std::vector<Track> tracks);
+	bool showDownloaded();
 	void addPlayButtons();
 	void addShelf(
 		const std::vector<Playlist> &playlists,
@@ -144,6 +155,8 @@ private:
 	QString _nextOffset; // Of a list that is not of tracks.
 	bool _moreFailed = false;
 	bool _filled = false;
+	bool _fromDisk = false; // Being filled with what was downloaded.
+	bool _onDisk = false; // It is what is shown, until the server answers.
 	bool _paged = false; // More than the first page is shown.
 	bool _reordering = false;
 	bool _reloadAfterReordering = false;

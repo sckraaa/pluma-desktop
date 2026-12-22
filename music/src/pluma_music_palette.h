@@ -39,6 +39,16 @@ inline constexpr Palette kOrderedPalette[kOrderedPalettes] = {
 }
 
 // Something without a picture outside of a row: always the same colours.
+// The one that follows it in the order, of other colours.
+[[nodiscard]] constexpr const Palette &PaletteAfter(const Palette &palette) {
+	for (auto i = 0; i != kOrderedPalettes; ++i) {
+		if (kOrderedPalette[i].from == palette.from) {
+			return kOrderedPalette[(i + 1) % kOrderedPalettes];
+		}
+	}
+	return kOrderedPalette[0];
+}
+
 [[nodiscard]] constexpr const Palette &PaletteBySeed(std::int64_t seed) {
 	return kOrderedPalette[std::uint64_t(seed) % kOrderedPalettes];
 }

@@ -84,6 +84,47 @@ public:
 		insertAfterCurrent(_playing, keys);
 	}
 
+	// What is after the current one, in the order it plays.
+	[[nodiscard]] std::vector<Key> upcoming() const {
+		const auto now = _current ? find(_playing, *_current) : -1;
+		return (now >= 0)
+			? std::vector<Key>(_playing.begin() + now + 1, _playing.end())
+			: std::vector<Key>();
+	}
+
+	void remove(Key key) {
+		_listed.erase(
+			std::remove(_listed.begin(), _listed.end(), key),
+			_listed.end());
+		_playing.erase(
+			std::remove(_playing.begin(), _playing.end(), key),
+			_playing.end());
+	}
+
+	// Moves an upcoming entry before another one, or to the end. What the
+	// person sees is the order it plays in; without the shuffle the queue
+	// itself is changed the same.
+	bool move(Key key, std::optional<Key> before) {
+		const auto now = _current ? find(_playing, *_current) : -1;
+		const auto from = find(_playing, key);
+		const auto to = before
+			? find(_playing, *before)
+			: int(_playing.size());
+		if (from <= now || to <= now || from == to) {
+			return false;
+		}
+		_playing.erase(_playing.begin() + from);
+		_playing.insert(
+			_playing.begin() + (to > from ? to - 1 : to),
+			key);
+		if (_mode == Mode::Default) {
+			_listed = _playing;
+		} else if (_mode == Mode::Reverse) {
+			_listed.assign(_playing.rbegin(), _playing.rend());
+		}
+		return true;
+	}
+
 	// The entry one step forward or back that can play; none at the end of a
 	// queue that is not repeated, and never the current one again.
 	[[nodiscard]] std::optional<Key> step(

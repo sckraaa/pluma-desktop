@@ -9,6 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "lang/lang_keys.h"
 #include "main/main_session.h"
 #include "pluma_music/pluma_music_actions.h"
+#include "pluma_music/pluma_music_downloads.h"
 #include "ui/text/format_values.h"
 #include "ui/widgets/menu/menu_add_action_callback.h"
 #include "ui/widgets/menu/menu_add_action_callback_factory.h"
@@ -56,6 +57,7 @@ TrackList::TrackList(
 
 	rpl::merge(
 		_music->savedChanges(),
+		_music->downloads().changes(),
 		_music->player().goneChanges()
 	) | rpl::on_next([=] {
 		update();
@@ -375,14 +377,55 @@ void TrackList::paintRow(QPainter &p, int index) {
 			p.drawText(badge, Qt::AlignCenter, u"E"_q);
 		}
 		const auto &font = st::plumaMusicRowSubtitleFont;
+		const auto second = row.y() + st::plumaMusicRowSubtitleTop;
+		left += paintDownload(p, track.id, left, second + font->height / 2);
 		p.setFont(font);
 		p.setPen(st::windowSubTextFg);
 		p.drawText(
 			left,
-			row.y() + st::plumaMusicRowSubtitleTop + font->ascent,
+			second + font->ascent,
 			font->elided(track.performer, right - left));
 	}
 	p.setOpacity(1.);
+}
+
+int TrackList::paintDownload(QPainter &p, TrackId id, int left, int middle) {
+	using Status = DownloadState::Status;
+	const auto state = _music->downloads().state(id);
+	if (state.status == Status::None) {
+		return 0;
+	}
+	const auto &icon = st::plumaMusicRowDownloaded;
+	const auto skip = icon.width() + st::plumaMusicRowDownloadedSkip;
+	const auto rect = QRect(
+		left,
+		middle - icon.height() / 2,
+		icon.width(),
+		icon.height());
+	if (state.status == Status::Done) {
+		icon.paint(p, rect.topLeft(), width());
+		return skip;
+	}
+	auto hq = PainterHighQualityEnabler(p);
+	const auto side = st::plumaMusicRowDownloading;
+	const auto arc = QRectF(
+		rect.x() + (rect.width() - side) / 2.,
+		rect.y() + (rect.height() - side) / 2.,
+		side,
+		side);
+	const auto line = st::lineWidth * 1.5;
+	const auto failed = (state.status == Status::Failed);
+	p.setBrush(Qt::NoBrush);
+	p.setPen(QPen(failed ? st::attentionButtonFg : st::windowSubTextFg, line));
+	p.setOpacity(p.opacity() * (failed ? 1. : 0.4));
+	p.drawEllipse(arc);
+	p.setOpacity(1.);
+	if (state.status == Status::Loading) {
+		constexpr auto kFull = 360 * 16;
+		p.setPen(QPen(st::windowActiveTextFg, line));
+		p.drawArc(arc, kFull / 4, -int(state.progress * kFull));
+	}
+	return skip;
 }
 
 void TrackList::mouseMoveEvent(QMouseEvent *e) {

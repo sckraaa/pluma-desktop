@@ -50,6 +50,8 @@ Track ParseTrack(
 		.cover = ParsePhoto(owner, fields.vcover()),
 		.explicitContent = fields.is_explicit(),
 		.unavailable = fields.is_unavailable(),
+		.hasClip = fields.is_has_clip(),
+		.hasLyrics = fields.is_has_lyrics(),
 	};
 }
 
@@ -167,6 +169,11 @@ QString ActionErrorText(Error error) {
 	return (error == Error::Unavailable)
 		? tr::lng_pluma_music_unavailable(tr::now)
 		: tr::lng_pluma_music_action_failed(tr::now);
+}
+
+QString MomentText(int seconds) {
+	const auto now = std::max(seconds, 0);
+	return u"%1:%2"_q.arg(now / 60).arg(now % 60, 2, 10, QChar('0'));
 }
 
 } // namespace PlumaMusic

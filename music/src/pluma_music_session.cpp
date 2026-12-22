@@ -6,9 +6,14 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "pluma_music/pluma_music_session.h"
 
+#include "core/application.h"
+#include "core/core_settings.h"
 #include "data/data_document.h"
 #include "data/data_session.h"
+#include "main/main_app_config.h"
 #include "main/main_session.h"
+#include "pluma_music/pluma_music_downloads.h"
+#include "pluma_music/pluma_music_listening.h"
 #include "pluma_music/pluma_music_player.h"
 
 namespace PlumaMusic {
@@ -61,6 +66,10 @@ constexpr auto kPlaylistPage = 100;
 	return base::flat_set<int64>(result.begin(), result.end());
 }
 
+[[nodiscard]] std::string AvailableKey(not_null<Main::Session*> session) {
+	return "pluma-music-available-" + std::to_string(session->uniqueId());
+}
+
 [[nodiscard]] auto FailHandler(Fn<void(Error)> fail) {
 	return [=](const MTP::Error &error) {
 		if (fail) {
@@ -74,10 +83,36 @@ constexpr auto kPlaylistPage = 100;
 Music::Music(not_null<Main::Session*> session)
 : _session(session)
 , _api(&session->mtp())
+, _downloads(std::make_unique<Downloads>(this))
+, _listening(std::make_unique<Listening>(this))
 , _player(std::make_unique<Player>(this)) {
+	trackAvailable();
 }
 
 Music::~Music() = default;
+
+void Music::trackAvailable() {
+	const auto key = AvailableKey(_session);
+	const auto config = &_session->appConfig();
+	const auto said = [=] {
+		const auto name = u"pluma_music"_q;
+		return config->get<bool>(name, false)
+			|| (config->get<QString>(name, QString()) == u"enabled"_q);
+	};
+	_available = said() || Core::App().settings().readPref<bool>(key);
+	config->received() | rpl::on_next([=] {
+		const auto now = said();
+		if (_available != now) {
+			_available = now;
+			Core::App().settings().writePref<bool>(key, now);
+			Core::App().saveSettingsDelayed();
+		}
+	}, _lifetime);
+}
+
+bool Music::available() const {
+	return _available;
+}
 
 Main::Session &Music::session() const {
 	return *_session;
@@ -85,6 +120,14 @@ Main::Session &Music::session() const {
 
 Player &Music::player() const {
 	return *_player;
+}
+
+Downloads &Music::downloads() const {
+	return *_downloads;
+}
+
+Listening &Music::listening() const {
+	return *_listening;
 }
 
 void Music::clear() {
@@ -303,6 +346,57 @@ auto Music::requestTrackFile(
 			return;
 		}
 		done(ParseTrack(&_session->data(), data.vtrack()), document);
+	}).fail(FailHandler(std::move(fail))).send();
+}
+
+auto Music::requestTrackClip(
+		TrackId id,
+		Done<not_null<DocumentData*>> done,
+		Fail fail) -> RequestId {
+	return _api.request(MTPplumaMusic_GetTrackClip(
+		MTP_long(id)
+	)).done([=](const MTPDocument &result) {
+		const auto document = _session->data().processDocument(result);
+		if (document->isNull() || !document->isVideoFile()) {
+			if (fail) {
+				fail(Error::Failed);
+			}
+			return;
+		}
+		done(document);
+	}).fail(FailHandler(std::move(fail))).send();
+}
+
+auto Music::requestTracks(
+		const std::vector<TrackId> &ids,
+		Done<std::vector<Track>> done,
+		Fail fail) -> RequestId {
+	return _api.request(MTPplumaMusic_GetTracks(
+		ToTL(ids)
+	)).done([=](const MTPVector<MTPPlumaMusicTrack> &result) {
+		done(ParseTracks(&_session->data(), result));
+	}).fail(FailHandler(std::move(fail))).send();
+}
+
+auto Music::requestLyrics(
+		TrackId id,
+		Done<Lyrics> done,
+		Fail fail) -> RequestId {
+	return _api.request(MTPplumaMusic_GetLyrics(
+		MTP_long(id)
+	)).done([=](const MTPplumaMusic_Lyrics &result) {
+		const auto &data = result.data();
+		auto lyrics = Lyrics{ .synced = data.is_synced() };
+		lyrics.lines.reserve(data.vlines().v.size());
+		for (const auto &line : data.vlines().v) {
+			const auto &fields = line.data();
+			const auto time = fields.vtime_ms();
+			lyrics.lines.push_back({
+				.time = time ? crl::time(time->v) : crl::time(-1),
+				.text = qs(fields.vtext()),
+			});
+		}
+		done(std::move(lyrics));
 	}).fail(FailHandler(std::move(fail))).send();
 }
 
