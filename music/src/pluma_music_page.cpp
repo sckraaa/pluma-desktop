@@ -126,11 +126,13 @@ QString PageTitle(const PageId &id) {
 	}, [](const SearchPage &data) {
 		return data.text;
 	}, [](const LibraryListPage &data) {
-		return FilterTitleNow(data.filter);
+		return (data.filter == Filter::Tracks)
+			? tr::lng_pluma_music_favorite_tracks(tr::now)
+			: FilterTitleNow(data.filter);
 	}, [](const HistoryPage &) {
 		return tr::lng_pluma_music_history(tr::now);
 	}, [](const DownloadsPage &) {
-		return tr::lng_pluma_music_downloads(tr::now);
+		return tr::lng_pluma_music_downloaded(tr::now);
 	}, [](const ChartPage &data) {
 		return ChartTitle(data.chart);
 	}, [](const AlbumPage &) {
@@ -142,6 +144,12 @@ QString PageTitle(const PageId &id) {
 	}, [](const MixPage &data) {
 		return data.title;
 	});
+}
+
+bool PageHasHeader(const PageId &id) {
+	return v::is<AlbumPage>(id)
+		|| v::is<ArtistPage>(id)
+		|| v::is<PlaylistPage>(id);
 }
 
 bool SamePage(const PageId &a, const PageId &b) {
@@ -519,13 +527,18 @@ void Page::fillHome(const std::vector<HomeSection> &sections) {
 		return crl::guard(player, [=] { player->playAll(mix.tracks, false); });
 	};
 	if (!screen.picks.empty()) {
-		AddShelfTitle(this, tr::lng_pluma_music_home_top_picks());
+		AddShelfTitle(
+			this,
+			tr::lng_pluma_music_home_top_picks(),
+			nullptr,
+			true);
 		auto cards = std::vector<Shelf::Card>();
 		for (auto &pick : screen.picks) {
 			auto card = Shelf::Card{ .caption = pick.caption };
 			card.palette = PaletteByPlace(kPicksPalette, int(cards.size()));
 			v::match(pick.what, [&](const HomeMix &mix) {
 				card.title = mix.title;
+				card.subtitle = mix.about;
 				card.fan = FanCovers(mix.tracks);
 				card.cover = { .palette = card.palette };
 				card.open = openMix(mix);
@@ -635,33 +648,33 @@ void Page::fillHome(const std::vector<HomeSection> &sections) {
 void Page::addLibraryRows() {
 	const auto controller = _controller;
 	add(object_ptr<Ui::FixedHeightWidget>(this, st::plumaMusicLibraryTop));
-	const auto row = [&](Filter filter, const style::icon &icon) {
-		AddIconRow(
-			this,
-			FilterTitle(filter),
-			icon
-		)->setClickedCallback([=] {
-			Open(controller, LibraryListPage{ filter });
+	auto tiles = std::vector<IconTile>();
+	const auto add = [&](
+			rpl::producer<QString> text,
+			const style::icon &icon,
+			PageId page) {
+		tiles.push_back({
+			.text = std::move(text),
+			.icon = &icon,
+			.open = [=] { Open(controller, page); },
 		});
 	};
-	row(Filter::Playlists, st::plumaMusicLibraryPlaylists);
-	row(Filter::Artists, st::plumaMusicLibraryArtists);
-	row(Filter::Albums, st::plumaMusicLibraryAlbums);
-	row(Filter::Tracks, st::plumaMusicLibraryTracks);
-	AddIconRow(
-		this,
+	const auto list = [&](Filter filter, const style::icon &icon) {
+		add(FilterTitle(filter), icon, LibraryListPage{ filter });
+	};
+	list(Filter::Playlists, st::plumaMusicLibraryPlaylists);
+	list(Filter::Artists, st::plumaMusicLibraryArtists);
+	list(Filter::Albums, st::plumaMusicLibraryAlbums);
+	list(Filter::Tracks, st::plumaMusicLibraryTracks);
+	add(
 		tr::lng_pluma_music_history(),
-		st::plumaMusicLibraryHistory
-	)->setClickedCallback([=] {
-		Open(controller, HistoryPage());
-	});
-	AddIconRow(
-		this,
-		tr::lng_pluma_music_downloads(),
-		st::plumaMusicLibraryDownloads
-	)->setClickedCallback([=] {
-		Open(controller, DownloadsPage());
-	});
+		st::plumaMusicLibraryHistory,
+		HistoryPage());
+	add(
+		tr::lng_pluma_music_downloaded(),
+		st::plumaMusicLibraryDownloads,
+		DownloadsPage());
+	AddIconTiles(this, std::move(tiles));
 }
 
 void Page::fillDownloads() {
@@ -673,15 +686,15 @@ void Page::fillDownloads() {
 	if (tracks.empty() && unfinished.empty()) {
 		AddMessage(
 			this,
-			tr::lng_pluma_music_no_downloads(tr::now),
-			tr::lng_pluma_music_no_downloads_text(tr::now));
+			tr::lng_pluma_music_empty(tr::now),
+			tr::lng_pluma_music_downloads_empty_text(tr::now));
 		finish();
 		return;
 	}
 	add(
 		object_ptr<Ui::FlatLabel>(
 			this,
-			(tr::lng_pluma_music_on_device(tr::now)
+			(tr::lng_pluma_music_downloaded(tr::now)
 				+ u" \u00B7 "_q
 				+ Ui::FormatSizeText(downloads.size())),
 			st::plumaMusicDownloadsSize),
@@ -728,7 +741,7 @@ void Page::fillDownloads() {
 	}
 	const auto remove = AddIconRow(
 		this,
-		tr::lng_pluma_music_remove_downloads(),
+		tr::lng_pluma_music_remove_all_downloads(),
 		st::menuIconDeleteAttention);
 	remove->setClickedCallback([=] {
 		ShowRemoveDownloads(controller);
@@ -748,9 +761,15 @@ void Page::fillLibrary(Items items) {
 		return;
 	}
 	AddShelfTitle(this, tr::lng_pluma_music_recently_added());
-	addShelf(items.playlists, items.albums);
-	addArtistShelf(items.artists, false);
+	addShelf(
+		items.playlists,
+		items.albums,
+		items.artists,
+		Shelf::Kind::Mixed);
 	if (!items.tracks.empty()) {
+		add(object_ptr<Ui::FixedHeightWidget>(
+			this,
+			st::plumaMusicShelfTracksSkip));
 		addTracks(
 			std::move(items.tracks),
 			QString(),
@@ -1097,8 +1116,10 @@ void Page::addListRows(const Items &items) {
 
 void Page::addShelf(
 		const std::vector<Playlist> &playlists,
-		const std::vector<Album> &albums) {
-	if (playlists.empty() && albums.empty()) {
+		const std::vector<Album> &albums,
+		const std::vector<Artist> &artists,
+		Shelf::Kind kind) {
+	if (playlists.empty() && albums.empty() && artists.empty()) {
 		return;
 	}
 	const auto controller = _controller;
@@ -1122,10 +1143,19 @@ void Page::addShelf(
 			.play = [=] { PlayAlbum(controller, album.id); },
 		});
 	}
+	for (const auto &artist : artists) {
+		cards.push_back({
+			.cover = MakeCover(artist),
+			.title = artist.name,
+			.subtitle = tr::lng_pluma_music_artist(tr::now),
+			.round = true,
+			.open = [=] { Open(controller, ArtistPage{ artist.id }); },
+		});
+	}
 	add(object_ptr<Shelf>(
 		this,
 		&_controller->session(),
-		Shelf::Kind::Square,
+		kind,
 		std::move(cards)));
 }
 
@@ -1145,7 +1175,7 @@ void Page::addArtistShelf(
 			.title = artist.name,
 			.subtitle = (stations
 				? tr::lng_pluma_music_station(tr::now)
-				: QString()),
+				: tr::lng_pluma_music_artist(tr::now)),
 			.open = (stations
 				? Fn<void()>(crl::guard(player, [=] {
 					player->startRadio(
@@ -1260,7 +1290,9 @@ void Page::addHeader(HeaderDescriptor descriptor) {
 	const auto wrap = add(
 		object_ptr<Ui::RpWidget>(this),
 		st::plumaMusicHeaderPadding);
-	const auto coverSize = st::plumaMusicHeaderCover;
+	// The picture grows where there is room for it.
+	const auto coverSize = wrap->lifetime().make_state<int>(
+		st::plumaMusicHeaderCover);
 	const auto covers = wrap->lifetime().make_state<Covers>(
 		&_controller->session(),
 		[=] { wrap->update(); });
@@ -1269,7 +1301,7 @@ void Page::addHeader(HeaderDescriptor descriptor) {
 		covers->paint(
 			p,
 			cover,
-			QRect(0, 0, coverSize, coverSize),
+			QRect(0, 0, *coverSize, *coverSize),
 			(descriptor.round
 				? Covers::kCircle
 				: st::plumaMusicHeaderCoverRadius));
@@ -1417,17 +1449,24 @@ void Page::addHeader(HeaderDescriptor descriptor) {
 		wrap->widthValue(),
 		side->heightValue()
 	) | rpl::on_next([=](int width, int height) {
-		const auto left = coverSize + st::plumaMusicHeaderSkip;
-		side->resizeToWidth(std::max(width - left, coverSize / 2));
+		const auto wide = WideContent(width
+			+ st::plumaMusicHeaderPadding.left()
+			+ st::plumaMusicHeaderPadding.right());
+		const auto size = wide
+			? st::plumaMusicHeaderCoverWide
+			: st::plumaMusicHeaderCover;
+		*coverSize = size;
+		const auto left = size + (wide
+			? st::plumaMusicHeaderSkipWide
+			: st::plumaMusicHeaderSkip);
+		side->resizeToWidth(std::max(width - left, size / 2));
 		side->moveToLeft(
 			left,
-			std::max((coverSize - side->height()) / 2, 0),
+			std::max((size - side->height()) / 2, 0),
 			width);
-		wrap->resize(width, std::max(coverSize, side->height()));
+		wrap->resize(width, std::max(size, side->height()));
 	}, wrap->lifetime());
 
-	play->show();
-	shuffle->show();
 	for (const auto &icon : icons) {
 		icon->show();
 	}

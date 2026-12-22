@@ -53,39 +53,33 @@ constexpr auto kBackdropBlur = 9;
 
 } // namespace
 
-void ShowPlayer(not_null<Window::SessionController*> controller) {
+void ShowPlayer(
+		not_null<Window::SessionController*> controller,
+		std::optional<PlayerPane> pane) {
 	const auto player = &controller->session().plumaMusic().player();
 	if (Available(&controller->session()) && player->current()) {
-		controller->showSection(std::make_shared<PlayerMemento>());
+		controller->showSpecialLayer(object_ptr<PlayerLayer>(
+			nullptr,
+			controller,
+			pane));
 	}
 }
 
-PlayerMemento::PlayerMemento(PlayerPane pane) : _pane(pane) {
-}
-
-object_ptr<Window::SectionWidget> PlayerMemento::createWidget(
-		QWidget *parent,
-		not_null<Window::SessionController*> controller,
-		Window::Column column,
-		const QRect &geometry) {
-	auto result = object_ptr<PlayerSection>(parent, controller, _pane);
-	result->setGeometry(geometry);
-	return result;
-}
-
-PlayerSection::PlayerSection(
+PlayerLayer::PlayerLayer(
 	QWidget *parent,
 	not_null<Window::SessionController*> controller,
-	PlayerPane pane)
-: SectionWidget(parent, controller)
+	std::optional<PlayerPane> pane)
+: LayerWidget(parent)
+, _controller(controller)
 , _music(&controller->session().plumaMusic())
 , _player(&_music->player())
 , _covers(&controller->session(), [=] { update(); })
+, _coverShadow(st::plumaMusicFullCoverShadow)
 , _back(
 	this,
-	InkButton::Kind::Plain,
+	InkButton::Kind::Round,
 	st::plumaMusicInkButton,
-	st::plumaMusicInkBack)
+	st::plumaMusicInkChevronDown)
 , _forward(
 	this,
 	InkButton::Kind::Round,
@@ -138,7 +132,7 @@ PlayerSection::PlayerSection(
 	InkButton::Kind::Toggle,
 	st::plumaMusicInkToggle,
 	st::plumaMusicInkQueue)
-, _pane(pane)
+, _wanted(pane)
 , _clipRetry([=] { if (const auto again = _clipAgain) again(); })
 , _askTimer([=] { askAbout(_askedAbout); }) {
 	setAttribute(Qt::WA_OpaquePaintEvent);
@@ -165,20 +159,19 @@ PlayerSection::PlayerSection(
 		update();
 	}, lifetime());
 
-	applyPane();
 	refresh();
 }
 
-PlayerSection::~PlayerSection() {
+PlayerLayer::~PlayerLayer() {
 	cancelClip();
 	_music->cancel(_askRequestId);
 }
 
-void PlayerSection::setupButtons() {
-	const auto controller = this->controller();
-	_back->setAccessibleName(tr::lng_go_back(tr::now));
+void PlayerLayer::setupButtons() {
+	const auto controller = _controller;
+	_back->setAccessibleName(tr::lng_close(tr::now));
 	_back->setClickedCallback([=] {
-		crl::on_main(this, [=] { controller->showBackFromStack(); });
+		crl::on_main(this, [=] { closeLayer(); });
 	});
 	_forward->setAccessibleName(tr::lng_context_forward_msg(tr::now));
 	_forward->setClickedCallback([=] {
@@ -206,11 +199,11 @@ void PlayerSection::setupButtons() {
 		_player->seek(crl::time(value * _player->duration()));
 	}, _line->lifetime());
 
-	_previous->setAccessibleName(tr::lng_pluma_music_previous(tr::now));
+	_previous->setAccessibleName(tr::lng_shortcuts_media_previous(tr::now));
 	_previous->setClickedCallback([=] {
 		Media::Player::instance()->previous(kSong);
 	});
-	_next->setAccessibleName(tr::lng_pluma_music_next(tr::now));
+	_next->setAccessibleName(tr::lng_shortcuts_media_next(tr::now));
 	_next->setClickedCallback([=] {
 		Media::Player::instance()->next(kSong);
 	});
@@ -250,14 +243,14 @@ void PlayerSection::setupButtons() {
 	});
 }
 
-void PlayerSection::togglePane(PlayerPane pane) {
+void PlayerLayer::togglePane(PlayerPane pane) {
 	_pane = (_pane == pane) ? PlayerPane::None : pane;
 	applyPane();
 	updateLayout();
 	update();
 }
 
-void PlayerSection::applyPane() {
+void PlayerLayer::applyPane() {
 	_lyricsButton->setOn(_pane == PlayerPane::Lyrics);
 	_queueButton->setOn(_pane == PlayerPane::Queue);
 	if (_pane == PlayerPane::Lyrics) {
@@ -273,7 +266,7 @@ void PlayerSection::applyPane() {
 	} else if (_pane == PlayerPane::Queue) {
 		_lyrics.destroy();
 		if (!_queue) {
-			_queue.create(this, controller());
+			_queue.create(this, _controller);
 			_queue->show();
 		}
 	} else {
@@ -283,13 +276,13 @@ void PlayerSection::applyPane() {
 	refreshPosition();
 }
 
-void PlayerSection::refresh() {
+void PlayerLayer::refresh() {
 	const auto now = _player->current();
 	if (!now) {
 		// Its bar was closed: there is nothing to show.
 		if (!_closing) {
 			_closing = true;
-			crl::on_main(this, [=] { controller()->showBackFromStack(); });
+			crl::on_main(this, [=] { closeLayer(); });
 		}
 		return;
 	}
@@ -313,7 +306,7 @@ void PlayerSection::refresh() {
 		? st::plumaMusicInkPause
 		: st::plumaMusicInkPlay);
 	_play->setAccessibleName(playing
-		? tr::lng_pluma_music_pause(tr::now)
+		? tr::lng_shortcuts_media_pause(tr::now)
 		: tr::lng_pluma_music_listen(tr::now));
 	_play->setProgress((status == Player::Status::Preparing)
 		? std::make_optional(-1.)
@@ -340,7 +333,7 @@ void PlayerSection::refresh() {
 	update();
 }
 
-void PlayerSection::refreshPosition() {
+void PlayerLayer::refreshPosition() {
 	const auto duration = _player->duration();
 	const auto position = _player->position();
 	_line->setValue(duration ? (position / float64(duration)) : 0.);
@@ -351,7 +344,7 @@ void PlayerSection::refreshPosition() {
 	update();
 }
 
-void PlayerSection::refreshDownload() {
+void PlayerLayer::refreshDownload() {
 	using Status = DownloadState::Status;
 	const auto state = _track
 		? _music->downloads().state(_track->id)
@@ -370,7 +363,7 @@ void PlayerSection::refreshDownload() {
 		: tr::lng_pluma_music_download(tr::now));
 }
 
-void PlayerSection::askAbout(TrackId id) {
+void PlayerLayer::askAbout(TrackId id) {
 	_music->cancel(base::take(_askRequestId));
 	_askRequestId = _music->requestTracks({ id }, [=](
 			std::vector<Track> tracks) {
@@ -384,7 +377,7 @@ void PlayerSection::askAbout(TrackId id) {
 	});
 }
 
-void PlayerSection::openClip() {
+void PlayerLayer::openClip() {
 	if (!_track) {
 		return;
 	} else if (_clipFor) {
@@ -398,14 +391,14 @@ void PlayerSection::openClip() {
 	requestClip(_clipFor, crl::now() + kPreparingLimit);
 }
 
-void PlayerSection::requestClip(TrackId id, crl::time till) {
+void PlayerLayer::requestClip(TrackId id, crl::time till) {
 	_clipRequestId = _music->requestTrackClip(id, [=](
 			not_null<DocumentData*> document) {
 		_clipRequestId = 0;
 		cancelClip();
 		update();
 		// The app's viewer of videos; it stops the music itself.
-		controller()->openDocument(document, true, {});
+		_controller->openDocument(document, true, {});
 	}, [=](Error error) {
 		_clipRequestId = 0;
 		if (error == Error::Preparing && crl::now() < till) {
@@ -415,22 +408,20 @@ void PlayerSection::requestClip(TrackId id, crl::time till) {
 		}
 		cancelClip();
 		update();
-		controller()->showToast((error == Error::Unavailable)
+		_controller->showToast((error == Error::Unavailable)
 			? tr::lng_pluma_music_unavailable(tr::now)
-			: (error == Error::Gone)
-			? tr::lng_pluma_music_no_clip(tr::now)
-			: tr::lng_pluma_music_clip_failed(tr::now));
+			: tr::lng_pluma_music_clip_unavailable(tr::now));
 	});
 }
 
-void PlayerSection::cancelClip() {
+void PlayerLayer::cancelClip() {
 	_clipFor = 0;
 	_clipRetry.cancel();
 	_music->cancel(base::take(_clipRequestId));
 	_clipButton->setProgress(std::nullopt);
 }
 
-void PlayerSection::showMenu() {
+void PlayerLayer::showMenu() {
 	if (!_track) {
 		return;
 	}
@@ -441,30 +432,32 @@ void PlayerSection::showMenu() {
 	const auto messageId = _player->currentMessage();
 	if (messageId) {
 		add(tr::lng_context_to_msg(tr::now), [=] {
-			const auto session = &controller()->session();
+			const auto session = &_controller->session();
 			if (const auto item = session->data().message(messageId)) {
-				controller()->showMessage(item);
+				_controller->showMessage(item);
 			}
 		}, &st::menuIconShowInChat);
 	}
-	AddTrackActions(controller(), *_track, add);
+	AddTrackActions(_controller, *_track, add);
 	_menu->popup(_more->mapToGlobal(QPoint(0, _more->height())));
 }
 
-QString PlayerSection::statusText() const {
+QString PlayerLayer::statusText() const {
 	const auto status = _player->state().status;
 	return (status == Player::Status::Preparing)
 		? tr::lng_pluma_music_preparing(tr::now)
+		: (status == Player::Status::Failed)
+		? PlayErrorText(_player->state().error)
 		: _clipFor
-		? tr::lng_pluma_music_preparing_clip(tr::now)
+		? tr::lng_pluma_music_clip_preparing(tr::now)
 		: QString();
 }
 
-bool PlayerSection::wide() const {
+bool PlayerLayer::wide() const {
 	return (width() >= st::plumaMusicFullWide);
 }
 
-void PlayerSection::updateLayout() {
+void PlayerLayer::updateLayout() {
 	const auto top = st::topBarHeight;
 	const auto edge = (top - _back->height()) / 2;
 	_back->moveToLeft(edge, edge, width());
@@ -475,11 +468,15 @@ void PlayerSection::updateLayout() {
 	const auto inside = pane && !beside;
 	const auto side = st::plumaMusicFullSide;
 	const auto area = beside ? (width() * 9 / 20) : width();
-	const auto column = std::clamp(
+	// In a wide window the cover takes what the height leaves for it, and what
+	// is under it stands a bit narrower.
+	const auto large = wide();
+	const auto inset = large ? side : 0;
+	auto column = std::clamp(
 		area - 2 * side,
 		st::plumaMusicFullMin,
-		st::plumaMusicFullColumn);
-	const auto left = (area - column) / 2;
+		large ? st::plumaMusicFullColumnWide : st::plumaMusicFullColumn);
+	auto left = (area - column) / 2;
 
 	const auto titleHeight = st::plumaMusicFullTitleHeight;
 	const auto lineHeight = st::plumaMusicLineHeight
@@ -538,6 +535,10 @@ void PlayerSection::updateLayout() {
 		y = top + std::max((available - full) / 2, 0);
 		_coverRect = QRect(left + (column - size) / 2, y, size, size);
 		y += size + skip;
+		if (large) {
+			column = std::max(size - 2 * inset, st::plumaMusicFullMin);
+			left = (area - column) / 2;
+		}
 		_titleRect = QRect(left, y, column, titleHeight);
 		y += titleHeight + skip;
 		bottom = y
@@ -616,13 +617,28 @@ void PlayerSection::updateLayout() {
 	}
 }
 
-void PlayerSection::resizeEvent(QResizeEvent *e) {
-	if (width() > 0) {
+void PlayerLayer::resizeEvent(QResizeEvent *e) {
+	LayerWidget::resizeEvent(e);
+	if (width() <= 0) {
+		return;
+	} else if (_track && !base::take(_unsized)) {
 		updateLayout();
+		return;
 	}
+	_pane = _wanted.value_or(wide() ? PlayerPane::Queue : PlayerPane::None);
+	applyPane();
+	updateLayout();
 }
 
-void PlayerSection::validateBackdrop() {
+void PlayerLayer::parentResized() {
+	setGeometry(parentWidget()->rect());
+}
+
+bool PlayerLayer::closeByOutsideClick() const {
+	return false;
+}
+
+void PlayerLayer::validateBackdrop() {
 	const auto &cover = _covers.image(
 		_track ? MakeCover(*_track) : Cover(),
 		kBackdropSide,
@@ -654,11 +670,7 @@ void PlayerSection::validateBackdrop() {
 	p.fillRect(_backdrop.rect(), over);
 }
 
-void PlayerSection::paintEvent(QPaintEvent *e) {
-	if (animatingShow()) {
-		SectionWidget::paintEvent(e);
-		return;
-	}
+void PlayerLayer::paintEvent(QPaintEvent *e) {
 	auto p = QPainter(this);
 	validateBackdrop();
 	{
@@ -669,6 +681,9 @@ void PlayerSection::paintEvent(QPaintEvent *e) {
 		return;
 	}
 	const auto small = (_coverRect.width() <= st::plumaMusicFullSmallCover);
+	if (!small) {
+		_coverShadow.paint(p, _coverRect, st::plumaMusicFullCoverRadius);
+	}
 	_covers.paint(
 		p,
 		MakeCover(*_track),
@@ -716,8 +731,12 @@ void PlayerSection::paintEvent(QPaintEvent *e) {
 		u"-"_q + MomentText((duration / 1000) - (position / 1000)));
 	const auto status = statusText();
 	if (!status.isEmpty()) {
+		const auto beside = 2 * time->width(u"-00:00:00"_q);
 		p.setPen(InkColor(0.75));
-		p.drawText(times, Qt::AlignHCenter | Qt::AlignTop, status);
+		p.drawText(
+			times,
+			Qt::AlignHCenter | Qt::AlignTop,
+			time->elided(status, times.width() - beside));
 	}
 
 	if (!_volumeRow.isEmpty()) {
@@ -738,10 +757,10 @@ void PlayerSection::paintEvent(QPaintEvent *e) {
 	}
 }
 
-void PlayerSection::keyPressEvent(QKeyEvent *e) {
+void PlayerLayer::keyPressEvent(QKeyEvent *e) {
 	const auto key = e->key();
 	if (key == Qt::Key_Escape) {
-		controller()->showBackFromStack();
+		closeLayer();
 	} else if (key == Qt::Key_Space) {
 		_player->playPause();
 	} else if (key == Qt::Key_Left || key == Qt::Key_Right) {
@@ -757,36 +776,8 @@ void PlayerSection::keyPressEvent(QKeyEvent *e) {
 	e->accept();
 }
 
-void PlayerSection::doSetInnerFocus() {
+void PlayerLayer::doSetInnerFocus() {
 	setFocus();
-}
-
-void PlayerSection::showFinishedHook() {
-	// showFinished() has just shown every child.
-	_clipButton->setVisible(_track && _track->hasClip);
-	updateLayout();
-}
-
-bool PlayerSection::showInternal(
-		not_null<Window::SectionMemento*> memento,
-		const Window::SectionShow &params) {
-	return dynamic_cast<PlayerMemento*>(memento.get()) != nullptr;
-}
-
-bool PlayerSection::sameTypeAs(not_null<Window::SectionMemento*> memento) {
-	return dynamic_cast<PlayerMemento*>(memento.get()) != nullptr;
-}
-
-std::shared_ptr<Window::SectionMemento> PlayerSection::createMemento() {
-	return std::make_shared<PlayerMemento>(_pane);
-}
-
-bool PlayerSection::floatPlayerHandleWheelEvent(QEvent *e) {
-	return false;
-}
-
-QRect PlayerSection::floatPlayerAvailableRect() {
-	return mapToGlobal(rect());
 }
 
 } // namespace PlumaMusic

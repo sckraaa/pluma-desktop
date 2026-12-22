@@ -17,13 +17,15 @@ struct PlumaMusicCards;
 namespace PlumaMusic {
 
 // A row of cards that scrolls sideways: by the wheel, by a drag, by its arrows
-// and by the keyboard.
+// and by the keyboard. Cards of different kinds are rows one under another on a
+// wide page, all of them seen.
 class Shelf final : public Ui::RpWidget {
 public:
 	enum class Kind {
 		Square, // An album, a playlist, a mix.
 		Round, // An artist.
 		Featured, // A wide coloured card with a caption and a play button.
+		Mixed, // Albums, playlists and artists together.
 	};
 	struct Card {
 		Cover cover;
@@ -33,6 +35,7 @@ public:
 		// The covers fanned out on a featured card, when it has no picture.
 		std::vector<Cover> fan;
 		Palette palette;
+		bool round = false; // An artist among the mixed ones.
 		Fn<void()> open;
 		Fn<void()> play; // The button over the picture, if there is one.
 	};
@@ -84,6 +87,7 @@ private:
 		friend inline bool operator==(const Over &, const Over &) = default;
 	};
 
+	[[nodiscard]] bool isRound(int index) const;
 	[[nodiscard]] QRect cardRect(int index) const;
 	[[nodiscard]] QRect playRect(int index) const;
 	[[nodiscard]] QRect arrowRect(bool next) const;
@@ -100,7 +104,12 @@ private:
 	void paintArrow(QPainter &p, bool next);
 
 	const Kind _kind;
-	const style::PlumaMusicCards &_st;
+	// By the width of the shelf: a wide one has other cards and fills itself
+	// with them.
+	const style::PlumaMusicCards *_st = nullptr;
+	QSize _size;
+	int _padding = 0;
+	int _columns = 0; // When the cards are rows one under another.
 	const std::vector<Card> _cards;
 	Covers _covers;
 

@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "pluma_music/pluma_music_shelf.h"
 
 #include "main/main_session.h"
+#include "pluma_music/pluma_music_layout.h"
+#include "pluma_music/pluma_music_rows.h"
 #include "ui/text/text.h"
 #include "ui/painter.h"
 #include "ui/ui_utility.h"
@@ -17,11 +19,20 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 namespace PlumaMusic {
 namespace {
 
-[[nodiscard]] const style::PlumaMusicCards &StyleOf(Shelf::Kind kind) {
+[[nodiscard]] const style::PlumaMusicCards &StyleOf(
+		Shelf::Kind kind,
+		bool wide) {
 	switch (kind) {
-	case Shelf::Kind::Square: return st::plumaMusicSquareCards;
-	case Shelf::Kind::Round: return st::plumaMusicRoundCards;
-	case Shelf::Kind::Featured: return st::plumaMusicFeaturedCards;
+	case Shelf::Kind::Mixed:
+	case Shelf::Kind::Square: return wide
+		? st::plumaMusicSquareCardsWide
+		: st::plumaMusicSquareCards;
+	case Shelf::Kind::Round: return wide
+		? st::plumaMusicRoundCardsWide
+		: st::plumaMusicRoundCards;
+	case Shelf::Kind::Featured: return wide
+		? st::plumaMusicFeaturedCardsWide
+		: st::plumaMusicFeaturedCards;
 	}
 	Unexpected("Kind value in StyleOf.");
 }
@@ -83,7 +94,9 @@ Shelf::Shelf(
 	std::vector<Card> cards)
 : RpWidget(parent)
 , _kind(kind)
-, _st(StyleOf(kind))
+, _st(&StyleOf(kind, false))
+, _size(_st->size)
+, _padding(st::plumaMusicPadding.left())
 , _cards(ApartColors(std::move(cards)))
 , _covers(session, [=] { update(); }) {
 	setMouseTracking(true);
@@ -91,21 +104,51 @@ Shelf::Shelf(
 }
 
 int Shelf::resizeGetHeight(int newWidth) {
+	const auto wide = WideContent(newWidth);
+	_st = &StyleOf(_kind, wide);
+	_size = _st->size;
+	_padding = ContentPadding(newWidth);
+	_columns = 0;
+	if (wide) {
+		const auto featured = (_kind == Kind::Featured);
+		const auto fit = FitCards(
+			newWidth - 2 * _padding,
+			int(_cards.size()),
+			_size.width(),
+			_st->most,
+			_st->skip,
+			featured);
+		_size = featured
+			? QSize(fit.width, _size.height())
+			: QSize(fit.width, fit.width);
+		if (_kind == Kind::Mixed) {
+			_columns = fit.columns;
+		}
+	}
+
 	// The width is set already where this is asked for.
 	const auto max = scrollMax();
 	if (_scroll > max) {
 		_scrollAnimation.stop();
 		_scroll = max;
 	}
-	return _st.size.height() + _st.textHeight;
+	const auto row = _size.height() + _st->textHeight;
+	if (!_columns) {
+		return row;
+	}
+	const auto rows = (int(_cards.size()) + _columns - 1) / _columns;
+	return rows * row + std::max(rows - 1, 0) * _st->skip;
 }
 
 int Shelf::scrollMax() const {
+	if (_columns) {
+		return 0;
+	}
 	const auto count = int(_cards.size());
-	const auto full = st::plumaMusicPadding.left()
-		+ count * _st.size.width()
-		+ std::max(count - 1, 0) * _st.skip
-		+ st::plumaMusicPadding.right();
+	const auto full = _padding
+		+ count * _size.width()
+		+ std::max(count - 1, 0) * _st->skip
+		+ _padding;
 	return std::max(full - width(), 0);
 }
 
@@ -113,14 +156,27 @@ int Shelf::scrollNow() const {
 	return int(base::SafeRound(_scrollAnimation.value(_scroll)));
 }
 
+bool Shelf::isRound(int index) const {
+	return (_kind == Kind::Round) || _cards[index].round;
+}
+
 QRect Shelf::cardRect(int index) const {
+	if (_columns) {
+		return QRect(
+			QPoint(
+				(_padding
+					+ (index % _columns) * (_size.width() + _st->skip)),
+				((index / _columns)
+					* (_size.height() + _st->textHeight + _st->skip))),
+			_size);
+	}
 	return QRect(
 		QPoint(
-			(st::plumaMusicPadding.left()
-				+ index * (_st.size.width() + _st.skip)
+			(_padding
+				+ index * (_size.width() + _st->skip)
 				- scrollNow()),
 			0),
-		_st.size);
+		_size);
 }
 
 QRect Shelf::playRect(int index) const {
@@ -148,7 +204,7 @@ QRect Shelf::arrowRect(bool next) const {
 	const auto skip = st::plumaMusicShelfArrowSkip;
 	return QRect(
 		next ? (width() - skip - size) : skip,
-		(_st.size.height() - size) / 2,
+		(_size.height() - size) / 2,
 		size,
 		size);
 }
@@ -162,7 +218,7 @@ auto Shelf::overAt(QPoint position) const -> Over {
 	}
 	for (auto i = 0; i != int(_cards.size()); ++i) {
 		auto rect = cardRect(i);
-		rect.setHeight(rect.height() + _st.textHeight);
+		rect.setHeight(rect.height() + _st->textHeight);
 		if (rect.contains(position)) {
 			return {
 				((_cards[i].play && playRect(i).contains(position))
@@ -203,11 +259,13 @@ void Shelf::scrollTo(int value, anim::type animated) {
 }
 
 void Shelf::scrollToCard(int index) {
-	const auto left = index * (_st.size.width() + _st.skip);
+	if (_columns) {
+		return;
+	}
+	const auto left = index * (_size.width() + _st->skip);
 	const auto right = left
-		+ _st.size.width()
-		+ st::plumaMusicPadding.left()
-		+ st::plumaMusicPadding.right();
+		+ _size.width()
+		+ 2 * _padding;
 	if (left < _scroll) {
 		scrollTo(left, anim::type::normal);
 	} else if (right > _scroll + width()) {
@@ -221,7 +279,9 @@ void Shelf::paintEvent(QPaintEvent *e) {
 	for (auto i = 0; i != int(_cards.size()); ++i) {
 		const auto rect = cardRect(i);
 		if (rect.x() + rect.width() < clip.x()
-			|| rect.x() >= clip.x() + clip.width()) {
+			|| rect.x() >= clip.x() + clip.width()
+			|| rect.y() + rect.height() + _st->textHeight < clip.y()
+			|| rect.y() >= clip.y() + clip.height()) {
 			continue;
 		}
 		const auto &card = _cards[i];
@@ -235,15 +295,15 @@ void Shelf::paintEvent(QPaintEvent *e) {
 			p,
 			card.cover,
 			rect,
-			(_kind == Kind::Round) ? Covers::kCircle : _st.radius);
+			isRound(i) ? Covers::kCircle : _st->radius);
 		if (over) {
 			auto hq = PainterHighQualityEnabler(p);
 			p.setPen(Qt::NoPen);
 			p.setBrush(QColor(0, 0, 0, 40));
-			if (_kind == Kind::Round) {
+			if (isRound(i)) {
 				p.drawEllipse(rect);
 			} else {
-				p.drawRoundedRect(rect, _st.radius, _st.radius);
+				p.drawRoundedRect(rect, _st->radius, _st->radius);
 			}
 			if (card.play) {
 				const auto button = playRect(i);
@@ -277,18 +337,18 @@ void Shelf::paintTexts(QPainter &p, int index, QRect rect) {
 		p.setPen(fg);
 		p.drawText(
 			QRect(rect.x(), top, rect.width(), font->height),
-			((_st.align & Qt::AlignHCenter)
+			(isRound(index)
 				? Qt::AlignHCenter
 				: Qt::AlignLeft) | Qt::AlignTop,
 			font->elided(text, rect.width()));
 	};
 	const auto top = rect.y() + rect.height();
-	line(card.title, _st.titleFont, st::windowFg, top + _st.titleTop);
+	line(card.title, _st->titleFont, st::windowFg, top + _st->titleTop);
 	line(
 		card.subtitle,
-		_st.subtitleFont,
+		_st->subtitleFont,
 		st::windowSubTextFg,
-		top + _st.subtitleTop);
+		top + _st->subtitleTop);
 }
 
 void Shelf::paintFeatured(QPainter &p, int index, QRect rect) {
@@ -296,7 +356,7 @@ void Shelf::paintFeatured(QPainter &p, int index, QRect rect) {
 	auto hq = PainterHighQualityEnabler(p);
 
 	auto path = QPainterPath();
-	path.addRoundedRect(rect, _st.radius, _st.radius);
+	path.addRoundedRect(rect, _st->radius, _st->radius);
 	p.save();
 	p.setClipPath(path, Qt::IntersectClip);
 	auto gradient = QLinearGradient(rect.topLeft(), rect.bottomRight());
@@ -324,14 +384,19 @@ void Shelf::paintFeatured(QPainter &p, int index, QRect rect) {
 		p.drawEllipse(rings, radius, radius);
 	}
 
-	const auto coverSize = st::plumaMusicFeaturedCover;
+	const auto wide = (_st == &st::plumaMusicFeaturedCardsWide);
+	const auto coverSize = wide
+		? st::plumaMusicFeaturedCoverWide
+		: st::plumaMusicFeaturedCover;
 	const auto coverRadius = st::plumaMusicFeaturedCoverRadius;
 	const auto cover = QRect(
 		(rect.x()
 			+ rect.width()
 			- st::plumaMusicFeaturedCoverRight
 			- coverSize),
-		rect.y() + st::plumaMusicFeaturedCoverTop,
+		(wide
+			? (rect.y() + (rect.height() - coverSize) / 2)
+			: (rect.y() + st::plumaMusicFeaturedCoverTop)),
 		coverSize,
 		coverSize);
 	p.setRenderHint(QPainter::SmoothPixmapTransform);
@@ -343,10 +408,13 @@ void Shelf::paintFeatured(QPainter &p, int index, QRect rect) {
 			6.);
 	} else {
 		// A mix has no picture of its own: the covers of what is in it.
-		const auto fan = st::plumaMusicFeaturedFan;
+		const auto fan = wide
+			? st::plumaMusicFeaturedFanWide
+			: st::plumaMusicFeaturedFan;
 		const auto skip = st::plumaMusicFeaturedFanSkip;
+		const auto shift = wide ? st::plumaMusicFeaturedFanShiftWide : 0;
 		const auto base = QRect(
-			cover.x() + (coverSize - fan) / 2,
+			cover.x() + (coverSize - fan) / 2 - shift,
 			cover.y() + (coverSize - fan) / 2,
 			fan,
 			fan);
@@ -372,7 +440,15 @@ void Shelf::paintFeatured(QPainter &p, int index, QRect rect) {
 
 	const auto &padding = st::plumaMusicFeaturedPadding;
 	// Never under the covers: those of a mix take more than one does.
-	const auto textWidth = card.fan.empty()
+	const auto textWidth = wide
+		? (cover.x()
+			- (card.fan.empty()
+				? st::plumaMusicFeaturedTextSkipWide
+				: (st::plumaMusicFeaturedTextSkipFanWide
+					+ st::plumaMusicFeaturedFanShiftWide))
+			- rect.x()
+			- padding.left())
+		: card.fan.empty()
 		? st::plumaMusicFeaturedTextWidth
 		: st::plumaMusicFeaturedTextWidthFan;
 	const auto left = rect.x() + padding.left();
@@ -388,9 +464,11 @@ void Shelf::paintFeatured(QPainter &p, int index, QRect rect) {
 	top += st::plumaMusicFeaturedCaptionFont->height
 		+ st::plumaMusicFeaturedTitleTop;
 
-	const auto &font = st::plumaMusicFeaturedTitleFont;
+	const auto &font = _st->titleFont;
 	const auto lines = Ui::Text::String(
-		st::plumaMusicFeaturedTitleStyle,
+		(wide
+			? st::plumaMusicFeaturedTitleStyleWide
+			: st::plumaMusicFeaturedTitleStyle),
 		card.title,
 		kDefaultTextOptions,
 		textWidth);
@@ -405,15 +483,23 @@ void Shelf::paintFeatured(QPainter &p, int index, QRect rect) {
 		.elisionLines = st::plumaMusicFeaturedTitleLines,
 	});
 	top += titleHeight + st::plumaMusicFeaturedSubtitleTop;
-	const auto &subtitle = st::plumaMusicFeaturedSubtitleFont;
 	const auto button = playRect(index);
-	if (!card.subtitle.isEmpty() && top + subtitle->height <= button.y()) {
-		p.setFont(subtitle);
+	const auto subtitleLines = std::min(
+		((button.y() - top) / st::plumaMusicFeaturedSubtitleFont->height),
+		st::plumaMusicFeaturedTitleLines);
+	if (!card.subtitle.isEmpty() && subtitleLines > 0) {
+		const auto subtitle = Ui::Text::String(
+			st::plumaMusicFeaturedSubtitleStyle,
+			card.subtitle,
+			kDefaultTextOptions,
+			textWidth);
 		p.setPen(OnCard(0.62));
-		p.drawText(
-			left,
-			top + subtitle->ascent,
-			subtitle->elided(card.subtitle, textWidth));
+		subtitle.draw(p, {
+			.position = QPoint(left, top),
+			.outerWidth = width(),
+			.availableWidth = textWidth,
+			.elisionLines = subtitleLines,
+		});
 	}
 
 	const auto over = (_over == Over{ Part::Play, index });
@@ -426,8 +512,8 @@ void Shelf::paintFeatured(QPainter &p, int index, QRect rect) {
 		p.setPen(QPen(st::windowActiveTextFg, 2.));
 		p.drawRoundedRect(
 			QRectF(rect).marginsRemoved({ 1., 1., 1., 1. }),
-			_st.radius,
-			_st.radius);
+			_st->radius,
+			_st->radius);
 	}
 }
 
@@ -520,8 +606,8 @@ void Shelf::mouseReleaseEvent(QMouseEvent *e) {
 
 void Shelf::activate(Over over) {
 	const auto page = std::max(
-		width() - _st.size.width() / 2,
-		_st.size.width());
+		width() - _size.width() / 2,
+		_size.width());
 	// A copy: opening a page may destroy the shelf.
 	switch (over.part) {
 	case Part::None: break;
@@ -550,11 +636,18 @@ void Shelf::setFocused(int index) {
 void Shelf::keyPressEvent(QKeyEvent *e) {
 	const auto count = int(_cards.size());
 	const auto key = e->key();
-	if (count && (key == Qt::Key_Left || key == Qt::Key_Right)) {
-		setFocused(std::clamp(
-			_focused + (key == Qt::Key_Right ? 1 : -1),
-			0,
-			count - 1));
+	const auto by = (key == Qt::Key_Left)
+		? -1
+		: (key == Qt::Key_Right)
+		? 1
+		: (key == Qt::Key_Up)
+		? -_columns
+		: (key == Qt::Key_Down)
+		? _columns
+		: 0;
+	const auto to = _focused + by;
+	if (count && by && (std::abs(by) == 1 || (to >= 0 && to < count))) {
+		setFocused(std::clamp(to, 0, count - 1));
 	} else if (_focused >= 0
 		&& (key == Qt::Key_Return
 			|| key == Qt::Key_Enter

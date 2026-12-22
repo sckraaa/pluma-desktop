@@ -19,20 +19,20 @@ rpl::producer<QString> ListeningPrivacyController::title() const {
 }
 
 rpl::producer<QString> ListeningPrivacyController::optionsTitleKey() const {
-	return tr::lng_pluma_music_listening_who();
+	return tr::lng_pluma_music_listening_privacy_who();
 }
 
 rpl::producer<TextWithEntities> ListeningPrivacyController::warning() const {
-	return tr::lng_pluma_music_listening_about(tr::marked);
+	return tr::lng_pluma_music_listening_privacy_text(tr::marked);
 }
 
 rpl::producer<QString> ListeningPrivacyController::exceptionButtonTextKey(
 		Exception exception) const {
 	switch (exception) {
 	case Exception::Always:
-		return tr::lng_pluma_music_listening_always();
+		return tr::lng_edit_privacy_lastseen_always_title();
 	case Exception::Never:
-		return tr::lng_pluma_music_listening_never();
+		return tr::lng_edit_privacy_lastseen_never_title();
 	}
 	Unexpected("Invalid exception value.");
 }
@@ -44,7 +44,7 @@ rpl::producer<QString> ListeningPrivacyController::exceptionBoxTitle(
 
 auto ListeningPrivacyController::exceptionsDescription() const
 -> rpl::producer<QString> {
-	return tr::lng_pluma_music_listening_exceptions();
+	return tr::lng_edit_privacy_lastseen_exceptions();
 }
 
 } // namespace PlumaMusic

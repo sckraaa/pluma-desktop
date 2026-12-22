@@ -126,6 +126,9 @@ public:
 	void removeUpcoming(int key);
 	void moveUpcoming(int key, int before); // before 0: to the end.
 	[[nodiscard]] bool isRadio() const;
+	// After the end of a queue similar music plays, a setting of the app.
+	[[nodiscard]] static bool Autoplay();
+	void setAutoplay(bool autoplay);
 	// What the server says of a track now: a clip or a text it has.
 	void applyKnown(const Track &track);
 
@@ -144,6 +147,8 @@ public:
 	// The one that plays it, from the queue or from a message.
 	[[nodiscard]] static Player *Playing(const AudioMsgId &id);
 	[[nodiscard]] static Player *Playing(not_null<const HistoryItem*> item);
+	// What the track that plays is, for the app's bar over the chats.
+	[[nodiscard]] static const Track *PlayingTrack(const AudioMsgId &id);
 	[[nodiscard]] static rpl::producer<> QueueChanges();
 	[[nodiscard]] bool canMove(int delta) const;
 	bool move(int delta);
@@ -210,6 +215,7 @@ private:
 	void requestNext(TrackId id, crl::time till);
 	void cancelNext();
 	void loadRest(PlayOptions options, int queue);
+	[[nodiscard]] bool needsMore() const;
 	void extendRadio();
 	void pauseOther();
 	void markGone(TrackId id);
@@ -231,6 +237,8 @@ private:
 	int _passed = 0; // Lost tracks of a chat passed by in a row.
 	int _queue = 0; // Counts the queues: what is late is of an older one.
 	bool _radio = false;
+	bool _loadingRest = false;
+	base::flat_set<Key> _added; // By the autoplay.
 
 	rpl::variable<State> _state;
 	base::flat_set<TrackId> _gone;

@@ -9,12 +9,16 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "base/timer.h"
 #include "pluma_music/pluma_music_cover.h"
 #include "pluma_music/pluma_music_player.h"
-#include "window/section_memento.h"
-#include "window/section_widget.h"
+#include "ui/layers/layer_widget.h"
+#include "ui/widgets/shadow.h"
 
 namespace Ui {
 class PopupMenu;
 } // namespace Ui
+
+namespace Window {
+class SessionController;
+} // namespace Window
 
 namespace PlumaMusic {
 
@@ -30,49 +34,31 @@ enum class PlayerPane {
 	Queue,
 };
 
-void ShowPlayer(not_null<Window::SessionController*> controller);
+// Without a pane a wide window opens with what plays next beside the cover
+// and a narrow one with the cover alone.
+void ShowPlayer(
+	not_null<Window::SessionController*> controller,
+	std::optional<PlayerPane> pane = std::nullopt);
 
-class PlayerMemento final : public Window::SectionMemento {
+// The player of the section over the whole window: the cover, the line, the
+// buttons, and beside them the text of the song or what plays next. The bars
+// of the pages and of the chats are the same player in one line.
+class PlayerLayer final : public Ui::LayerWidget {
 public:
-	explicit PlayerMemento(PlayerPane pane = PlayerPane::None);
-
-	object_ptr<Window::SectionWidget> createWidget(
+	PlayerLayer(
 		QWidget *parent,
 		not_null<Window::SessionController*> controller,
-		Window::Column column,
-		const QRect &geometry) override;
+		std::optional<PlayerPane> pane);
+	~PlayerLayer();
 
-private:
-	const PlayerPane _pane = PlayerPane::None;
-
-};
-
-// The player of the section in the place of a chat: the cover, the line, the
-// buttons, and beside them the text of the song or what plays next. The bar
-// over the chats is the same player in one line.
-class PlayerSection final : public Window::SectionWidget {
-public:
-	PlayerSection(
-		QWidget *parent,
-		not_null<Window::SessionController*> controller,
-		PlayerPane pane);
-	~PlayerSection();
-
-	bool showInternal(
-		not_null<Window::SectionMemento*> memento,
-		const Window::SectionShow &params) override;
-	bool sameTypeAs(not_null<Window::SectionMemento*> memento) override;
-	std::shared_ptr<Window::SectionMemento> createMemento() override;
-
-	bool floatPlayerHandleWheelEvent(QEvent *e) override;
-	QRect floatPlayerAvailableRect() override;
+	void parentResized() override;
+	bool closeByOutsideClick() const override;
 
 protected:
 	void resizeEvent(QResizeEvent *e) override;
 	void paintEvent(QPaintEvent *e) override;
 	void keyPressEvent(QKeyEvent *e) override;
 	void doSetInnerFocus() override;
-	void showFinishedHook() override;
 
 private:
 	void setupButtons();
@@ -91,9 +77,11 @@ private:
 	[[nodiscard]] bool wide() const;
 	[[nodiscard]] QString statusText() const;
 
+	const not_null<Window::SessionController*> _controller;
 	const not_null<Music*> _music;
 	const not_null<Player*> _player;
 	Covers _covers;
+	const Ui::BoxShadow _coverShadow;
 	std::optional<Track> _track;
 
 	const object_ptr<InkButton> _back;
@@ -112,6 +100,8 @@ private:
 	object_ptr<LyricsPane> _lyrics = { nullptr };
 	object_ptr<QueuePane> _queue = { nullptr };
 
+	const std::optional<PlayerPane> _wanted;
+	bool _unsized = true; // The pane is chosen by the first width.
 	PlayerPane _pane = PlayerPane::None;
 	QRect _coverRect;
 	QRect _titleRect;

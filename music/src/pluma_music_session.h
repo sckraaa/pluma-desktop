@@ -20,6 +20,7 @@ namespace PlumaMusic {
 class Downloads;
 class Listening;
 class Player;
+struct SectionState;
 
 struct LyricsLine {
 	crl::time time = -1; // None if the text is not timed.
@@ -89,6 +90,9 @@ public:
 	// starts, so without the network it is what the last start knew: the
 	// downloaded music is there then.
 	[[nodiscard]] bool available() const;
+
+	// Where the section of a window was left.
+	[[nodiscard]] SectionState &sectionState() const;
 
 	// Before the data of the session goes: the player's messages live there.
 	void clear();
@@ -193,6 +197,7 @@ private:
 	rpl::event_stream<> _savedChanges;
 	rpl::event_stream<> _libraryChanges;
 
+	const std::unique_ptr<SectionState> _sectionState;
 	std::unique_ptr<Downloads> _downloads;
 	std::unique_ptr<Listening> _listening;
 	std::unique_ptr<Player> _player;

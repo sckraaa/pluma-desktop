@@ -264,7 +264,7 @@ void LyricsPane::load() {
 	_scroll->takeWidget<QWidget>().destroy();
 	_scroll->hide();
 	setCursor(style::cur_default);
-	_message = _id ? tr::lng_pluma_music_lyrics_loading(tr::now) : QString();
+	_message = _id ? tr::lng_contacts_loading(tr::now) : QString();
 	update();
 	if (!_id) {
 		return;

@@ -15,6 +15,7 @@ namespace PlumaMusic {
 // not know is left out.
 struct HomeMix {
 	QString title;
+	QString about;
 	std::vector<Track> tracks;
 };
 struct HomePick {

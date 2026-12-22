@@ -345,14 +345,14 @@ void ShowClearHistory(not_null<Window::SessionController*> controller) {
 void ShowRemoveDownloads(not_null<Window::SessionController*> controller) {
 	const auto music = &controller->session().plumaMusic();
 	controller->show(Ui::MakeConfirmBox({
-		.text = tr::lng_pluma_music_remove_downloads_text(),
+		.text = tr::lng_pluma_music_remove_all_downloads_text(),
 		.confirmed = [=](Fn<void()> close) {
 			music->downloads().removeAll();
 			close();
 		},
 		.confirmText = tr::lng_box_delete(),
 		.confirmStyle = &st::attentionBoxButton,
-		.title = tr::lng_pluma_music_remove_downloads(),
+		.title = tr::lng_pluma_music_remove_all_downloads(),
 	}));
 }
 

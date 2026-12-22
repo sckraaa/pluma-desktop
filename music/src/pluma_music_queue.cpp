@@ -390,14 +390,19 @@ QueuePane::QueuePane(
 , _player(&controller->session().plumaMusic().player())
 , _shuffle(
 	this,
-	InkButton::Kind::Toggle,
+	InkButton::Kind::Tile,
 	st::plumaMusicInkToggle,
 	st::plumaMusicInkShuffle)
 , _repeat(
 	this,
-	InkButton::Kind::Toggle,
+	InkButton::Kind::Tile,
 	st::plumaMusicInkToggle,
 	st::plumaMusicInkRepeat)
+, _autoplay(
+	this,
+	InkButton::Kind::Tile,
+	st::plumaMusicInkToggle,
+	st::plumaMusicInkAutoplay)
 , _scroll(this, st::plumaMusicInkScroll) {
 	_inner = _scroll->setOwnedWidget(object_ptr<Inner>(
 		_scroll,
@@ -422,7 +427,7 @@ QueuePane::QueuePane(
 				: Media::OrderMode::Shuffle);
 		Core::App().saveSettingsDelayed();
 	});
-	_repeat->setAccessibleName(tr::lng_schedule_repeat_label(tr::now));
+	_repeat->setAccessibleName(tr::lng_pluma_music_repeat(tr::now));
 	settings.playerRepeatModeValue() | rpl::on_next([=](
 			Media::RepeatMode mode) {
 		_repeat->setOn(mode != Media::RepeatMode::None);
@@ -442,9 +447,15 @@ QueuePane::QueuePane(
 		Core::App().saveSettingsDelayed();
 	});
 
+	_autoplay->setAccessibleName(tr::lng_pluma_music_autoplay(tr::now));
+	_autoplay->setClickedCallback([=] {
+		_player->setAutoplay(!Player::Autoplay());
+	});
+
 	rpl::merge(
 		_player->stateValue() | rpl::to_empty,
-		Media::Player::instance()->playlistChanges(kSong)
+		Media::Player::instance()->playlistChanges(kSong),
+		settings.playerRepeatModeValue() | rpl::to_empty
 	) | rpl::on_next([=] {
 		// The queue may be changed from inside of the player.
 		crl::on_main(this, [=] { refresh(); });
@@ -486,9 +497,15 @@ void QueuePane::refresh() {
 			}
 		}
 	} else {
+		const auto repeated = Core::App().settings().playerRepeatMode()
+			!= Media::RepeatMode::None;
 		_about = _player->isRadio()
 			? tr::lng_pluma_music_station(tr::now)
-			: QString();
+			: repeated
+			? QString()
+			: Player::Autoplay()
+			? tr::lng_pluma_music_autoplay_text(tr::now)
+			: tr::lng_pluma_music_queue_stops(tr::now);
 		for (auto &next : _player->upcoming()) {
 			rows.push_back({
 				.key = next.key,
@@ -499,6 +516,11 @@ void QueuePane::refresh() {
 			});
 		}
 	}
+	// A chat and a station have an order of their own.
+	_autoplay->setVisible(!_player->currentMessage() && !_player->isRadio());
+	_autoplay->setOn(Player::Autoplay());
+	updateButtons();
+
 	// The app picks the next song of a chat when its turn comes.
 	const auto random = _player->currentMessage()
 		&& (Core::App().settings().playerOrderMode()
@@ -513,14 +535,22 @@ void QueuePane::refresh() {
 	update();
 }
 
+void QueuePane::updateButtons() {
+	auto right = st::plumaMusicQueuePadding.right();
+	for (const auto button : {
+		_autoplay.data(),
+		_repeat.data(),
+		_shuffle.data(),
+	}) {
+		if (!button->isHidden()) {
+			button->moveToRight(right, st::plumaMusicQueueButtonsTop, width());
+			right += button->width() + st::plumaMusicInkSkip;
+		}
+	}
+}
+
 void QueuePane::resizeEvent(QResizeEvent *e) {
-	const auto &padding = st::plumaMusicQueuePadding;
-	const auto top = (st::plumaMusicQueueHeader - _repeat->height()) / 2;
-	_repeat->moveToRight(padding.right(), top, width());
-	_shuffle->moveToRight(
-		padding.right() + _repeat->width() + st::plumaMusicInkSkip,
-		top,
-		width());
+	updateButtons();
 	_scroll->setGeometry(
 		0,
 		st::plumaMusicQueueHeader,
@@ -534,15 +564,18 @@ void QueuePane::paintEvent(QPaintEvent *e) {
 	const auto left = st::plumaMusicQueuePadding.left();
 	const auto &title = st::plumaMusicQueueTitleFont;
 	const auto &about = st::plumaMusicRowSubtitleFont;
-	const auto full = title->height + (_about.isEmpty() ? 0 : about->height);
-	const auto top = (st::plumaMusicQueueHeader - full) / 2;
+	const auto top = st::plumaMusicQueueButtonsTop
+		+ (_repeat->height() - title->height) / 2;
 	p.setFont(title);
 	p.setPen(InkColor());
 	p.drawText(left, top + title->ascent, tr::lng_pluma_music_up_next(tr::now));
 	p.setPen(InkColor(0.6));
 	if (!_about.isEmpty()) {
 		p.setFont(about);
-		p.drawText(left, top + title->height + about->ascent, _about);
+		p.drawText(
+			left,
+			st::plumaMusicQueueAboutTop + about->ascent,
+			about->elided(_about, width() - 2 * left));
 	}
 	if (!_empty.isEmpty()) {
 		p.setFont(st::plumaMusicInkMessageFont);

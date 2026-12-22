@@ -13,15 +13,28 @@ namespace {
 
 constexpr auto kPickedAlbums = 3;
 
-[[nodiscard]] QString MixTitle(const QString &kind) {
+struct MixTexts {
+	QString title;
+	QString about;
+};
+[[nodiscard]] MixTexts TextsOfMix(const QString &kind) {
 	if (kind == u"mix_deeper"_q) {
-		return tr::lng_pluma_music_home_mix_deeper(tr::now);
+		return {
+			tr::lng_pluma_music_home_mix_deeper(tr::now),
+			tr::lng_pluma_music_home_mix_deeper_text(tr::now),
+		};
 	} else if (kind == u"mix_recall"_q) {
-		return tr::lng_pluma_music_home_mix_recall(tr::now);
+		return {
+			tr::lng_pluma_music_home_mix_recall(tr::now),
+			tr::lng_pluma_music_home_mix_recall_text(tr::now),
+		};
 	} else if (kind == u"mix_new"_q) {
-		return tr::lng_pluma_music_home_mix_new(tr::now);
+		return {
+			tr::lng_pluma_music_home_mix_new(tr::now),
+			tr::lng_pluma_music_home_mix_new_text(tr::now),
+		};
 	}
-	return QString();
+	return {};
 }
 
 [[nodiscard]] QString GenreTitle(const QString &kind) {
@@ -99,14 +112,15 @@ HomeScreen MakeHomeScreen(const std::vector<HomeSection> &sections) {
 	auto result = HomeScreen();
 	auto mixes = std::vector<HomeMix>();
 	for (const auto &section : sections) {
-		if (const auto mix = MixTitle(section.kind); !mix.isEmpty()) {
+		if (const auto mix = TextsOfMix(section.kind)
+			; !mix.title.isEmpty()) {
 			if (!section.tracks.empty()) {
-				mixes.push_back({ mix, section.tracks });
+				mixes.push_back({ mix.title, mix.about, section.tracks });
 			}
 		} else if (const auto genre = GenreTitle(section.kind)
 			; !genre.isEmpty()) {
 			if (!section.tracks.empty()) {
-				result.genres.push_back({ genre, section.tracks });
+				result.genres.push_back({ genre, QString(), section.tracks });
 			}
 		} else if (section.kind == u"recent"_q) {
 			result.recentAlbums = section.albums;

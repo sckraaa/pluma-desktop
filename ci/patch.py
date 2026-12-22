@@ -11310,6 +11310,7 @@ MUSIC_PLAYER_H = SOURCES + "/media/player/media_player_instance.h"
 MUSIC_LISTEN_TRACKER = SOURCES + "/media/player/media_player_listen_tracker.cpp"
 MUSIC_PLAYER_WIDGET = SOURCES + "/media/player/media_player_widget.cpp"
 MUSIC_MAIN_WIDGET = SOURCES + "/mainwidget.cpp"
+MUSIC_MAIN_WIDGET_H = SOURCES + "/mainwidget.h"
 MUSIC_API_WRAP = SOURCES + "/apiwrap.cpp"
 MUSIC_API_UPDATES = SOURCES + "/api/api_updates.cpp"
 MUSIC_DATA_SESSION = SOURCES + "/data/data_session.cpp"
@@ -11340,6 +11341,7 @@ MUSIC_PLAYER_INCLUDE = '#include "pluma_music/pluma_music_player.h" // pluma\n'
 MUSIC_LISTENING_INCLUDE = '#include "pluma_music/pluma_music_listening.h" // pluma\n'
 MUSIC_STYLE_INCLUDE = '#include "styles/style_pluma_music.h" // pluma\n'
 MUSIC_SHARE_INCLUDE = '#include "pluma_music/pluma_music_share.h" // pluma\n'
+MUSIC_BAR_INCLUDE = '#include "pluma_music/pluma_music_bar.h" // pluma\n'
 MUSIC_ATTACH_INCLUDE = '#include "pluma_music/pluma_music_attach.h" // pluma\n'
 MUSIC_CHAT_INCLUDE = '#include "pluma_music/pluma_music_chat.h" // pluma\n'
 MUSIC_SECTION_INCLUDE = '#include "pluma_music/pluma_music_section.h" // pluma\n'
@@ -11431,7 +11433,7 @@ MUSIC_SECTION_EDITS = (
      "\tif (!document\n\t\t|| !document->isSong()\n"
      "\t\t|| PlumaMusic::Player::Playing(state.id)) { // pluma: it reports itself\n"),
     # A press on the name of the track opens the section.
-    (MUSIC_PLAYER_WIDGET, *_before('#include "main/main_session.h"\n', MUSIC_PLAYER_INCLUDE + MUSIC_SHARE_INCLUDE)),
+    (MUSIC_PLAYER_WIDGET, *_before('#include "main/main_session.h"\n', MUSIC_BAR_INCLUDE + MUSIC_PLAYER_INCLUDE + MUSIC_SHARE_INCLUDE)),
     (MUSIC_PLAYER_WIDGET,
      "\t\t&& (document->session().uniqueId()\n\t\t\t!= _controller->session().uniqueId());\n",
      "\t\t&& ((document->session().uniqueId()\n\t\t\t!= _controller->session().uniqueId())\n"
@@ -11442,6 +11444,34 @@ MUSIC_SECTION_EDITS = (
      "\t\t\t\tnot_null<const HistoryItem*> item) {\n"
      "\t\t\tif (PlumaMusic::ShowForTrack(_controller, item)) { // pluma\n\t\t\t\treturn;\n\t\t\t}\n"
      "\t\t\tconst auto peer = item->history()->peer;\n"),
+    # The wide layout: the pages of the section stand where the chats do, with a bar of
+    # the player of their own, and the section follows what is there.
+    (MUSIC_MAIN_WIDGET_H, *_before("\t[[nodiscard]] Window::SectionWidget *firstSection() const;\n",
+     "\t// pluma: the Music section beside the chats, and its bar of the player.\n"
+     "\t[[nodiscard]] Window::SectionWidget *plumaMainSection() const;\n"
+     "\t[[nodiscard]] bool plumaPlayerHidden() const;\n"
+     "\tvoid plumaPlayerUpdated();\n")),
+    (MUSIC_MAIN_WIDGET, *_before("int MainWidget::getMainSectionTop() const {\n",
+     "// pluma: a page of the Music section has a bar of the player of its own.\n"
+     "Window::SectionWidget *MainWidget::plumaMainSection() const {\n\treturn _mainSection.data();\n}\n\n"
+     "bool MainWidget::plumaPlayerHidden() const {\n"
+     "\treturn !isOneColumn() && PlumaMusic::ShowsPlayer(_mainSection.data());\n}\n\n"
+     "void MainWidget::plumaPlayerUpdated() {\n\tupdateControlsGeometry();\n}\n\n")),
+    (MUSIC_MAIN_WIDGET,
+     "\treturn _callTopBarHeight + _exportTopBarHeight + _playerHeight;\n",
+     "\treturn _callTopBarHeight\n\t\t+ _exportTopBarHeight\n"
+     "\t\t+ (plumaPlayerHidden() ? 0 : _playerHeight); // pluma\n"),
+    (MUSIC_MAIN_WIDGET,
+     "\t\t\t_player->moveToLeft(\n\t\t\t\tdialogsWidth,\n"
+     "\t\t\t\t_callTopBarHeight + _exportTopBarHeight);\n",
+     "\t\t\t_player->moveToLeft(\n\t\t\t\tdialogsWidth,\n"
+     "\t\t\t\t(plumaPlayerHidden() // pluma\n"
+     "\t\t\t\t\t? (-2 * _player->height())\n"
+     "\t\t\t\t\t: (_callTopBarHeight + _exportTopBarHeight)));\n"),
+    (MUSIC_MAIN_WIDGET,
+     "\t_controller->setMainSectionShown(_mainSection || _history->peer());\n",
+     "\t_controller->setMainSectionShown(_mainSection || _history->peer());\n"
+     "\tPlumaMusic::MainSectionChanged(_controller); // pluma\n"),
     # The music of a chat (task 150): a message with a track plays as a song of it.
     (MUSIC_PLAYER,
      "\tconst auto jumpByItem = [&](not_null<HistoryItem*> item) {\n"
@@ -11601,6 +11631,32 @@ MUSIC_SECTION_EDITS = (
      "\t\t\tresult += _plumaForward->width();\n\t\t}\n"
      "\t\tresult += _repeatToggle->width()\n"),
     (MUSIC_PLAYER_WIDGET, *_before('#include "styles/style_media_player.h"\n', MUSIC_STYLE_INCLUDE)),
+    # The section's music has its cover in the bar, and one speed: with no button of it
+    # the speed chosen for audio files would stay with no way back (the owner, 2026-12-22).
+    (MUSIC_PLAYER_WIDGET_H, *_before("namespace Media {\nenum class OrderMode;\n",
+     "namespace PlumaMusic { // pluma\nclass ChatsBarCover;\n} // namespace PlumaMusic\n\n")),
+    (MUSIC_PLAYER_WIDGET_H, "\tobject_ptr<Ui::FlatLabel> _nameLabel;\n",
+     "\tobject_ptr<PlumaMusic::ChatsBarCover> _plumaCover; // pluma\n\tobject_ptr<Ui::FlatLabel> _nameLabel;\n"),
+    (MUSIC_PLAYER_WIDGET, ", _nameLabel(this, st::mediaPlayerName)\n",
+     ", _plumaCover(this) // pluma\n, _nameLabel(this, st::mediaPlayerName)\n"),
+    (MUSIC_PLAYER_WIDGET, "\tresult += st::mediaPlayerPadding;\n\treturn result;\n}\n\nint Widget::getNameRight() const {\n",
+     "\tresult += st::mediaPlayerPadding;\n"
+     "\tif (!_plumaCover->isHidden()) { // pluma\n"
+     "\t\tresult += _plumaCover->width() + st::mediaPlayerPadding;\n\t}\n"
+     "\treturn result;\n}\n\nint Widget::getNameRight() const {\n"),
+    (MUSIC_PLAYER_WIDGET, "\t_nameLabel->resizeToNaturalWidth(widthForName);\n",
+     "\t_plumaCover->moveToLeft( // pluma\n"
+     "\t\tleft - st::mediaPlayerPadding - _plumaCover->width(),\n"
+     "\t\t(st::mediaPlayerHeight - _plumaCover->height()) / 2);\n"
+     "\t_nameLabel->resizeToNaturalWidth(widthForName);\n"),
+    (MUSIC_PLAYER_WIDGET, "\t_speedController->reloadFromLookup();\n\n\tauto textWithEntities",
+     "\t_speedController->reloadFromLookup();\n\t_plumaCover->showFor(current); // pluma\n\n\tauto textWithEntities"),
+    (MUSIC_PLAYER_WIDGET, "\treturn _lastSongId.changeablePlaybackSpeed()\n",
+     "\treturn _lastSongId.changeablePlaybackSpeed()\n"
+     "\t\t&& !PlumaMusic::Player::Playing(_lastSongId) // pluma\n"),
+    (MUSIC_PLAYER, "\tif (!audioId.changeablePlaybackSpeed()) {\n\t\treturn 1.;\n",
+     "\tif (!audioId.changeablePlaybackSpeed()\n"
+     "\t\t|| PlumaMusic::Player::Playing(audioId)) { // pluma: it has one speed\n\t\treturn 1.;\n"),
     # What people listen to (task 154).
     (MUSIC_USER_PRIVACY_H, "\t\tSavedMusic,\n", "\t\tSavedMusic,\n\t\tPlumaListening, // pluma\n"),
     (MUSIC_USER_PRIVACY, "\tcase Key::SavedMusic: return MTP_inputPrivacyKeySavedMusic();\n",
@@ -11740,7 +11796,7 @@ MUSIC_SECTION_EDITS = (
      "\t\tconst auto musicIsland = AddIsland(container);\n"
      "\t\tPlumaMusic::FillStorage(musicIsland, controller());\n"
      "\t\tUi::AddSkip(musicIsland, st::localStorageIslandPadding);\n"
-     "\t\taddAbout(tr::lng_pluma_music_downloads_about());\n\t}\n"),
+     "\t\taddAbout(tr::lng_pluma_music_downloaded_music_text());\n\t}\n"),
     (MUSIC_STORAGE_ACCOUNT_H, "\t[[nodiscard]] QString cachePath() const;\n",
      "\t[[nodiscard]] QString cachePath() const;\n"
      "\t[[nodiscard]] QString plumaMusicPath() const; // pluma: the downloaded music\n"),

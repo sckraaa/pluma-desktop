@@ -52,10 +52,10 @@ void FillStorage(
 	const auto changed = [=] {
 		return rpl::single(rpl::empty) | rpl::then(downloads->changes());
 	};
-	Ui::AddSubsectionTitle(container, tr::lng_pluma_music_downloads_title());
+	Ui::AddSubsectionTitle(container, tr::lng_pluma_music_downloaded_music());
 	Settings::AddButtonWithLabel(
 		container,
-		tr::lng_pluma_music_on_device(),
+		tr::lng_pluma_music_downloaded(),
 		changed() | rpl::map([=] {
 			return Ui::FormatSizeText(downloads->size());
 		}) | rpl::distinct_until_changed(),
@@ -96,7 +96,7 @@ void FillStorage(
 			container,
 			object_ptr<Ui::SettingsButton>(
 				container,
-				tr::lng_pluma_music_remove_downloads(),
+				tr::lng_pluma_music_remove_all_downloads(),
 				st::settingsAttentionButton)));
 	remove->entity()->setClickedCallback([=] {
 		ShowRemoveDownloads(controller);

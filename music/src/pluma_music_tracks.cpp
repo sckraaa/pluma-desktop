@@ -10,6 +10,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "main/main_session.h"
 #include "pluma_music/pluma_music_actions.h"
 #include "pluma_music/pluma_music_downloads.h"
+#include "pluma_music/pluma_music_page.h"
+#include "pluma_music/pluma_music_rows.h"
+#include "pluma_music/pluma_music_section.h"
 #include "ui/text/format_values.h"
 #include "ui/widgets/menu/menu_add_action_callback.h"
 #include "ui/widgets/menu/menu_add_action_callback_factory.h"
@@ -71,6 +74,7 @@ void TrackList::setTracks(
 		const QString &nextOffset) {
 	_tracks = std::move(tracks);
 	_nextOffset = nextOffset;
+	refreshAlbums();
 	_over = _pressed = Over();
 	_dragging = _dragFrom = -1;
 	if (_focused >= int(_tracks.size())) {
@@ -89,6 +93,7 @@ void TrackList::addTracks(
 		std::make_move_iterator(begin(tracks)),
 		std::make_move_iterator(end(tracks)));
 	_nextOffset = nextOffset;
+	refreshAlbums();
 	resizeToWidth(width());
 	update();
 	checkPreload();
@@ -126,7 +131,51 @@ rpl::producer<Ui::ScrollToRequest> TrackList::scrollToRequests() const {
 }
 
 int TrackList::resizeGetHeight(int newWidth) {
-	return int(_tracks.size()) * st::plumaMusicRowHeight;
+	return (WideContent(newWidth) ? st::plumaMusicTableHeader : 0)
+		+ int(_tracks.size()) * st::plumaMusicRowHeight;
+}
+
+bool TrackList::table() const {
+	return WideContent(width());
+}
+
+int TrackList::rowsTop() const {
+	return table() ? st::plumaMusicTableHeader : 0;
+}
+
+int TrackList::numberLeft() const {
+	return ContentPadding(width());
+}
+
+int TrackList::coverLeft() const {
+	return ContentPadding(width())
+		+ (table() ? st::plumaMusicTableNumber : 0);
+}
+
+int TrackList::textLeft() const {
+	return coverLeft() + (_descriptor.covers
+		? (st::plumaMusicRowTextLeft - st::plumaMusicPadding.left())
+		: 0);
+}
+
+void TrackList::refreshAlbums() {
+	// On the page of an album it would be the same one in every row.
+	_albums = _descriptor.covers
+		&& ranges::any_of(_tracks, [](const Track &track) {
+			return !track.album.isEmpty();
+		});
+}
+
+QRect TrackList::albumRect(int index) const {
+	if (!table() || !_albums || _reordering) {
+		return QRect();
+	}
+	const auto row = rowRect(index);
+	const auto from = textLeft();
+	const auto till = partRect(index, Part::Heart).x()
+		- st::plumaMusicTableSkip;
+	const auto left = from + (till - from) * 11 / 20;
+	return QRect(left, row.y(), std::max(till - left, 0), row.height());
 }
 
 void TrackList::visibleTopBottomUpdated(int visibleTop, int visibleBottom) {
@@ -147,17 +196,37 @@ void TrackList::checkPreload() {
 QRect TrackList::rowRect(int index) const {
 	const auto margin = st::plumaMusicRowMargin;
 	const auto height = st::plumaMusicRowHeight;
-	return QRect(margin, index * height, width() - 2 * margin, height);
+	return table()
+		? QRect(
+			ContentPadding(width()) - margin,
+			rowsTop() + index * height,
+			width() - 2 * (ContentPadding(width()) - margin),
+			height)
+		: QRect(margin, index * height, width() - 2 * margin, height);
 }
 
 QRect TrackList::partRect(int index, Part part) const {
 	const auto row = rowRect(index);
 	if (part == Part::Row) {
 		return row;
+	} else if (part == Part::Album) {
+		const auto &track = _tracks[index];
+		const auto column = albumRect(index);
+		if (column.isEmpty() || !track.albumId || track.album.isEmpty()) {
+			return QRect();
+		}
+		const auto &font = st::plumaMusicRowSubtitleFont;
+		return QRect(
+			column.x(),
+			row.y() + (row.height() - font->height) / 2,
+			std::min(font->width(track.album), column.width()),
+			font->height);
 	}
 	const auto size = st::plumaMusicRowButton;
 	const auto top = row.y() + (row.height() - size) / 2;
-	const auto right = row.x() + row.width() - st::plumaMusicRowMargin / 2;
+	const auto right = table()
+		? (width() - ContentPadding(width()))
+		: (row.x() + row.width() - st::plumaMusicRowMargin / 2);
 	return (part == Part::Menu)
 		? QRect(right - size, top, size, size)
 		: QRect(
@@ -168,13 +237,14 @@ QRect TrackList::partRect(int index, Part part) const {
 }
 
 auto TrackList::overAt(QPoint position) const -> Over {
-	const auto index = position.y() / st::plumaMusicRowHeight;
-	if (position.y() < 0
+	const auto top = position.y() - rowsTop();
+	const auto index = top / st::plumaMusicRowHeight;
+	if (top < 0
 		|| index >= int(_tracks.size())
 		|| !rowRect(index).contains(position)) {
 		return {};
 	}
-	for (const auto part : { Part::Heart, Part::Menu }) {
+	for (const auto part : { Part::Heart, Part::Menu, Part::Album }) {
 		if (partRect(index, part).contains(position)) {
 			return { index, part };
 		}
@@ -198,13 +268,59 @@ void TrackList::paintEvent(QPaintEvent *e) {
 	auto p = QPainter(this);
 	const auto clip = e->rect();
 	const auto height = st::plumaMusicRowHeight;
-	const auto from = std::max(clip.y() / height, 0);
+	const auto top = rowsTop();
+	if (top > 0 && clip.y() < top) {
+		paintTableHeader(p);
+	}
+	const auto from = std::max((clip.y() - top) / height, 0);
 	const auto till = std::min(
-		(clip.y() + clip.height() + height - 1) / height,
+		(clip.y() - top + clip.height() + height - 1) / height,
 		int(_tracks.size()));
 	for (auto i = from; i < till; ++i) {
 		paintRow(p, i);
 	}
+}
+
+void TrackList::paintTableHeader(QPainter &p) {
+	const auto height = st::plumaMusicTableHeader;
+	const auto &font = st::plumaMusicTableFont;
+	const auto baseline = (height - font->height) / 2 + font->ascent;
+	p.setFont(font);
+	p.setPen(st::windowSubTextFg);
+	p.drawText(
+		QRect(
+			numberLeft(),
+			0,
+			st::plumaMusicTableNumberText,
+			height),
+		Qt::AlignCenter,
+		u"#"_q);
+	p.drawText(
+		coverLeft(),
+		baseline,
+		tr::lng_pluma_music_column_title(tr::now));
+	if (!_tracks.empty()) {
+		if (const auto album = albumRect(0); !album.isEmpty()) {
+			p.drawText(
+				album.x(),
+				baseline,
+				tr::lng_pluma_music_album(tr::now));
+		}
+		const auto &icon = st::plumaMusicTableClock;
+		const auto menu = partRect(0, Part::Menu);
+		icon.paint(
+			p,
+			menu.x() + menu.width() - icon.width(),
+			(height - icon.height()) / 2,
+			width());
+	}
+	const auto left = ContentPadding(width());
+	p.fillRect(
+		left,
+		height - st::lineWidth,
+		width() - 2 * left,
+		st::lineWidth,
+		st::shadowFg);
 }
 
 void TrackList::paintStatus(
@@ -254,7 +370,8 @@ void TrackList::paintRow(QPainter &p, int index) {
 		p.setOpacity(st::plumaMusicRowGoneOpacity);
 	}
 
-	auto left = st::plumaMusicPadding.left();
+	const auto wide = table();
+	auto left = coverLeft();
 	const auto number = QString::number(index + 1);
 	const auto paintNumber = [&](int width) {
 		p.setFont(st::plumaMusicRowNumberFont);
@@ -272,7 +389,22 @@ void TrackList::paintRow(QPainter &p, int index) {
 		coverSize,
 		coverSize);
 	const auto radius = st::plumaMusicRowCoverRadius;
-	if (_descriptor.covers) {
+	// A table has the numbers in a column of their own.
+	const auto column = QRect(
+		numberLeft(),
+		row.y() + (row.height() - st::plumaMusicTableNumberText) / 2,
+		st::plumaMusicTableNumberText,
+		st::plumaMusicTableNumberText);
+	if (wide) {
+		if (_descriptor.covers) {
+			_covers.paint(p, MakeCover(track), cover, radius);
+		}
+		if (_descriptor.covers || !showStatus) {
+			left = column.x();
+			paintNumber(column.width());
+		}
+		left = textLeft();
+	} else if (_descriptor.covers) {
 		_covers.paint(p, MakeCover(track), cover, radius);
 		left += coverSize;
 		if (_descriptor.numbered) {
@@ -288,6 +420,11 @@ void TrackList::paintRow(QPainter &p, int index) {
 		}
 		left = st::plumaMusicRowTextLeft;
 	}
+	const auto button = (wide && !_descriptor.covers)
+		? column
+		: _descriptor.covers
+		? cover
+		: cover.marginsRemoved({ 4, 4, 4, 4 });
 	if (showStatus) {
 		auto hq = PainterHighQualityEnabler(p);
 		p.setPen(Qt::NoPen);
@@ -296,9 +433,9 @@ void TrackList::paintRow(QPainter &p, int index) {
 			p.drawRoundedRect(cover, radius, radius);
 		} else {
 			p.setBrush(st::windowBgActive);
-			p.drawEllipse(cover.marginsRemoved({ 4, 4, 4, 4 }));
+			p.drawEllipse(button);
 		}
-		paintStatus(p, cover, status);
+		paintStatus(p, button, status);
 	}
 
 	const auto buttons = !_reordering && (over || focused);
@@ -344,6 +481,17 @@ void TrackList::paintRow(QPainter &p, int index) {
 		right = std::min(right, rect.x());
 	}
 	right -= st::plumaMusicRowDurationSkip;
+	if (const auto album = albumRect(index); !album.isEmpty()) {
+		const auto &font = st::plumaMusicRowSubtitleFont;
+		const auto onAlbum = (_over == Over{ index, Part::Album });
+		p.setFont(onAlbum ? font->underline() : font);
+		p.setPen(onAlbum ? st::windowSubTextFgOver : st::windowSubTextFg);
+		p.drawText(
+			album.x(),
+			album.y() + (album.height() - font->height) / 2 + font->ascent,
+			font->elided(track.album, album.width()));
+		right = album.x() - st::plumaMusicTableSkip;
+	}
 
 	const auto &titleFont = current
 		? st::plumaMusicRowTitleFontActive
@@ -471,7 +619,7 @@ void TrackList::mouseReleaseEvent(QMouseEvent *e) {
 
 void TrackList::dragTo(int y) {
 	const auto to = std::clamp(
-		y / st::plumaMusicRowHeight,
+		(y - rowsTop()) / st::plumaMusicRowHeight,
 		0,
 		int(_tracks.size()) - 1);
 	if (to == _dragging) {
@@ -512,7 +660,7 @@ void TrackList::finishDrag() {
 		// Back to its place, unless the list is another one already.
 		if (to < int(_tracks.size()) && _tracks[to].id == moved) {
 			_dragging = to;
-			dragTo(from * st::plumaMusicRowHeight);
+			dragTo(rowRect(from).y());
 			_dragging = -1;
 			setOver({});
 		}
@@ -524,6 +672,9 @@ void TrackList::activate(Over over) {
 	case Part::Row: playFrom(over.index); break;
 	case Part::Heart: toggleSaved(over.index); break;
 	case Part::Menu: showMenu(over.index, QCursor::pos()); break;
+	case Part::Album:
+		Open(_controller, AlbumPage{ _tracks[over.index].albumId });
+		break;
 	}
 }
 

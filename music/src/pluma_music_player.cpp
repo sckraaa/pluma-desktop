@@ -40,6 +40,7 @@ constexpr auto kFileAge = 30 * 60 * crl::time(1000);
 constexpr auto kRecoveredAfter = 10 * crl::time(1000);
 // More of a station is asked for when so many tracks are left.
 constexpr auto kRadioAhead = 3;
+constexpr auto kAutoplayKey = "pluma-music-autoplay";
 constexpr auto kRestPage = 100;
 constexpr auto kQueueLimit = 2000;
 constexpr auto kPassedLimit = 50;
@@ -104,6 +105,7 @@ Player::Player(not_null<Music*> music)
 	) | rpl::on_next([=](Media::RepeatMode mode) {
 		_order.setRepeat(mode == Media::RepeatMode::All);
 		fetchNext();
+		extendRadio();
 	}, _lifetime);
 }
 
@@ -128,6 +130,11 @@ Player *Player::Playing(const AudioMsgId &id) {
 Player *Player::Playing(not_null<const HistoryItem*> item) {
 	auto &player = item->history()->session().plumaMusic().player();
 	return player.lookup(item->fullId()) ? &player : nullptr;
+}
+
+const Track *Player::PlayingTrack(const AudioMsgId &id) {
+	const auto player = Playing(id);
+	return player ? &player->lookup(id.contextId())->entry.track : nullptr;
 }
 
 rpl::producer<> Player::QueueChanges() {
@@ -218,7 +225,8 @@ void Player::startOver() {
 	++_queue;
 	_entries.clear();
 	_recovered = std::nullopt;
-	_radio = false;
+	_radio = _loadingRest = false;
+	_added.clear();
 	_music->cancel(base::take(_radioRequestId));
 }
 
@@ -596,9 +604,15 @@ void Player::startRadio(TrackId seed, std::optional<Track> first) {
 
 void Player::loadRest(PlayOptions options, int queue) {
 	const auto query = *options.query;
+	_loadingRest = true;
 	_music->requestItems(query, options.nextOffset, kRestPage, [=](
 			Items items) {
-		if (queue != _queue || items.tracks.empty()) {
+		if (queue != _queue) {
+			return;
+		}
+		_loadingRest = false;
+		if (items.tracks.empty()) {
+			extendRadio();
 			return;
 		}
 		_order.append(addEntries(std::move(items.tracks)));
@@ -609,29 +623,79 @@ void Player::loadRest(PlayOptions options, int queue) {
 				.query = query,
 				.nextOffset = items.nextOffset,
 			}, queue);
+		} else {
+			extendRadio();
 		}
-	}, [](Error) {
+	}, [=](Error) {
 		// The queue plays what it has; the list itself says what is wrong
 		// when the person scrolls to there.
 		LOG(("Music Error: the rest of a list did not load."));
+		if (queue == _queue) {
+			_loadingRest = false;
+			extendRadio();
+		}
 	});
 }
 
-void Player::extendRadio() {
-	const auto &listed = _order.listed();
-	if (!_radio || _radioRequestId || !_order.current()) {
+bool Player::Autoplay() {
+	return Core::App().settings().readPref<bool>(kAutoplayKey, true);
+}
+
+void Player::setAutoplay(bool autoplay) {
+	if (Autoplay() == autoplay) {
 		return;
 	}
-	const auto i = ranges::find(listed, *_order.current());
-	if (end(listed) - i > kRadioAhead + 1) {
+	Core::App().settings().writePref<bool>(kAutoplayKey, autoplay);
+	Core::App().saveSettingsDelayed();
+	if (autoplay) {
+		extendRadio();
+	} else {
+		// What it added goes with it, but for what plays already.
+		for (const auto key : _order.upcoming()) {
+			if (_added.contains(key)) {
+				_order.remove(key);
+				_entries.remove(key);
+			}
+		}
+		_added.clear();
+		fetchNext();
+	}
+	QueueChangesStream().fire({});
+}
+
+bool Player::needsMore() const {
+	const auto now = _order.current();
+	if (!now) {
+		return false;
+	} else if (_radio) {
+		const auto &listed = _order.listed();
+		const auto i = ranges::find(listed, *now);
+		return (end(listed) - i <= kRadioAhead + 1);
+	}
+	// A queue goes on by itself after its last track. The music of a chat
+	// ends with the chat, and a repeated queue does not end.
+	const auto &settings = Core::App().settings();
+	return Autoplay()
+		&& !_loadingRest
+		&& !_before
+		&& !currentMessage()
+		&& (settings.playerRepeatMode() == Media::RepeatMode::None)
+		&& (settings.playerOrderMode() != Media::OrderMode::Reverse)
+		&& _order.upcoming().empty();
+}
+
+void Player::extendRadio() {
+	if (_radioRequestId || !needsMore()) {
 		return;
 	}
 	const auto queue = _queue;
-	const auto seed = _entries[listed.back()].track.id;
+	const auto radio = _radio;
+	const auto last = radio ? _order.listed().back() : *_order.current();
+	const auto seed = _entries[last].track.id;
 	_radioRequestId = _music->requestRadio(seed, [=](
 			std::vector<Track> tracks) {
 		_radioRequestId = 0;
-		if (queue != _queue) {
+		if (queue != _queue || (!radio && !needsMore())) {
 			return;
 		}
 		auto known = base::flat_set<TrackId>();
@@ -644,7 +708,13 @@ void Player::extendRadio() {
 		if (tracks.empty()) {
 			return;
 		}
-		_order.append(addEntries(std::move(tracks)));
+		const auto keys = addEntries(std::move(tracks));
+		if (!radio) {
+			for (const auto key : keys) {
+				_added.emplace(key);
+			}
+		}
+		_order.append(keys);
 		QueueChangesStream().fire({});
 		fetchNext();
 	}, [=](Error) {
@@ -1080,7 +1150,8 @@ void Player::release() {
 	_fileRetryTimer.cancel();
 	_music->cancel(base::take(_radioRequestId));
 	cancelNext();
-	_radio = false;
+	_radio = _loadingRest = false;
+	_added.clear();
 	_recovered = std::nullopt;
 	_before = std::nullopt;
 	_entries.clear();

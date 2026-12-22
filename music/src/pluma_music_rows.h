@@ -19,6 +19,12 @@ namespace PlumaMusic {
 // The rows the screens of the section are made of, besides the tracks and the
 // shelves.
 
+// A page beside the chats list has room for tables and larger cards; the same
+// page in a column of a phone's width does not.
+[[nodiscard]] bool WideContent(int width);
+// Of what is on a page from its sides.
+[[nodiscard]] int ContentPadding(int width);
+
 struct CoverRowDescriptor {
 	Cover cover;
 	bool round = false;
@@ -35,11 +41,23 @@ not_null<Ui::AbstractButton*> AddIconRow(
 	not_null<Ui::VerticalLayout*> container,
 	rpl::producer<QString> text,
 	const style::icon &icon);
+struct IconTile {
+	rpl::producer<QString> text;
+	const style::icon *icon = nullptr;
+	Fn<void()> open;
+};
+// Where a screen leads: rows in a column, tiles on a wide page.
+void AddIconTiles(
+	not_null<Ui::VerticalLayout*> container,
+	std::vector<IconTile> tiles);
 // The title of a part of a screen; with open the whole of it opens the rest.
+// The first part of a wide page stands right under the title of the page: its
+// own is seen in a narrow one alone.
 void AddShelfTitle(
 	not_null<Ui::VerticalLayout*> container,
 	rpl::producer<QString> text,
-	Fn<void()> open = nullptr);
+	Fn<void()> open = nullptr,
+	bool narrowOnly = false);
 not_null<Ui::RpWidget*> AddLoading(
 	not_null<Ui::VerticalLayout*> container);
 // What a screen without content says.

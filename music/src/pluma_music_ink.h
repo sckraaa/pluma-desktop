@@ -23,6 +23,7 @@ public:
 		Plain, // An icon alone.
 		Round, // On a circle.
 		Toggle, // On a rounded square when it is on.
+		Tile, // On a rounded square always.
 	};
 	InkButton(
 		QWidget *parent,

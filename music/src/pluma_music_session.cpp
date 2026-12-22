@@ -14,6 +14,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "main/main_session.h"
 #include "pluma_music/pluma_music_downloads.h"
 #include "pluma_music/pluma_music_listening.h"
+#include "pluma_music/pluma_music_page.h"
 #include "pluma_music/pluma_music_player.h"
 
 namespace PlumaMusic {
@@ -83,6 +84,7 @@ constexpr auto kPlaylistPage = 100;
 Music::Music(not_null<Main::Session*> session)
 : _session(session)
 , _api(&session->mtp())
+, _sectionState(std::make_unique<SectionState>())
 , _downloads(std::make_unique<Downloads>(this))
 , _listening(std::make_unique<Listening>(this))
 , _player(std::make_unique<Player>(this)) {
@@ -128,6 +130,10 @@ Downloads &Music::downloads() const {
 
 Listening &Music::listening() const {
 	return *_listening;
+}
+
+SectionState &Music::sectionState() const {
+	return *_sectionState;
 }
 
 void Music::clear() {

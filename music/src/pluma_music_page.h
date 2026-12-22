@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "base/timer.h"
 #include "pluma_music/pluma_music_session.h"
+#include "pluma_music/pluma_music_shelf.h"
 #include "ui/widgets/scroll_area.h"
 #include "ui/wrap/vertical_layout.h"
 
@@ -71,7 +72,17 @@ using PageId = std::variant<
 	PlaylistPage,
 	MixPage>;
 
+// Where the section was left, to open there again.
+struct SectionState {
+	PageId root = HomePage(); // Of the tabs or of the column at the left.
+	int rootScroll = 0;
+	std::optional<PageId> page; // Opened from it, beside the column.
+	int pageScroll = 0;
+};
+
 [[nodiscard]] QString PageTitle(const PageId &id);
+// Its picture and its name are its first rows.
+[[nodiscard]] bool PageHasHeader(const PageId &id);
 // Two pages are of the same thing, whatever they hold.
 [[nodiscard]] bool SamePage(const PageId &a, const PageId &b);
 
@@ -130,7 +141,9 @@ private:
 	void addPlayButtons();
 	void addShelf(
 		const std::vector<Playlist> &playlists,
-		const std::vector<Album> &albums);
+		const std::vector<Album> &albums,
+		const std::vector<Artist> &artists = {},
+		Shelf::Kind kind = Shelf::Kind::Square);
 	void addArtistShelf(const std::vector<Artist> &artists, bool stations);
 	TrackList *addTracks(
 		std::vector<Track> tracks,

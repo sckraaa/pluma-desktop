@@ -27,11 +27,18 @@ build like any file of the app.
     asking for the file of the next track when it is its turn. `tryMoment` and
     `endTrial` are the timecode chosen by ear in the window that sends a track:
     what played before comes back at its place.
-  - `_order.h`, `_report.h`, `_palette.h`: the order of the queue, when
-    `plumaMusic.reportPlayback` is called and the colours of the cards, of the
-    standard library alone.
+  - `_order.h`, `_report.h`, `_palette.h`, `_layout.h`: the order of the queue,
+    when `plumaMusic.reportPlayback` is called, the colours of the cards and how
+    they share the width, of the standard library alone.
   - `_section`: the section in place of the chats list (`Section`, as News
-    does upstream) and its pages where the chats open (`PageSection`); `_page`
+    does upstream) and its pages where the chats open (`PageSection`). In a wide
+    window the section is the list of its parts and playlists (`_sidebar`) and
+    every page is at the right, over a bar of the player of its own (`_bar`); in
+    one column the section shows home and the library itself. What is open and
+    how far it is scrolled is in `Music::sectionState()`, so a change of the
+    width, or leaving for a chat, loses nothing. `MainWidget` tells the section
+    what stands at the right (`MainSectionChanged`). `_glass` is the backdrop of
+    the pages and the glass of the bar and the buttons; `_page`
     fills a page, `_home` reads the sections of the home screen, `_tracks`,
     `_shelf`, `_rows` and `_cover` are what the pages are made of, `_actions`
     the menus and the boxes.
@@ -41,7 +48,7 @@ build like any file of the app.
   - `_share`: what is sent, the window "Share to" with the line of the timecode
     (`MomentPicker`), and the same for a message that is forwarded;
     `_attach`: the window under the paperclip; `_line`: the line itself.
-  - `_full` (`PlayerSection`): the full player, with `_lyrics` and `_queue` beside
+  - `_full` (`PlayerLayer`): the full player over the whole window, with `_lyrics` and `_queue` beside
     the cover or in place of it; `_ink`: its colours, over those of the cover.
     The clip of a track opens from here in the app's viewer of videos.
   - `_listening`: what people listen to: the title of a chat, the mark in the
@@ -55,7 +62,7 @@ build like any file of the app.
     section is shown; at 1 it also needs `pluma_music` of the app config, true
     or "enabled".
 - `icons/` goes to `Telegram/Resources/icons/pluma_music`.
-- `tests/`: the test of the three headers above, which `ci/music_logic_test.py`
+- `tests/`: the test of the four headers above, which `ci/music_logic_test.py`
   compiles alone and runs.
 - `pluma_own.tl`: the section's schema, a copy of the server's
   `tools/tllayergen/schema/pluma_own.tl`; its lines join `api.tl`. A change
@@ -71,7 +78,7 @@ build like any file of the app.
   languages come from the server's `pkg/langpack/own.json`.
 
 The app reaches the section in a few lines of its own files
-(`MUSIC_SECTION_EDITS` of `ci/patch.py`): the session, the player and its bar, the
+(`MUSIC_SECTION_EDITS` of `ci/patch.py`): the session, the main widget, the player and its bar, the
 refresh of a file reference, the updates, the main menu (where News stands), the
 folders strip, the sending of a message and the windows that forward one, the
 menu of the paperclip, the shared music and the menu of a message, the title of a

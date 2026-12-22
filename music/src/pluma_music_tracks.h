@@ -85,6 +85,7 @@ private:
 		Row,
 		Heart,
 		Menu,
+		Album,
 	};
 	struct Over {
 		int index = -1;
@@ -93,6 +94,17 @@ private:
 		friend inline bool operator==(const Over &, const Over &) = default;
 	};
 
+	// A wide list is a table: its columns are named over it, with the numbers
+	// before the names and the album after them.
+	[[nodiscard]] bool table() const;
+	[[nodiscard]] int rowsTop() const;
+	[[nodiscard]] int numberLeft() const;
+	[[nodiscard]] int coverLeft() const;
+	[[nodiscard]] int textLeft() const;
+	// Of the column of the albums; empty without it.
+	[[nodiscard]] QRect albumRect(int index) const;
+	void refreshAlbums();
+	void paintTableHeader(QPainter &p);
 	[[nodiscard]] QRect rowRect(int index) const;
 	[[nodiscard]] QRect partRect(int index, Part part) const;
 	[[nodiscard]] Over overAt(QPoint position) const;
@@ -128,6 +140,7 @@ private:
 	bool _reordering = false;
 	int _dragging = -1;
 	int _dragFrom = -1;
+	bool _albums = false;
 	int _visibleTop = 0;
 	int _visibleBottom = 0;
 	base::unique_qptr<Ui::PopupMenu> _menu;

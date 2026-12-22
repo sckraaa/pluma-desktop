@@ -41,11 +41,13 @@ private:
 	class Inner;
 
 	void refresh();
+	void updateButtons();
 
 	const not_null<Window::SessionController*> _controller;
 	const not_null<Player*> _player;
 	const object_ptr<InkButton> _shuffle;
 	const object_ptr<InkButton> _repeat;
+	const object_ptr<InkButton> _autoplay;
 	const object_ptr<Ui::ScrollArea> _scroll;
 	Inner *_inner = nullptr;
 	QString _about;

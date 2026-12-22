@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The logic of the Music section that needs no app (tasks 144 and 146 of the
-server repository): the order of a queue, when the server is told of what plays
-and the colours of the cards. The headers are of the standard library alone, so
+server repository): the order of a queue, when the server is told of what plays,
+the colours of the cards and how they share the width. The headers are of the standard library alone, so
 music/tests is compiled by itself and run here; the rest of the section is
 compiled with the app.
 

@@ -1,5 +1,6 @@
 // The parts of the Music section that need no app: ci/music_logic_test.py
 // compiles this file alone and runs it.
+#include "../src/pluma_music_layout.h"
 #include "../src/pluma_music_order.h"
 #include "../src/pluma_music_palette.h"
 #include "../src/pluma_music_report.h"
@@ -215,6 +216,29 @@ void TestPalette() {
 	}
 }
 
+void TestLayout() {
+	// Every width a part of a window may have: the cards seen at once end
+	// where the shelf does and one more would not fit.
+	for (auto available = 504; available != 2400; ++available) {
+		const auto fit = FitCards(available, 20, 148, 204, 16, false);
+		const auto taken = fit.columns * fit.width + (fit.columns - 1) * 16;
+		CHECK(fit.width >= 148 && fit.width <= 204);
+		CHECK(taken <= available && available - taken < fit.columns);
+		CHECK((fit.columns + 1) * 148 + fit.columns * 16 > available);
+	}
+	// Two featured cards share a shelf where three would fit.
+	CHECK(FitCards(1200, 2, 300, 700, 16, true).width == 592);
+	CHECK(FitCards(1200, 3, 300, 700, 16, true).width == 389);
+	// But a single one is not stretched over a large window.
+	CHECK(FitCards(1200, 1, 300, 460, 16, true).width == 460);
+	// With more than fit the rest are scrolled to.
+	CHECK(FitCards(1200, 9, 300, 700, 16, true).columns == 3);
+	// A part narrower than a card, and none at all.
+	CHECK(FitCards(100, 5, 152, 200, 16, false).columns == 1);
+	CHECK(FitCards(100, 5, 152, 200, 16, false).width == 152);
+	CHECK(FitCards(1200, 0, 300, 460, 16, true).columns == 3);
+}
+
 } // namespace
 
 int main() {
@@ -224,6 +248,7 @@ int main() {
 	TestUpcoming();
 	TestReport();
 	TestPalette();
+	TestLayout();
 	if (Failures) {
 		std::printf("%d failed\n", Failures);
 		return 1;

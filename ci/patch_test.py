@@ -3151,7 +3151,7 @@ class UpstreamTest(unittest.TestCase):
         cmake = tree.read(patch.CMAKE_APP)
         self.assertIn(patch.MUSIC_SOURCES_AFTER + "    pluma_music/pluma_music_actions.cpp\n"
                       "    pluma_music/pluma_music_actions.h\n    pluma_music/pluma_music_attach.cpp\n"
-                      "    pluma_music/pluma_music_attach.h\n    pluma_music/pluma_music_bubble.cpp\n", cmake)
+                      "    pluma_music/pluma_music_attach.h\n    pluma_music/pluma_music_bar.cpp\n", cmake)
         self.assertIn("    pluma_music/pluma_music_types.cpp\n    pluma_music/pluma_music_types.h\n\n    api/", cmake)
         self.assertIn("    statistics/statistics.style\n    pluma_music/pluma_music.style\n)\n\nset(dependent_style_files\n",
                       tree.read(patch.TD_UI_CMAKE))
@@ -3271,6 +3271,12 @@ class UpstreamTest(unittest.TestCase):
         reset = account[account.index("void Account::reset() {"):account.index("void Account::writeLocations() {")]
         self.assertIn("music = plumaMusicPath(), // pluma\n", reset)
         self.assertIn("QDir(music).removeRecursively(); // pluma\n", reset)
+        # A page beside the section has a bar of its own: the player over the chats gives its place.
+        main = tree.read(patch.MUSIC_MAIN_WIDGET)
+        top = main[main.index("int MainWidget::getMainSectionTop() const {"):]
+        self.assertIn("(plumaPlayerHidden() ? 0 : _playerHeight)", top[:top.index("\n}\n")])
+        shown = main[main.index("void MainWidget::updateMainSectionShown() {"):]
+        self.assertIn("PlumaMusic::MainSectionChanged(_controller);", shown[:shown.index("\n}\n")])
         # The app shows nothing of it until the build declares the capability.
         section = tree.read(patch.MUSIC_TREE + "/pluma_music_section.cpp")
         self.assertIn("if constexpr (kCapability > 0) {", section)
@@ -4260,11 +4266,11 @@ class MusicTest(unittest.TestCase):
     def test_catalog(self):
         files = patch.music_sources()
         self.assertEqual(set(files), {f"{patch.SOURCES}/pluma_music/pluma_music{name}" for name in (
-            ".style", "_capability.h", "_order.h", "_palette.h", "_report.h",
-            *(f"_{part}.{suffix}" for part in ("actions", "attach", "bubble", "chat", "cover", "downloads", "full", "home",
-                                               "ink", "line", "listening", "lyrics", "media", "notice", "page", "player",
-                                               "privacy", "queue", "rows", "section", "session", "share", "shelf", "storage",
-                                               "tracks", "types") for suffix in ("cpp", "h")))})
+            ".style", "_capability.h", "_layout.h", "_order.h", "_palette.h", "_report.h",
+            *(f"_{part}.{suffix}" for part in ("actions", "attach", "bar", "bubble", "chat", "cover", "downloads", "full", "glass",
+                                               "home", "ink", "line", "listening", "lyrics", "media", "notice", "page", "player",
+                                               "privacy", "queue", "rows", "section", "session", "share", "shelf", "sidebar",
+                                               "storage", "tracks", "types") for suffix in ("cpp", "h")))})
         strings = patch.music_strings()
         self.assertEqual(strings["lng_pluma_music_title"], "Music")
         # The charts are "CIS" and "World" (owner, 2026-12-21), not a country.

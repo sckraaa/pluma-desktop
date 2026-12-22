@@ -80,10 +80,11 @@ void InkButton::paintEvent(QPaintEvent *e) {
 	auto hq = PainterHighQualityEnabler(p);
 	const auto over = isOver() && !isDisabled();
 	p.setPen(Qt::NoPen);
-	const auto filled = (_kind == Kind::Round)
-		? InkColor(isDown() ? 0.28 : over ? 0.22 : 0.16)
-		: (_kind == Kind::Toggle && _on)
+	const auto toggle = (_kind == Kind::Toggle) || (_kind == Kind::Tile);
+	const auto filled = (toggle && _on)
 		? InkColor(0.9)
+		: (_kind == Kind::Round || _kind == Kind::Tile)
+		? InkColor(isDown() ? 0.24 : over ? 0.18 : 0.12)
 		: InkColor(isDown() ? 0.18 : over ? 0.1 : 0.);
 	p.setBrush(filled);
 	if (_kind == Kind::Round || _kind == Kind::Plain) {
@@ -99,7 +100,7 @@ void InkButton::paintEvent(QPaintEvent *e) {
 	}
 	const auto color = isDisabled()
 		? InkColor(0.3)
-		: (_kind == Kind::Toggle)
+		: toggle
 		? (_on ? InkInverse(0.9) : InkColor(0.75))
 		: InkColor();
 	if (!_progress) {
