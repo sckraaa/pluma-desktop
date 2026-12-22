@@ -1,0 +1,547 @@
+/*
+This file is part of Pluma, built on Telegram Desktop.
+
+For license and copyright information please follow this link:
+https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
+*/
+using "media/player/media_player.style";
+using "ui/basic.style";
+using "ui/controls/userpic_button.style";
+using "ui/layers/layers.style";
+using "ui/menu_icons.style";
+using "ui/widgets/widgets.style";
+using "window/window.style";
+
+PlumaMusicCards {
+	size: size;
+	radius: pixels;
+	skip: pixels;
+	titleTop: pixels;
+	subtitleTop: pixels;
+	textHeight: pixels;
+	titleFont: font;
+	subtitleFont: font;
+	align: align;
+	most: pixels;
+}
+
+plumaMusicMenuIcon: icon {{ "pluma_music/note-24x24", menuIconColor }};
+plumaMusicSideBarIcon: icon {{ "pluma_music/note-30x30", sideBarIconFg }};
+plumaMusicSideBarIconActive: icon {{ "pluma_music/note-30x30", sideBarIconFgActive }};
+plumaMusicSideBarButton: SideBarButton(windowFiltersButton) {
+	icon: plumaMusicSideBarIcon;
+	iconActive: plumaMusicSideBarIconActive;
+}
+
+plumaMusicPadding: margins(16px, 0px, 16px, 0px);
+plumaMusicBottomSkip: 16px;
+plumaMusicUserpic: UserpicButton(defaultUserpicButton) {
+	size: size(44px, 54px);
+	photoSize: 32px;
+	photoPosition: point(4px, 11px);
+}
+plumaMusicTopRight: 6px;
+plumaMusicTopTitleFont: font(16px semibold);
+
+plumaMusicShelfTitleHeight: 46px;
+plumaMusicShelfTitleTop: 16px;
+plumaMusicShelfTitleFont: font(16px semibold);
+plumaMusicShelfTitleArrow: icon {{ "dialogs/mini_arrow", windowSubTextFg }};
+plumaMusicShelfTitleArrowSkip: 5px;
+plumaMusicShelfArrowSize: 32px;
+plumaMusicShelfArrowSkip: 8px;
+plumaMusicShelfTracksSkip: 12px;
+plumaMusicShelfNext: icon {{ "info/info_back-flip_horizontal", windowFg }};
+plumaMusicShelfPrevious: icon {{ "info/info_back", windowFg }};
+
+plumaMusicFeaturedTitleFont: font(18px bold);
+plumaMusicSquareCards: PlumaMusicCards {
+	size: size(128px, 128px);
+	radius: 10px;
+	skip: 12px;
+	titleTop: 6px;
+	subtitleTop: 24px;
+	textHeight: 42px;
+	titleFont: normalFont;
+	subtitleFont: normalFont;
+	align: align(topleft);
+	most: 128px;
+}
+plumaMusicRoundCards: PlumaMusicCards(plumaMusicSquareCards) {
+	size: size(104px, 104px);
+	skip: 14px;
+	align: align(top);
+}
+plumaMusicFeaturedCards: PlumaMusicCards(plumaMusicSquareCards) {
+	size: size(268px, 160px);
+	radius: 20px;
+	textHeight: 0px;
+	titleFont: plumaMusicFeaturedTitleFont;
+}
+plumaMusicSquareCardsWide: PlumaMusicCards(plumaMusicSquareCards) {
+	size: size(148px, 148px);
+	radius: 12px;
+	skip: 16px;
+	titleTop: 8px;
+	subtitleTop: 28px;
+	textHeight: 48px;
+	titleFont: font(14px semibold);
+	most: 204px;
+}
+plumaMusicRoundCardsWide: PlumaMusicCards(plumaMusicSquareCardsWide) {
+	skip: 20px;
+	size: size(136px, 136px);
+	most: 190px;
+	align: align(top);
+}
+plumaMusicFeaturedCardsWide: PlumaMusicCards(plumaMusicFeaturedCards) {
+	size: size(316px, 182px);
+	radius: 22px;
+	skip: 16px;
+	titleFont: font(22px bold);
+	most: 480px;
+}
+plumaMusicFeaturedPadding: margins(16px, 16px, 16px, 14px);
+plumaMusicFeaturedTextWidth: 132px;
+plumaMusicFeaturedTextWidthFan: 118px;
+plumaMusicFeaturedCaptionFont: font(10px bold);
+plumaMusicFeaturedTitleStyle: TextStyle(defaultTextStyle) {
+	font: plumaMusicFeaturedTitleFont;
+}
+plumaMusicFeaturedSubtitleFont: normalFont;
+plumaMusicFeaturedSubtitleStyle: TextStyle(defaultTextStyle) {
+	font: plumaMusicFeaturedSubtitleFont;
+}
+plumaMusicFeaturedTitleTop: 4px;
+plumaMusicFeaturedTitleLines: 2;
+plumaMusicFeaturedSubtitleTop: 2px;
+plumaMusicFeaturedCover: 92px;
+plumaMusicFeaturedCoverRadius: 12px;
+plumaMusicFeaturedCoverRight: 16px;
+plumaMusicFeaturedCoverTop: 18px;
+plumaMusicFeaturedFan: 68px;
+plumaMusicFeaturedFanSkip: 20px;
+plumaMusicFeaturedPlay: 44px;
+plumaMusicPlayIcon: icon {{ "player/player_play", videoPlayIconFg }};
+plumaMusicPauseIcon: icon {{ "player/player_pause", videoPlayIconFg }};
+plumaMusicCardPlay: 36px;
+plumaMusicCardPlaySkip: 8px;
+plumaMusicMixTitleFont: font(17px bold);
+plumaMusicMixTitlePadding: 11px;
+
+plumaMusicRowHeight: 54px;
+plumaMusicRowCover: 40px;
+plumaMusicRowCoverRadius: 6px;
+plumaMusicRowTextLeft: 68px;
+plumaMusicRowTitleTop: 9px;
+plumaMusicRowSubtitleTop: 28px;
+plumaMusicRowTitleFont: font(fsize);
+plumaMusicRowTitleFontActive: semiboldFont;
+plumaMusicRowSubtitleFont: normalFont;
+plumaMusicRowNumberFont: semiboldFont;
+plumaMusicRowNumberWidth: 30px;
+plumaMusicRowDurationSkip: 6px;
+plumaMusicRowButton: 30px;
+plumaMusicRowHeartSkip: 8px;
+plumaMusicRowRadius: 8px;
+plumaMusicRowMargin: 8px;
+plumaMusicRowExplicitFont: font(9px bold);
+plumaMusicRowExplicitSize: 13px;
+plumaMusicRowExplicitSkip: 5px;
+plumaMusicRowGoneOpacity: 0.45;
+plumaMusicHeart: icon {{ "chat/input_like", windowSubTextFg }};
+plumaMusicHeartOver: icon {{ "chat/input_like", windowSubTextFgOver }};
+plumaMusicHeartSaved: icon {{ "chat/input_liked", windowActiveTextFg }};
+plumaMusicRowMenu: icon {{ "title_menu_dots", windowSubTextFg }};
+plumaMusicRowMenuOver: icon {{ "title_menu_dots", windowSubTextFgOver }};
+plumaMusicRowReorder: icon {{ "pluma_music/grip-24x24", windowSubTextFg }};
+plumaMusicRowLoading: InfiniteRadialAnimation(defaultInfiniteRadialAnimation) {
+	color: videoPlayIconFg;
+	thickness: 2px;
+	size: size(20px, 20px);
+}
+
+plumaMusicCoverIcon: icon {{ "pluma_music/note-24x24", videoPlayIconFg }};
+plumaMusicCoverIconMedium: icon {{ "pluma_music/note-48x48", videoPlayIconFg }};
+plumaMusicCoverIconLarge: icon {{ "pluma_music/note-72x72", videoPlayIconFg }};
+plumaMusicCoverArtist: icon {{ "pluma_music/artist-24x24", videoPlayIconFg }};
+plumaMusicCoverArtistMedium: icon {{ "pluma_music/artist-48x48", videoPlayIconFg }};
+plumaMusicCoverHeart: icon {{ "chat/input_liked", videoPlayIconFg }};
+
+plumaMusicLibraryButton: SettingsButton(defaultSettingsButton) {
+	textBg: transparent;
+	padding: margins(64px, 11px, 22px, 9px);
+	iconLeft: 25px;
+}
+plumaMusicTileHeight: 52px;
+plumaMusicTileRadius: 14px;
+plumaMusicTileSkip: 14px;
+plumaMusicTileLeast: 190px;
+plumaMusicTileColumns: 3;
+plumaMusicTileIconLeft: 16px;
+plumaMusicTileTextSkip: 14px;
+plumaMusicTileFont: font(14px semibold);
+plumaMusicTileRowHeight: 40px;
+plumaMusicTileRowIconLeft: 25px;
+plumaMusicTileRowFont: font(14px);
+plumaMusicLibraryPlaylists: icon {{ "pluma_music/playlist-24x24", windowActiveTextFg }};
+plumaMusicLibraryArtists: icon {{ "pluma_music/artist-24x24", windowActiveTextFg }};
+plumaMusicLibraryAlbums: icon {{ "pluma_music/album-24x24", windowActiveTextFg }};
+plumaMusicLibraryTracks: icon {{ "pluma_music/note-24x24", windowActiveTextFg }};
+plumaMusicLibraryHistory: icon {{ "menu/reschedule", windowActiveTextFg }};
+plumaMusicLibraryAdd: icon {{ "menu/add", windowActiveTextFg }};
+plumaMusicMenuAlbum: icon {{ "pluma_music/album-24x24", menuIconColor }};
+plumaMusicMenuArtist: icon {{ "pluma_music/artist-24x24", menuIconColor }};
+plumaMusicMenuPlaylist: icon {{ "pluma_music/playlist-24x24", menuIconColor }};
+plumaMusicMenuPlay: icon {{ "player/player_play", menuIconColor }};
+plumaMusicMenuQueue: icon {{ "player/player_order", menuIconColor }};
+plumaMusicMenuHeart: icon {{ "chat/input_like", menuIconColor }};
+plumaMusicMenuHeartSaved: icon {{ "chat/input_liked", menuIconColor }};
+
+plumaMusicHeaderCover: 148px;
+plumaMusicHeaderCoverRadius: 14px;
+plumaMusicHeaderPadding: margins(28px, 18px, 28px, 14px);
+plumaMusicHeaderSkip: 20px;
+plumaMusicHeaderCaption: FlatLabel(defaultFlatLabel) {
+	textFg: windowSubTextFg;
+}
+plumaMusicHeaderTitle: FlatLabel(defaultFlatLabel) {
+	textFg: windowBoldFg;
+	style: TextStyle(defaultTextStyle) {
+		font: font(22px bold);
+	}
+	maxHeight: 60px;
+}
+plumaMusicHeaderSubtitle: FlatLabel(defaultFlatLabel) {
+	textFg: windowActiveTextFg;
+	style: TextStyle(defaultTextStyle) {
+		font: font(15px semibold);
+	}
+}
+plumaMusicHeaderAbout: FlatLabel(defaultFlatLabel) {
+	textFg: windowSubTextFg;
+	maxHeight: 60px;
+}
+plumaMusicHeaderTextSkip: 4px;
+plumaMusicHeaderButtonsSkip: 14px;
+plumaMusicPlayButton: RoundButton(defaultActiveButton) {
+	width: -36px;
+	height: 34px;
+	textTop: 8px;
+	fullRadius: true;
+}
+plumaMusicShuffleButton: RoundButton(defaultLightButton) {
+	width: -36px;
+	height: 34px;
+	textTop: 8px;
+	fullRadius: true;
+	textBg: lightButtonBgOver;
+}
+plumaMusicHeaderButtonSkip: 8px;
+plumaMusicHeaderIcon: IconButton(defaultIconButton) {
+	width: 36px;
+	height: 34px;
+	icon: plumaMusicHeart;
+	iconOver: plumaMusicHeartOver;
+	iconPosition: point(-1px, -1px);
+	rippleAreaPosition: point(1px, 0px);
+	rippleAreaSize: 34px;
+	ripple: defaultRippleAnimationBgOver;
+}
+plumaMusicHeaderDone: icon {{ "player/player_check", windowActiveTextFg }};
+plumaMusicHeaderMenu: icon {{ "title_menu_dots", windowSubTextFg }};
+plumaMusicHeaderMenuOver: icon {{ "title_menu_dots", windowSubTextFgOver }};
+
+plumaMusicMessageTitle: FlatLabel(defaultFlatLabel) {
+	textFg: windowBoldFg;
+	align: align(top);
+	style: TextStyle(defaultTextStyle) {
+		font: font(15px semibold);
+	}
+	minWidth: 80px;
+}
+plumaMusicMessageAbout: FlatLabel(defaultFlatLabel) {
+	textFg: windowSubTextFg;
+	align: align(top);
+	minWidth: 80px;
+}
+plumaMusicMessagePadding: margins(28px, 48px, 28px, 10px);
+plumaMusicMessageAboutPadding: margins(28px, 0px, 28px, 14px);
+plumaMusicMessageButton: RoundButton(defaultActiveButton) {
+	width: -36px;
+	height: 34px;
+	textTop: 8px;
+	fullRadius: true;
+}
+plumaMusicLoading: InfiniteRadialAnimation(defaultInfiniteRadialAnimation) {
+	color: windowSubTextFg;
+	thickness: 2px;
+	size: size(28px, 28px);
+}
+plumaMusicLoadingHeight: 140px;
+
+plumaMusicSuggestion: SettingsButton(defaultSettingsButton) {
+	padding: margins(56px, 9px, 22px, 7px);
+	iconLeft: 20px;
+}
+plumaMusicSuggestionIcon: icon {{ "menu/search", menuIconColor }};
+
+plumaMusicNoticeHeight: 48px;
+plumaMusicNoticePadding: margins(16px, 0px, 12px, 0px);
+plumaMusicNoticeTitleFont: semiboldFont;
+plumaMusicNoticeTitleTop: 7px;
+plumaMusicNoticeTextTop: 25px;
+plumaMusicNoticeCover: 32px;
+plumaMusicNoticeSkip: 12px;
+plumaMusicNoticeCancel: IconButton(defaultIconButton) {
+	width: 32px;
+	height: 48px;
+	icon: boxTitleCloseIcon;
+	iconOver: boxTitleCloseIconOver;
+	rippleAreaPosition: point(0px, 8px);
+	rippleAreaSize: 32px;
+	ripple: defaultRippleAnimationBgOver;
+}
+plumaMusicNoticeRetry: LinkButton(defaultLinkButton) {
+	font: semiboldFont;
+	overFont: semiboldFont;
+}
+
+plumaMusicBoxFieldPadding: margins(22px, 4px, 22px, 10px);
+
+plumaMusicBubbleLine: 4px;
+plumaMusicBubbleLineSkip: 6px;
+plumaMusicBubbleTimeSkip: 6px;
+plumaMusicBubbleTimeFont: font(11px semibold);
+plumaMusicCardWidth: 280px;
+plumaMusicCardCover: 54px;
+plumaMusicCardCoverRadius: 6px;
+plumaMusicCardCoverTop: 2px;
+plumaMusicCardCoverSkip: 10px;
+plumaMusicCardLines: 2;
+
+plumaMusicLine: 4px;
+plumaMusicLineOver: 7px;
+plumaMusicLineKnob: 12px;
+plumaMusicLineHeight: 22px;
+
+plumaMusicMomentPadding: margins(22px, 10px, 22px, 4px);
+plumaMusicMomentLinePadding: margins(22px, 0px, 22px, 4px);
+plumaMusicMomentFrom: FlatLabel(defaultFlatLabel) {
+	textFg: windowActiveTextFg;
+	style: TextStyle(defaultTextStyle) {
+		font: plumaMusicBubbleTimeFont;
+	}
+}
+plumaMusicMomentTill: FlatLabel(plumaMusicMomentFrom) {
+	textFg: windowSubTextFg;
+}
+
+plumaMusicPickPadding: margins(20px, 0px, 20px, 0px);
+plumaMusicPickCoverSkip: 12px;
+plumaMusicPickCheck: 22px;
+plumaMusicPickCheckSkip: 12px;
+plumaMusicPickNumberFont: font(12px semibold);
+plumaMusicPickMomentWidth: 64px;
+plumaMusicPickTabsPadding: margins(12px, 8px, 12px, 4px);
+plumaMusicPickTop: 6px;
+plumaMusicPickFiles: icon {{ "menu/file", windowActiveTextFg }};
+
+plumaMusicInkToggleRadius: 9px;
+plumaMusicInkProgress: 20px;
+plumaMusicInkProgressLine: 2px;
+plumaMusicInkButton: size(36px, 36px);
+plumaMusicInkSmall: size(32px, 32px);
+plumaMusicInkToggle: size(46px, 34px);
+plumaMusicInkStep: size(48px, 48px);
+plumaMusicInkPlaySize: size(60px, 60px);
+plumaMusicInkSkip: 8px;
+plumaMusicInkBack: icon {{ "info/info_back", windowFg }};
+plumaMusicInkForward: icon {{ "pluma_music/forward-24x24", windowFg }};
+plumaMusicInkHeart: icon {{ "chat/input_like", windowFg }};
+plumaMusicInkHeartSaved: icon {{ "chat/input_liked", windowFg }};
+plumaMusicInkMore: icon {{ "pluma_music/more-24x24", windowFg }};
+plumaMusicInkPrevious: icon {{ "pluma_music/previous-36x36", windowFg }};
+plumaMusicInkNext: icon {{ "pluma_music/next-36x36", windowFg }};
+plumaMusicInkPlay: icon {{ "pluma_music/play-48x48", windowFg }};
+plumaMusicInkPause: icon {{ "pluma_music/pause-48x48", windowFg }};
+plumaMusicInkVolumeLow: icon {{ "pluma_music/volume_low-20x20", windowFg }};
+plumaMusicInkVolumeHigh: icon {{ "pluma_music/volume_high-20x20", windowFg }};
+plumaMusicInkLyrics: icon {{ "pluma_music/lyrics-24x24", windowFg }};
+plumaMusicInkClip: icon {{ "pluma_music/clip-24x24", windowFg }};
+plumaMusicInkDownload: icon {{ "pluma_music/download-24x24", windowFg }};
+plumaMusicInkDownloaded: icon {{ "pluma_music/downloaded-24x24", windowFg }};
+plumaMusicInkQueue: icon {{ "pluma_music/queue-24x24", windowFg }};
+plumaMusicInkShuffle: icon {{ "pluma_music/shuffle-24x24", windowFg }};
+plumaMusicInkRepeat: icon {{ "pluma_music/repeat-24x24", windowFg }};
+plumaMusicInkRepeatOne: icon {{ "pluma_music/repeat_one-24x24", windowFg }};
+plumaMusicInkGrip: icon {{ "pluma_music/grip-24x24", windowFg }};
+plumaMusicInkRemove: icon {{ "box_button_close", windowFg }};
+plumaMusicInkMessageFont: font(15px semibold);
+plumaMusicInkScroll: ScrollArea(defaultScrollArea) {
+	bg: transparent;
+	bgOver: transparent;
+}
+
+plumaMusicLyricsStyle: TextStyle(defaultTextStyle) {
+	font: font(24px bold);
+}
+plumaMusicLyricsPlainStyle: TextStyle(defaultTextStyle) {
+	font: font(17px semibold);
+}
+plumaMusicLyricsSkip: 18px;
+plumaMusicLyricsPlainSkip: 6px;
+plumaMusicLyricsPadding: margins(20px, 24px, 24px, 80px);
+plumaMusicLyricsFade: 40px;
+
+plumaMusicQueuePadding: margins(12px, 0px, 12px, 0px);
+plumaMusicQueueHeader: 74px;
+plumaMusicQueueTitleFont: font(18px bold);
+
+plumaMusicFullWide: 760px;
+plumaMusicFullSide: 28px;
+plumaMusicFullMin: 240px;
+plumaMusicFullColumn: 380px;
+plumaMusicFullColumnWide: 680px;
+plumaMusicFullSkip: 12px;
+plumaMusicFullBottom: 22px;
+plumaMusicFullTitleHeight: 54px;
+plumaMusicFullTimeHeight: 18px;
+plumaMusicFullTimeFont: font(12px semibold);
+plumaMusicFullTitleFont: font(20px semibold);
+plumaMusicFullPerformerFont: font(17px);
+plumaMusicFullSmallTitleFont: font(15px semibold);
+plumaMusicFullCoverRadius: 16px;
+plumaMusicFullCoverShadow: BoxShadow {
+	blurRadius: 30px;
+	offset: point(0px, 10px);
+	opacity: 0.35;
+}
+plumaMusicFullCoverMin: 160px;
+plumaMusicFullSmallCover: 48px;
+plumaMusicFullPaneExtend: 12px;
+plumaMusicFullStepSkip: 22px;
+
+plumaMusicMenuDownload: icon {{ "pluma_music/download-24x24", menuIconColor }};
+plumaMusicMenuDownloaded: icon {{ "pluma_music/downloaded-24x24", menuIconColor }};
+plumaMusicMenuForward: icon {{ "menu/forward", menuIconColor }};
+plumaMusicRowDownloaded: icon {{ "pluma_music/saved_small-14x14", windowActiveTextFg }};
+plumaMusicRowDownloadedSkip: 4px;
+plumaMusicRowDownloading: 11px;
+plumaMusicHeaderDownload: icon {{ "pluma_music/download-24x24", windowSubTextFg }};
+plumaMusicHeaderDownloadOver: icon {{ "pluma_music/download-24x24", windowSubTextFgOver }};
+plumaMusicHeaderDownloaded: icon {{ "pluma_music/downloaded-24x24", windowActiveTextFg }};
+plumaMusicLibraryDownloads: icon {{ "pluma_music/download-24x24", windowActiveTextFg }};
+plumaMusicDownloadsSize: FlatLabel(defaultFlatLabel) {
+	textFg: windowSubTextFg;
+}
+plumaMusicListeningBars: size(10px, 10px);
+plumaMusicListeningBarsSkip: 5px;
+plumaMusicNoIcon: icon {{ "pluma_music/grip-24x24", transparent }};
+plumaMusicHeaderLoading: InfiniteRadialAnimation(defaultInfiniteRadialAnimation) {
+	color: windowActiveTextFg;
+	thickness: 2px;
+	size: size(20px, 20px);
+}
+plumaMusicBarForward: IconButton(mediaPlayerRepeatButton) {
+	icon: icon {{ "pluma_music/forward-20x20", mediaPlayerActiveFg }};
+	iconPosition: point(5px, 8px);
+}
+plumaMusicLibraryTop: 8px;
+plumaMusicLyricsMinWidth: 100px;
+plumaMusicCardTextMin: 60px;
+
+plumaMusicWideContent: 560px;
+plumaMusicWidePadding: 28px;
+plumaMusicShelfTitleHeightWide: 62px;
+plumaMusicShelfTitleTopWide: 24px;
+plumaMusicShelfTitleFontWide: font(20px bold);
+plumaMusicFeaturedTitleStyleWide: TextStyle(defaultTextStyle) {
+	font: font(22px bold);
+}
+plumaMusicFeaturedCoverWide: 116px;
+plumaMusicFeaturedFanWide: 92px;
+plumaMusicFeaturedTextSkipWide: 16px;
+plumaMusicFeaturedFanShiftWide: 12px;
+plumaMusicFeaturedTextSkipFanWide: 30px;
+plumaMusicTableHeader: 36px;
+plumaMusicTableFont: font(12px semibold);
+plumaMusicTableNumber: 40px;
+plumaMusicTableNumberText: 28px;
+plumaMusicTableSkip: 18px;
+plumaMusicTableClock: icon {{ "pluma_music/clock-20x20", windowSubTextFg }};
+
+plumaMusicGlassBg: windowBg;
+plumaMusicGlassButton: 40px;
+plumaMusicGlassShadow: BoxShadow {
+	blurRadius: 18px;
+	offset: point(0px, 6px);
+	opacity: 0.22;
+}
+plumaMusicGlassIcon: icon {{ "info/info_back", windowFg }};
+
+plumaMusicChatsBarCover: 24px;
+plumaMusicChatsBarCoverRadius: 5px;
+plumaMusicBarHeight: 66px;
+plumaMusicBarMargin: margins(18px, 0px, 22px, 16px);
+plumaMusicBarPadding: margins(12px, 0px, 14px, 0px);
+plumaMusicBarSkip: 10px;
+plumaMusicBarPlaySize: size(42px, 42px);
+plumaMusicBarPlay: icon {{ "pluma_music/play-36x36", windowFg }};
+plumaMusicBarPause: icon {{ "pluma_music/pause-36x36", windowFg }};
+plumaMusicBarPrevious: icon {{ "pluma_music/previous-24x24", windowFg }};
+plumaMusicBarNext: icon {{ "pluma_music/next-24x24", windowFg }};
+plumaMusicBarCover: 42px;
+plumaMusicBarCoverRadius: 9px;
+plumaMusicBarTextSkip: 14px;
+plumaMusicBarTextMin: 150px;
+plumaMusicBarTextTop: 13px;
+plumaMusicBarLineTop: 33px;
+plumaMusicBarTitleFont: font(14px semibold);
+plumaMusicBarTextFont: font(14px);
+
+plumaMusicQueueButtonsTop: 6px;
+plumaMusicQueueAboutTop: 46px;
+plumaMusicInkAutoplay: icon {{ "pluma_music/infinity-24x24", windowFg }};
+plumaMusicInkChevronDown: icon {{ "pluma_music/chevron_down-24x24", windowFg }};
+
+plumaMusicPageTop: 72px;
+plumaMusicPageFilters: margins(20px, 0px, 20px, 0px);
+plumaMusicPageTitleFont: font(28px bold);
+plumaMusicPageUserpic: UserpicButton(defaultUserpicButton) {
+	size: size(36px, 36px);
+	photoSize: 36px;
+	photoPosition: point(0px, 0px);
+}
+plumaMusicPageUserpicTop: 24px;
+plumaMusicHeaderCoverWide: 200px;
+plumaMusicHeaderSkipWide: 26px;
+
+plumaMusicNavRow: 40px;
+plumaMusicNavMargin: 10px;
+plumaMusicNavRadius: 12px;
+plumaMusicNavIconLeft: 14px;
+plumaMusicNavTextLeft: 50px;
+plumaMusicNavFont: font(15px semibold);
+plumaMusicNavTop: 6px;
+plumaMusicNavHome: icon {{ "pluma_music/home-24x24", windowActiveTextFg }};
+plumaMusicNavLibrary: icon {{ "pluma_music/library-24x24", windowActiveTextFg }};
+plumaMusicNavHeader: 48px;
+plumaMusicNavHeaderFont: font(12px semibold);
+plumaMusicNavAdd: 28px;
+plumaMusicNavAddIcon: icon {{ "pluma_music/plus-20x20", windowActiveTextFg }};
+plumaMusicNavPlaylist: 50px;
+plumaMusicNavCover: 36px;
+plumaMusicNavCoverRadius: 8px;
+plumaMusicNavPlaylistTextLeft: 60px;
+plumaMusicNavPlaylistTitleTop: 7px;
+plumaMusicNavPlaylistAboutTop: 26px;
+plumaMusicNavPlaylistTitleFont: font(14px semibold);
+plumaMusicNavPlaylistAboutFont: font(12px);
+plumaMusicNavBottom: 72px;
+plumaMusicChatsPill: 44px;
+plumaMusicChatsPillBottom: 14px;
+plumaMusicChatsPillPadding: 18px;
+plumaMusicChatsPillSkip: 8px;
+plumaMusicChatsPillFont: font(14px semibold);
+plumaMusicChatsPillIcon: icon {{ "menu/chats", windowActiveTextFg }};

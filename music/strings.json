@@ -1,0 +1,3112 @@
+{
+  "strings": [
+    {
+      "keys": {
+        "android": "PlumaMusic",
+        "ios": "Pluma.Music.Title",
+        "macos": "Pluma.Music.Title",
+        "tdesktop": "lng_pluma_music_title",
+        "webk": "Pluma.Music.Title"
+      },
+      "text": {
+        "en": "Music",
+        "ar": "الموسيقى",
+        "de": "Musik",
+        "es": "Música",
+        "it": "Musica",
+        "ko": "음악",
+        "nl": "Muziek",
+        "pt-br": "Música",
+        "ru": "Музыка",
+        "uk": "Музика"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicHomeArtists",
+        "ios": "Pluma.Music.Home.Artists",
+        "macos": "Pluma.Music.Home.Artists",
+        "tdesktop": "lng_pluma_music_home_artists",
+        "webk": "Pluma.Music.Home.Artists"
+      },
+      "text": {
+        "en": "Your artists",
+        "ar": "فنانوك",
+        "de": "Deine Künstler",
+        "es": "Tus artistas",
+        "it": "I tuoi artisti",
+        "ko": "내 아티스트",
+        "nl": "Jouw artiesten",
+        "pt-br": "Seus artistas",
+        "ru": "Ваши исполнители",
+        "uk": "Ваші виконавці"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicHomeChartCis",
+        "ios": "Pluma.Music.Home.ChartCis",
+        "macos": "Pluma.Music.Home.ChartCis",
+        "tdesktop": "lng_pluma_music_home_chart_cis",
+        "webk": "Pluma.Music.Home.ChartCis"
+      },
+      "text": {
+        "en": "Top: CIS",
+        "ar": "الأفضل: رابطة الدول المستقلة",
+        "de": "Top: GUS",
+        "es": "Top: CEI",
+        "it": "Top: CSI",
+        "ko": "인기 차트: CIS",
+        "nl": "Top: GOS",
+        "pt-br": "Top: CEI",
+        "ru": "Топ: СНГ",
+        "uk": "Топ: СНД"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicHomeChartPluma",
+        "ios": "Pluma.Music.Home.ChartPluma",
+        "macos": "Pluma.Music.Home.ChartPluma",
+        "tdesktop": "lng_pluma_music_home_chart_pluma",
+        "webk": "Pluma.Music.Home.ChartPluma"
+      },
+      "text": {
+        "en": "Top: Pluma",
+        "ar": "الأفضل: Pluma",
+        "de": "Top: Pluma",
+        "es": "Top: Pluma",
+        "it": "Top: Pluma",
+        "ko": "인기 차트: Pluma",
+        "nl": "Top: Pluma",
+        "pt-br": "Top: Pluma",
+        "ru": "Топ: Pluma",
+        "uk": "Топ: Pluma"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicHomeChartWorld",
+        "ios": "Pluma.Music.Home.ChartWorld",
+        "macos": "Pluma.Music.Home.ChartWorld",
+        "tdesktop": "lng_pluma_music_home_chart_world",
+        "webk": "Pluma.Music.Home.ChartWorld"
+      },
+      "text": {
+        "en": "Top: World",
+        "ar": "الأفضل: العالم",
+        "de": "Top: Welt",
+        "es": "Top: mundo",
+        "it": "Top: mondo",
+        "ko": "인기 차트: 전 세계",
+        "nl": "Top: wereld",
+        "pt-br": "Top: mundo",
+        "ru": "Топ: мир",
+        "uk": "Топ: світ"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicHomeMadeForYou",
+        "ios": "Pluma.Music.Home.MadeForYou",
+        "macos": "Pluma.Music.Home.MadeForYou",
+        "tdesktop": "lng_pluma_music_home_made_for_you",
+        "webk": "Pluma.Music.Home.MadeForYou"
+      },
+      "text": {
+        "en": "Made for you",
+        "ar": "مُعدّ لك",
+        "de": "Für dich gemacht",
+        "es": "Hecho para ti",
+        "it": "Creato per te",
+        "ko": "나를 위한 믹스",
+        "nl": "Voor jou gemaakt",
+        "pt-br": "Feito para você",
+        "ru": "Создано для вас",
+        "uk": "Створено для вас"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicHomeMixDeeper",
+        "ios": "Pluma.Music.Home.MixDeeper",
+        "macos": "Pluma.Music.Home.MixDeeper",
+        "tdesktop": "lng_pluma_music_home_mix_deeper",
+        "webk": "Pluma.Music.Home.MixDeeper"
+      },
+      "text": {
+        "en": "Deeper",
+        "ar": "أعمق",
+        "de": "Tiefer",
+        "es": "Más a fondo",
+        "it": "Più a fondo",
+        "ko": "더 깊이",
+        "nl": "Dieper",
+        "pt-br": "Mais fundo",
+        "ru": "Глубже",
+        "uk": "Глибше"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicHomeMixGenreAlternative",
+        "ios": "Pluma.Music.Home.MixGenreAlternative",
+        "macos": "Pluma.Music.Home.MixGenreAlternative",
+        "tdesktop": "lng_pluma_music_home_mix_genre_alternative",
+        "webk": "Pluma.Music.Home.MixGenreAlternative"
+      },
+      "text": {
+        "en": "Alternative mix",
+        "ar": "ميكس بديل",
+        "de": "Alternative-Mix",
+        "es": "Mix de alternativa",
+        "it": "Mix alternativa",
+        "ko": "얼터너티브 믹스",
+        "nl": "Alternatief-mix",
+        "pt-br": "Mix de alternativa",
+        "ru": "Альтернатива микс",
+        "uk": "Альтернатива мікс"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicHomeMixGenreBlues",
+        "ios": "Pluma.Music.Home.MixGenreBlues",
+        "macos": "Pluma.Music.Home.MixGenreBlues",
+        "tdesktop": "lng_pluma_music_home_mix_genre_blues",
+        "webk": "Pluma.Music.Home.MixGenreBlues"
+      },
+      "text": {
+        "en": "Blues mix",
+        "ar": "ميكس بلوز",
+        "de": "Blues-Mix",
+        "es": "Mix de blues",
+        "it": "Mix blues",
+        "ko": "블루스 믹스",
+        "nl": "Blues-mix",
+        "pt-br": "Mix de blues",
+        "ru": "Блюз микс",
+        "uk": "Блюз мікс"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicHomeMixGenreClassical",
+        "ios": "Pluma.Music.Home.MixGenreClassical",
+        "macos": "Pluma.Music.Home.MixGenreClassical",
+        "tdesktop": "lng_pluma_music_home_mix_genre_classical",
+        "webk": "Pluma.Music.Home.MixGenreClassical"
+      },
+      "text": {
+        "en": "Classical mix",
+        "ar": "ميكس كلاسيكية",
+        "de": "Klassik-Mix",
+        "es": "Mix de clásica",
+        "it": "Mix classica",
+        "ko": "클래식 믹스",
+        "nl": "Klassiek-mix",
+        "pt-br": "Mix de clássica",
+        "ru": "Классика микс",
+        "uk": "Класика мікс"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicHomeMixGenreCountry",
+        "ios": "Pluma.Music.Home.MixGenreCountry",
+        "macos": "Pluma.Music.Home.MixGenreCountry",
+        "tdesktop": "lng_pluma_music_home_mix_genre_country",
+        "webk": "Pluma.Music.Home.MixGenreCountry"
+      },
+      "text": {
+        "en": "Country mix",
+        "ar": "ميكس كانتري",
+        "de": "Country-Mix",
+        "es": "Mix de country",
+        "it": "Mix country",
+        "ko": "컨트리 믹스",
+        "nl": "Country-mix",
+        "pt-br": "Mix de country",
+        "ru": "Кантри микс",
+        "uk": "Кантрі мікс"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicHomeMixGenreElectronic",
+        "ios": "Pluma.Music.Home.MixGenreElectronic",
+        "macos": "Pluma.Music.Home.MixGenreElectronic",
+        "tdesktop": "lng_pluma_music_home_mix_genre_electronic",
+        "webk": "Pluma.Music.Home.MixGenreElectronic"
+      },
+      "text": {
+        "en": "Electronic mix",
+        "ar": "ميكس إلكترونية",
+        "de": "Electronic-Mix",
+        "es": "Mix de electrónica",
+        "it": "Mix elettronica",
+        "ko": "일렉트로닉 믹스",
+        "nl": "Elektronisch-mix",
+        "pt-br": "Mix de eletrônica",
+        "ru": "Электроника микс",
+        "uk": "Електроніка мікс"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicHomeMixGenreFolk",
+        "ios": "Pluma.Music.Home.MixGenreFolk",
+        "macos": "Pluma.Music.Home.MixGenreFolk",
+        "tdesktop": "lng_pluma_music_home_mix_genre_folk",
+        "webk": "Pluma.Music.Home.MixGenreFolk"
+      },
+      "text": {
+        "en": "Folk mix",
+        "ar": "ميكس فولك",
+        "de": "Folk-Mix",
+        "es": "Mix de folk",
+        "it": "Mix folk",
+        "ko": "포크 믹스",
+        "nl": "Folk-mix",
+        "pt-br": "Mix de folk",
+        "ru": "Фолк микс",
+        "uk": "Фолк мікс"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicHomeMixGenreHiphop",
+        "ios": "Pluma.Music.Home.MixGenreHiphop",
+        "macos": "Pluma.Music.Home.MixGenreHiphop",
+        "tdesktop": "lng_pluma_music_home_mix_genre_hiphop",
+        "webk": "Pluma.Music.Home.MixGenreHiphop"
+      },
+      "text": {
+        "en": "Hip-hop mix",
+        "ar": "ميكس هيب هوب",
+        "de": "Hip-Hop-Mix",
+        "es": "Mix de hip-hop",
+        "it": "Mix hip-hop",
+        "ko": "힙합 믹스",
+        "nl": "Hip-hop-mix",
+        "pt-br": "Mix de hip-hop",
+        "ru": "Хип-хоп микс",
+        "uk": "Хіп-хоп мікс"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicHomeMixGenreJazz",
+        "ios": "Pluma.Music.Home.MixGenreJazz",
+        "macos": "Pluma.Music.Home.MixGenreJazz",
+        "tdesktop": "lng_pluma_music_home_mix_genre_jazz",
+        "webk": "Pluma.Music.Home.MixGenreJazz"
+      },
+      "text": {
+        "en": "Jazz mix",
+        "ar": "ميكس جاز",
+        "de": "Jazz-Mix",
+        "es": "Mix de jazz",
+        "it": "Mix jazz",
+        "ko": "재즈 믹스",
+        "nl": "Jazz-mix",
+        "pt-br": "Mix de jazz",
+        "ru": "Джаз микс",
+        "uk": "Джаз мікс"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicHomeMixGenreLatin",
+        "ios": "Pluma.Music.Home.MixGenreLatin",
+        "macos": "Pluma.Music.Home.MixGenreLatin",
+        "tdesktop": "lng_pluma_music_home_mix_genre_latin",
+        "webk": "Pluma.Music.Home.MixGenreLatin"
+      },
+      "text": {
+        "en": "Latin mix",
+        "ar": "ميكس لاتينية",
+        "de": "Latin-Mix",
+        "es": "Mix de música latina",
+        "it": "Mix latina",
+        "ko": "라틴 믹스",
+        "nl": "Latin-mix",
+        "pt-br": "Mix de música latina",
+        "ru": "Латино микс",
+        "uk": "Латино мікс"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicHomeMixGenreMetal",
+        "ios": "Pluma.Music.Home.MixGenreMetal",
+        "macos": "Pluma.Music.Home.MixGenreMetal",
+        "tdesktop": "lng_pluma_music_home_mix_genre_metal",
+        "webk": "Pluma.Music.Home.MixGenreMetal"
+      },
+      "text": {
+        "en": "Metal mix",
+        "ar": "ميكس ميتال",
+        "de": "Metal-Mix",
+        "es": "Mix de metal",
+        "it": "Mix metal",
+        "ko": "메탈 믹스",
+        "nl": "Metal-mix",
+        "pt-br": "Mix de metal",
+        "ru": "Метал микс",
+        "uk": "Метал мікс"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicHomeMixGenrePop",
+        "ios": "Pluma.Music.Home.MixGenrePop",
+        "macos": "Pluma.Music.Home.MixGenrePop",
+        "tdesktop": "lng_pluma_music_home_mix_genre_pop",
+        "webk": "Pluma.Music.Home.MixGenrePop"
+      },
+      "text": {
+        "en": "Pop mix",
+        "ar": "ميكس بوب",
+        "de": "Pop-Mix",
+        "es": "Mix de pop",
+        "it": "Mix pop",
+        "ko": "팝 믹스",
+        "nl": "Pop-mix",
+        "pt-br": "Mix de pop",
+        "ru": "Поп микс",
+        "uk": "Поп мікс"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicHomeMixGenreReggae",
+        "ios": "Pluma.Music.Home.MixGenreReggae",
+        "macos": "Pluma.Music.Home.MixGenreReggae",
+        "tdesktop": "lng_pluma_music_home_mix_genre_reggae",
+        "webk": "Pluma.Music.Home.MixGenreReggae"
+      },
+      "text": {
+        "en": "Reggae mix",
+        "ar": "ميكس ريغي",
+        "de": "Reggae-Mix",
+        "es": "Mix de reggae",
+        "it": "Mix reggae",
+        "ko": "레게 믹스",
+        "nl": "Reggae-mix",
+        "pt-br": "Mix de reggae",
+        "ru": "Регги микс",
+        "uk": "Регі мікс"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicHomeMixGenreRock",
+        "ios": "Pluma.Music.Home.MixGenreRock",
+        "macos": "Pluma.Music.Home.MixGenreRock",
+        "tdesktop": "lng_pluma_music_home_mix_genre_rock",
+        "webk": "Pluma.Music.Home.MixGenreRock"
+      },
+      "text": {
+        "en": "Rock mix",
+        "ar": "ميكس روك",
+        "de": "Rock-Mix",
+        "es": "Mix de rock",
+        "it": "Mix rock",
+        "ko": "록 믹스",
+        "nl": "Rock-mix",
+        "pt-br": "Mix de rock",
+        "ru": "Рок микс",
+        "uk": "Рок мікс"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicHomeMixGenreSoul",
+        "ios": "Pluma.Music.Home.MixGenreSoul",
+        "macos": "Pluma.Music.Home.MixGenreSoul",
+        "tdesktop": "lng_pluma_music_home_mix_genre_soul",
+        "webk": "Pluma.Music.Home.MixGenreSoul"
+      },
+      "text": {
+        "en": "R&B mix",
+        "ar": "ميكس R&B",
+        "de": "R&B-Mix",
+        "es": "Mix de R&B",
+        "it": "Mix R&B",
+        "ko": "R&B 믹스",
+        "nl": "R&B-mix",
+        "pt-br": "Mix de R&B",
+        "ru": "R&B микс",
+        "uk": "R&B мікс"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicHomeMixNew",
+        "ios": "Pluma.Music.Home.MixNew",
+        "macos": "Pluma.Music.Home.MixNew",
+        "tdesktop": "lng_pluma_music_home_mix_new",
+        "webk": "Pluma.Music.Home.MixNew"
+      },
+      "text": {
+        "en": "New releases",
+        "ar": "إصدارات جديدة",
+        "de": "Neuerscheinungen",
+        "es": "Novedades",
+        "it": "Nuove uscite",
+        "ko": "새 음악",
+        "nl": "Nieuwe releases",
+        "pt-br": "Lançamentos",
+        "ru": "Новые релизы",
+        "uk": "Нові релізи"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicHomeMixRecall",
+        "ios": "Pluma.Music.Home.MixRecall",
+        "macos": "Pluma.Music.Home.MixRecall",
+        "tdesktop": "lng_pluma_music_home_mix_recall",
+        "webk": "Pluma.Music.Home.MixRecall"
+      },
+      "text": {
+        "en": "Remember these?",
+        "ar": "هل تتذكر؟",
+        "de": "Erinnerst du dich?",
+        "es": "¿Te acuerdas?",
+        "it": "Ti ricordi?",
+        "ko": "기억나세요?",
+        "nl": "Weet je nog?",
+        "pt-br": "Lembra dessas?",
+        "ru": "Вспомнить",
+        "uk": "Згадати"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicHomeNewAlbums",
+        "ios": "Pluma.Music.Home.NewAlbums",
+        "macos": "Pluma.Music.Home.NewAlbums",
+        "tdesktop": "lng_pluma_music_home_new_albums",
+        "webk": "Pluma.Music.Home.NewAlbums"
+      },
+      "text": {
+        "en": "New albums",
+        "ar": "ألبومات جديدة",
+        "de": "Neue Alben",
+        "es": "Álbumes nuevos",
+        "it": "Nuovi album",
+        "ko": "새 앨범",
+        "nl": "Nieuwe albums",
+        "pt-br": "Novos álbuns",
+        "ru": "Новые альбомы",
+        "uk": "Нові альбоми"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicHomeRecent",
+        "ios": "Pluma.Music.Home.Recent",
+        "macos": "Pluma.Music.Home.Recent",
+        "tdesktop": "lng_pluma_music_home_recent",
+        "webk": "Pluma.Music.Home.Recent"
+      },
+      "text": {
+        "en": "Recently played",
+        "ar": "سمعتها مؤخرًا",
+        "de": "Zuletzt gehört",
+        "es": "Escuchado hace poco",
+        "it": "Ascoltati di recente",
+        "ko": "최근 재생한 음악",
+        "nl": "Onlangs beluisterd",
+        "pt-br": "Ouvidos recentemente",
+        "ru": "Недавно прослушано",
+        "uk": "Нещодавно прослухане"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicHomeStations",
+        "ios": "Pluma.Music.Home.Stations",
+        "macos": "Pluma.Music.Home.Stations",
+        "tdesktop": "lng_pluma_music_home_stations",
+        "webk": "Pluma.Music.Home.Stations"
+      },
+      "text": {
+        "en": "Stations for you",
+        "ar": "محطات لك",
+        "de": "Sender für dich",
+        "es": "Emisoras para ti",
+        "it": "Stazioni per te",
+        "ko": "추천 스테이션",
+        "nl": "Stations voor jou",
+        "pt-br": "Estações para você",
+        "ru": "Станции для вас",
+        "uk": "Станції для вас"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicHomeTopPicks",
+        "ios": "Pluma.Music.Home.TopPicks",
+        "macos": "Pluma.Music.Home.TopPicks",
+        "tdesktop": "lng_pluma_music_home_top_picks",
+        "webk": "Pluma.Music.Home.TopPicks"
+      },
+      "text": {
+        "en": "Top picks for you",
+        "ar": "أفضل الاختيارات لك",
+        "de": "Top-Tipps für dich",
+        "es": "Lo mejor para ti",
+        "it": "Le migliori scelte per te",
+        "ko": "추천 음악",
+        "nl": "Topkeuzes voor jou",
+        "pt-br": "Principais escolhas para você",
+        "ru": "Топ-подборки для вас",
+        "uk": "Топ-добірки для вас"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicLibrary",
+        "ios": "Pluma.Music.Library",
+        "macos": "Pluma.Music.Library",
+        "tdesktop": "lng_pluma_music_library",
+        "webk": "Pluma.Music.Library"
+      },
+      "text": {
+        "en": "Library",
+        "ar": "المكتبة",
+        "de": "Mediathek",
+        "es": "Biblioteca",
+        "it": "Libreria",
+        "ko": "보관함",
+        "nl": "Bibliotheek",
+        "pt-br": "Biblioteca",
+        "ru": "Медиатека",
+        "uk": "Медіатека"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicMain",
+        "ios": "Pluma.Music.Main",
+        "macos": "Pluma.Music.Main",
+        "tdesktop": "lng_pluma_music_main",
+        "webk": "Pluma.Music.Main"
+      },
+      "text": {
+        "en": "Home",
+        "ar": "الرئيسية",
+        "de": "Startseite",
+        "es": "Inicio",
+        "it": "Home",
+        "ko": "홈",
+        "nl": "Start",
+        "pt-br": "Início",
+        "ru": "Главная",
+        "uk": "Головна"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicSearchHint",
+        "ios": "Pluma.Music.SearchHint",
+        "macos": "Pluma.Music.SearchHint",
+        "tdesktop": "lng_pluma_music_search_hint",
+        "webk": "Pluma.Music.SearchHint"
+      },
+      "text": {
+        "en": "Artists, tracks, albums",
+        "ar": "فنانون، مقطوعات، ألبومات",
+        "de": "Künstler, Titel, Alben",
+        "es": "Artistas, canciones, álbumes",
+        "it": "Artisti, brani, album",
+        "ko": "아티스트, 트랙, 앨범",
+        "nl": "Artiesten, nummers, albums",
+        "pt-br": "Artistas, faixas, álbuns",
+        "ru": "Исполнители, треки, альбомы",
+        "uk": "Виконавці, треки, альбоми"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicAll",
+        "ios": "Pluma.Music.All",
+        "macos": "Pluma.Music.All",
+        "tdesktop": "lng_pluma_music_all",
+        "webk": "Pluma.Music.All"
+      },
+      "text": {
+        "en": "All",
+        "ar": "الكل",
+        "de": "Alle",
+        "es": "Todo",
+        "it": "Tutto",
+        "ko": "전체",
+        "nl": "Alles",
+        "pt-br": "Tudo",
+        "ru": "Всё",
+        "uk": "Усе"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicTracks",
+        "ios": "Pluma.Music.Tracks",
+        "macos": "Pluma.Music.Tracks",
+        "tdesktop": "lng_pluma_music_tracks",
+        "webk": "Pluma.Music.Tracks"
+      },
+      "text": {
+        "en": "Tracks",
+        "ar": "المقطوعات",
+        "de": "Titel",
+        "es": "Canciones",
+        "it": "Brani",
+        "ko": "트랙",
+        "nl": "Nummers",
+        "pt-br": "Faixas",
+        "ru": "Треки",
+        "uk": "Треки"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicAlbums",
+        "ios": "Pluma.Music.Albums",
+        "macos": "Pluma.Music.Albums",
+        "tdesktop": "lng_pluma_music_albums",
+        "webk": "Pluma.Music.Albums"
+      },
+      "text": {
+        "en": "Albums",
+        "ar": "الألبومات",
+        "de": "Alben",
+        "es": "Álbumes",
+        "it": "Album",
+        "ko": "앨범",
+        "nl": "Albums",
+        "pt-br": "Álbuns",
+        "ru": "Альбомы",
+        "uk": "Альбоми"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicArtists",
+        "ios": "Pluma.Music.Artists",
+        "macos": "Pluma.Music.Artists",
+        "tdesktop": "lng_pluma_music_artists",
+        "webk": "Pluma.Music.Artists"
+      },
+      "text": {
+        "en": "Artists",
+        "ar": "الفنانون",
+        "de": "Künstler",
+        "es": "Artistas",
+        "it": "Artisti",
+        "ko": "아티스트",
+        "nl": "Artiesten",
+        "pt-br": "Artistas",
+        "ru": "Исполнители",
+        "uk": "Виконавці"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicPlaylists",
+        "ios": "Pluma.Music.Playlists",
+        "macos": "Pluma.Music.Playlists",
+        "tdesktop": "lng_pluma_music_playlists",
+        "webk": "Pluma.Music.Playlists"
+      },
+      "text": {
+        "en": "Playlists",
+        "ar": "قوائم التشغيل",
+        "de": "Playlists",
+        "es": "Listas",
+        "it": "Playlist",
+        "ko": "플레이리스트",
+        "nl": "Playlists",
+        "pt-br": "Playlists",
+        "ru": "Плейлисты",
+        "uk": "Плейлисти"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicHistory",
+        "ios": "Pluma.Music.History",
+        "macos": "Pluma.Music.History",
+        "tdesktop": "lng_pluma_music_history",
+        "webk": "Pluma.Music.History"
+      },
+      "text": {
+        "en": "History",
+        "ar": "السجل",
+        "de": "Verlauf",
+        "es": "Historial",
+        "it": "Cronologia",
+        "ko": "기록",
+        "nl": "Geschiedenis",
+        "pt-br": "Histórico",
+        "ru": "История",
+        "uk": "Історія"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicRecentlyAdded",
+        "ios": "Pluma.Music.RecentlyAdded",
+        "macos": "Pluma.Music.RecentlyAdded",
+        "tdesktop": "lng_pluma_music_recently_added",
+        "webk": "Pluma.Music.RecentlyAdded"
+      },
+      "text": {
+        "en": "Recently added",
+        "ar": "أضيفت مؤخرًا",
+        "de": "Zuletzt hinzugefügt",
+        "es": "Añadidos recientemente",
+        "it": "Aggiunti di recente",
+        "ko": "최근 추가한 항목",
+        "nl": "Recent toegevoegd",
+        "pt-br": "Adicionados recentemente",
+        "ru": "Недавно добавленные",
+        "uk": "Нещодавно додані"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicAlbum",
+        "ios": "Pluma.Music.Album",
+        "macos": "Pluma.Music.Album",
+        "tdesktop": "lng_pluma_music_album",
+        "webk": "Pluma.Music.Album"
+      },
+      "text": {
+        "en": "Album",
+        "ar": "ألبوم",
+        "de": "Album",
+        "es": "Álbum",
+        "it": "Album",
+        "ko": "앨범",
+        "nl": "Album",
+        "pt-br": "Álbum",
+        "ru": "Альбом",
+        "uk": "Альбом"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicArtist",
+        "ios": "Pluma.Music.Artist",
+        "macos": "Pluma.Music.Artist",
+        "tdesktop": "lng_pluma_music_artist",
+        "webk": "Pluma.Music.Artist"
+      },
+      "text": {
+        "en": "Artist",
+        "ar": "فنان",
+        "de": "Künstler",
+        "es": "Artista",
+        "it": "Artista",
+        "ko": "아티스트",
+        "nl": "Artiest",
+        "pt-br": "Artista",
+        "ru": "Исполнитель",
+        "uk": "Виконавець"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicPlaylist",
+        "ios": "Pluma.Music.Playlist",
+        "macos": "Pluma.Music.Playlist",
+        "tdesktop": "lng_pluma_music_playlist",
+        "webk": "Pluma.Music.Playlist"
+      },
+      "text": {
+        "en": "Playlist",
+        "ar": "قائمة تشغيل",
+        "de": "Playlist",
+        "es": "Lista",
+        "it": "Playlist",
+        "ko": "플레이리스트",
+        "nl": "Playlist",
+        "pt-br": "Playlist",
+        "ru": "Плейлист",
+        "uk": "Плейлист"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicStation",
+        "ios": "Pluma.Music.Station",
+        "macos": "Pluma.Music.Station",
+        "tdesktop": "lng_pluma_music_station",
+        "webk": "Pluma.Music.Station"
+      },
+      "text": {
+        "en": "Station",
+        "ar": "محطة",
+        "de": "Sender",
+        "es": "Emisora",
+        "it": "Stazione",
+        "ko": "스테이션",
+        "nl": "Station",
+        "pt-br": "Estação",
+        "ru": "Станция",
+        "uk": "Станція"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicYourPlaylist",
+        "ios": "Pluma.Music.YourPlaylist",
+        "macos": "Pluma.Music.YourPlaylist",
+        "tdesktop": "lng_pluma_music_your_playlist",
+        "webk": "Pluma.Music.YourPlaylist"
+      },
+      "text": {
+        "en": "Your playlist",
+        "ar": "قائمة تشغيلك",
+        "de": "Deine Playlist",
+        "es": "Tu lista",
+        "it": "La tua playlist",
+        "ko": "내 플레이리스트",
+        "nl": "Jouw playlist",
+        "pt-br": "Sua playlist",
+        "ru": "Ваш плейлист",
+        "uk": "Ваш плейлист"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicPopular",
+        "ios": "Pluma.Music.Popular",
+        "macos": "Pluma.Music.Popular",
+        "tdesktop": "lng_pluma_music_popular",
+        "webk": "Pluma.Music.Popular"
+      },
+      "text": {
+        "en": "Popular",
+        "ar": "الأكثر شعبية",
+        "de": "Beliebt",
+        "es": "Popular",
+        "it": "Popolari",
+        "ko": "인기",
+        "nl": "Populair",
+        "pt-br": "Populares",
+        "ru": "Популярное",
+        "uk": "Популярне"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicExplicit",
+        "ios": "Pluma.Music.Explicit",
+        "macos": "Pluma.Music.Explicit",
+        "tdesktop": "lng_pluma_music_explicit",
+        "webk": "Pluma.Music.Explicit"
+      },
+      "text": {
+        "en": "Explicit",
+        "ar": "محتوى صريح",
+        "de": "Explizit",
+        "es": "Explícito",
+        "it": "Esplicito",
+        "ko": "노골적인 콘텐츠",
+        "nl": "Expliciet",
+        "pt-br": "Explícito",
+        "ru": "Ненормативная лексика",
+        "uk": "Ненормативна лексика"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicNewRelease",
+        "ios": "Pluma.Music.NewRelease",
+        "macos": "Pluma.Music.NewRelease",
+        "tdesktop": "lng_pluma_music_new_release",
+        "webk": "Pluma.Music.NewRelease"
+      },
+      "text": {
+        "en": "New release",
+        "ar": "إصدار جديد",
+        "de": "Neuerscheinung",
+        "es": "Nuevo lanzamiento",
+        "it": "Nuova uscita",
+        "ko": "새 앨범",
+        "nl": "Nieuwe release",
+        "pt-br": "Novo lançamento",
+        "ru": "Новый релиз",
+        "uk": "Новий реліз"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicListenAgain",
+        "ios": "Pluma.Music.ListenAgain",
+        "macos": "Pluma.Music.ListenAgain",
+        "tdesktop": "lng_pluma_music_listen_again",
+        "webk": "Pluma.Music.ListenAgain"
+      },
+      "text": {
+        "en": "Listen again",
+        "ar": "استمع مجددًا",
+        "de": "Erneut hören",
+        "es": "Escuchar de nuevo",
+        "it": "Ascolta di nuovo",
+        "ko": "다시 듣기",
+        "nl": "Luister opnieuw",
+        "pt-br": "Ouça de novo",
+        "ru": "Слушайте снова",
+        "uk": "Слухайте знову"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicCategories",
+        "ios": "Pluma.Music.Categories",
+        "macos": "Pluma.Music.Categories",
+        "tdesktop": "lng_pluma_music_categories",
+        "webk": "Pluma.Music.Categories"
+      },
+      "text": {
+        "en": "Categories",
+        "ar": "الفئات",
+        "de": "Kategorien",
+        "es": "Categorías",
+        "it": "Categorie",
+        "ko": "카테고리",
+        "nl": "Categorieën",
+        "pt-br": "Categorias",
+        "ru": "Категории",
+        "uk": "Категорії"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicListen",
+        "ios": "Pluma.Music.Listen",
+        "macos": "Pluma.Music.Listen",
+        "tdesktop": "lng_pluma_music_listen",
+        "webk": "Pluma.Music.Listen"
+      },
+      "text": {
+        "en": "Play",
+        "ar": "تشغيل",
+        "de": "Abspielen",
+        "es": "Reproducir",
+        "it": "Riproduci",
+        "ko": "재생",
+        "nl": "Afspelen",
+        "pt-br": "Ouvir",
+        "ru": "Слушать",
+        "uk": "Слухати"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicShuffle",
+        "ios": "Pluma.Music.Shuffle",
+        "macos": "Pluma.Music.Shuffle",
+        "tdesktop": "lng_pluma_music_shuffle",
+        "webk": "Pluma.Music.Shuffle"
+      },
+      "text": {
+        "en": "Shuffle",
+        "ar": "ترتيب عشوائي",
+        "de": "Zufällig",
+        "es": "Aleatorio",
+        "it": "Casuale",
+        "ko": "임의 재생",
+        "nl": "Shuffle",
+        "pt-br": "Aleatório",
+        "ru": "Перемешать",
+        "uk": "Перемішати"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicPlayNext",
+        "ios": "Pluma.Music.PlayNext",
+        "macos": "Pluma.Music.PlayNext",
+        "tdesktop": "lng_pluma_music_play_next",
+        "webk": "Pluma.Music.PlayNext"
+      },
+      "text": {
+        "en": "Play next",
+        "ar": "تشغيل تاليًا",
+        "de": "Als Nächstes spielen",
+        "es": "Reproducir a continuación",
+        "it": "Riproduci dopo",
+        "ko": "다음에 재생",
+        "nl": "Hierna afspelen",
+        "pt-br": "Tocar a seguir",
+        "ru": "Слушать далее",
+        "uk": "Слухати далі"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicAddToQueue",
+        "ios": "Pluma.Music.AddToQueue",
+        "macos": "Pluma.Music.AddToQueue",
+        "tdesktop": "lng_pluma_music_add_to_queue",
+        "webk": "Pluma.Music.AddToQueue"
+      },
+      "text": {
+        "en": "Add to queue",
+        "ar": "إضافة إلى قائمة الانتظار",
+        "de": "Zur Warteschlange hinzufügen",
+        "es": "Añadir a la cola",
+        "it": "Aggiungi alla coda",
+        "ko": "대기열에 추가",
+        "nl": "Toevoegen aan wachtrij",
+        "pt-br": "Adicionar à fila",
+        "ru": "Добавить в очередь",
+        "uk": "Додати до черги"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicAddToPlaylist",
+        "ios": "Pluma.Music.AddToPlaylist",
+        "macos": "Pluma.Music.AddToPlaylist",
+        "tdesktop": "lng_pluma_music_add_to_playlist",
+        "webk": "Pluma.Music.AddToPlaylist"
+      },
+      "text": {
+        "en": "Add to playlist…",
+        "ar": "إضافة إلى قائمة تشغيل…",
+        "de": "Zur Playlist hinzufügen…",
+        "es": "Añadir a una lista…",
+        "it": "Aggiungi a una playlist…",
+        "ko": "플레이리스트에 추가…",
+        "nl": "Toevoegen aan playlist…",
+        "pt-br": "Adicionar à playlist…",
+        "ru": "Добавить в плейлист…",
+        "uk": "Додати до плейлиста…"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicAddToLibrary",
+        "ios": "Pluma.Music.AddToLibrary",
+        "macos": "Pluma.Music.AddToLibrary",
+        "tdesktop": "lng_pluma_music_add_to_library",
+        "webk": "Pluma.Music.AddToLibrary"
+      },
+      "text": {
+        "en": "Add to library",
+        "ar": "إضافة إلى المكتبة",
+        "de": "Zur Mediathek hinzufügen",
+        "es": "Añadir a la biblioteca",
+        "it": "Aggiungi alla libreria",
+        "ko": "보관함에 추가",
+        "nl": "Toevoegen aan bibliotheek",
+        "pt-br": "Adicionar à biblioteca",
+        "ru": "Добавить в медиатеку",
+        "uk": "Додати до медіатеки"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicRemoveFromLibrary",
+        "ios": "Pluma.Music.RemoveFromLibrary",
+        "macos": "Pluma.Music.RemoveFromLibrary",
+        "tdesktop": "lng_pluma_music_remove_from_library",
+        "webk": "Pluma.Music.RemoveFromLibrary"
+      },
+      "text": {
+        "en": "Remove from library",
+        "ar": "إزالة من المكتبة",
+        "de": "Aus Mediathek entfernen",
+        "es": "Quitar de la biblioteca",
+        "it": "Rimuovi dalla libreria",
+        "ko": "보관함에서 삭제",
+        "nl": "Verwijderen uit bibliotheek",
+        "pt-br": "Remover da biblioteca",
+        "ru": "Убрать из медиатеки",
+        "uk": "Прибрати з медіатеки"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicStartRadio",
+        "ios": "Pluma.Music.StartRadio",
+        "macos": "Pluma.Music.StartRadio",
+        "tdesktop": "lng_pluma_music_start_radio",
+        "webk": "Pluma.Music.StartRadio"
+      },
+      "text": {
+        "en": "Start radio",
+        "ar": "تشغيل الراديو",
+        "de": "Radio starten",
+        "es": "Iniciar radio",
+        "it": "Avvia radio",
+        "ko": "라디오 시작",
+        "nl": "Radio starten",
+        "pt-br": "Iniciar rádio",
+        "ru": "Запустить радио",
+        "uk": "Увімкнути радіо"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicOpenAlbum",
+        "ios": "Pluma.Music.OpenAlbum",
+        "macos": "Pluma.Music.OpenAlbum",
+        "tdesktop": "lng_pluma_music_open_album",
+        "webk": "Pluma.Music.OpenAlbum"
+      },
+      "text": {
+        "en": "Go to album",
+        "ar": "الانتقال إلى الألبوم",
+        "de": "Zum Album",
+        "es": "Ir al álbum",
+        "it": "Vai all’album",
+        "ko": "앨범으로 이동",
+        "nl": "Naar album",
+        "pt-br": "Ir para o álbum",
+        "ru": "Открыть альбом",
+        "uk": "Відкрити альбом"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicOpenArtist",
+        "ios": "Pluma.Music.OpenArtist",
+        "macos": "Pluma.Music.OpenArtist",
+        "tdesktop": "lng_pluma_music_open_artist",
+        "webk": "Pluma.Music.OpenArtist"
+      },
+      "text": {
+        "en": "Go to artist",
+        "ar": "الانتقال إلى الفنان",
+        "de": "Zum Künstler",
+        "es": "Ir al artista",
+        "it": "Vai all’artista",
+        "ko": "아티스트로 이동",
+        "nl": "Naar artiest",
+        "pt-br": "Ir para o artista",
+        "ru": "Открыть исполнителя",
+        "uk": "Відкрити виконавця"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicRemoveFromPlaylist",
+        "ios": "Pluma.Music.RemoveFromPlaylist",
+        "macos": "Pluma.Music.RemoveFromPlaylist",
+        "tdesktop": "lng_pluma_music_remove_from_playlist",
+        "webk": "Pluma.Music.RemoveFromPlaylist"
+      },
+      "text": {
+        "en": "Remove from playlist",
+        "ar": "إزالة من قائمة التشغيل",
+        "de": "Aus Playlist entfernen",
+        "es": "Quitar de la lista",
+        "it": "Rimuovi dalla playlist",
+        "ko": "플레이리스트에서 삭제",
+        "nl": "Verwijderen uit playlist",
+        "pt-br": "Remover da playlist",
+        "ru": "Убрать из плейлиста",
+        "uk": "Прибрати з плейлиста"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicNewPlaylist",
+        "ios": "Pluma.Music.NewPlaylist",
+        "macos": "Pluma.Music.NewPlaylist",
+        "tdesktop": "lng_pluma_music_new_playlist",
+        "webk": "Pluma.Music.NewPlaylist"
+      },
+      "text": {
+        "en": "New playlist",
+        "ar": "قائمة تشغيل جديدة",
+        "de": "Neue Playlist",
+        "es": "Nueva lista",
+        "it": "Nuova playlist",
+        "ko": "새 플레이리스트",
+        "nl": "Nieuwe playlist",
+        "pt-br": "Nova playlist",
+        "ru": "Новый плейлист",
+        "uk": "Новий плейлист"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicEditPlaylist",
+        "ios": "Pluma.Music.EditPlaylist",
+        "macos": "Pluma.Music.EditPlaylist",
+        "tdesktop": "lng_pluma_music_edit_playlist",
+        "webk": "Pluma.Music.EditPlaylist"
+      },
+      "text": {
+        "en": "Edit playlist",
+        "ar": "تعديل قائمة التشغيل",
+        "de": "Playlist bearbeiten",
+        "es": "Editar lista",
+        "it": "Modifica playlist",
+        "ko": "플레이리스트 편집",
+        "nl": "Playlist bewerken",
+        "pt-br": "Editar playlist",
+        "ru": "Изменить плейлист",
+        "uk": "Змінити плейлист"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicPlaylistName",
+        "ios": "Pluma.Music.PlaylistName",
+        "macos": "Pluma.Music.PlaylistName",
+        "tdesktop": "lng_pluma_music_playlist_name",
+        "webk": "Pluma.Music.PlaylistName"
+      },
+      "text": {
+        "en": "Name",
+        "ar": "الاسم",
+        "de": "Name",
+        "es": "Nombre",
+        "it": "Nome",
+        "ko": "이름",
+        "nl": "Naam",
+        "pt-br": "Nome",
+        "ru": "Название",
+        "uk": "Назва"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicPlaylistAbout",
+        "ios": "Pluma.Music.PlaylistAbout",
+        "macos": "Pluma.Music.PlaylistAbout",
+        "tdesktop": "lng_pluma_music_playlist_about",
+        "webk": "Pluma.Music.PlaylistAbout"
+      },
+      "text": {
+        "en": "Description",
+        "ar": "الوصف",
+        "de": "Beschreibung",
+        "es": "Descripción",
+        "it": "Descrizione",
+        "ko": "설명",
+        "nl": "Beschrijving",
+        "pt-br": "Descrição",
+        "ru": "Описание",
+        "uk": "Опис"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicChangeOrder",
+        "ios": "Pluma.Music.ChangeOrder",
+        "macos": "Pluma.Music.ChangeOrder",
+        "tdesktop": "lng_pluma_music_change_order",
+        "webk": "Pluma.Music.ChangeOrder"
+      },
+      "text": {
+        "en": "Change order",
+        "ar": "تغيير الترتيب",
+        "de": "Reihenfolge ändern",
+        "es": "Cambiar el orden",
+        "it": "Cambia ordine",
+        "ko": "순서 변경",
+        "nl": "Volgorde wijzigen",
+        "pt-br": "Alterar a ordem",
+        "ru": "Изменить порядок",
+        "uk": "Змінити порядок"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicDeletePlaylist",
+        "ios": "Pluma.Music.DeletePlaylist",
+        "macos": "Pluma.Music.DeletePlaylist",
+        "tdesktop": "lng_pluma_music_delete_playlist",
+        "webk": "Pluma.Music.DeletePlaylist"
+      },
+      "text": {
+        "en": "Delete playlist",
+        "ar": "حذف قائمة التشغيل",
+        "de": "Playlist löschen",
+        "es": "Eliminar lista",
+        "it": "Elimina playlist",
+        "ko": "플레이리스트 삭제",
+        "nl": "Playlist verwijderen",
+        "pt-br": "Excluir playlist",
+        "ru": "Удалить плейлист",
+        "uk": "Видалити плейлист"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicDeletePlaylistText",
+        "ios": "Pluma.Music.DeletePlaylistText",
+        "macos": "Pluma.Music.DeletePlaylistText",
+        "tdesktop": "lng_pluma_music_delete_playlist_text",
+        "webk": "Pluma.Music.DeletePlaylistText"
+      },
+      "text": {
+        "en": "The playlist will be deleted for everyone who saved it.",
+        "ar": "ستُحذف قائمة التشغيل لدى كل من حفظها.",
+        "de": "Die Playlist wird bei allen gelöscht, die sie gespeichert haben.",
+        "es": "La lista se eliminará para todos los que la guardaron.",
+        "it": "La playlist verrà eliminata per tutti quelli che l’hanno salvata.",
+        "ko": "이 플레이리스트를 저장한 모든 사람에게서 삭제됩니다.",
+        "nl": "De playlist wordt verwijderd bij iedereen die hem heeft opgeslagen.",
+        "pt-br": "A playlist será excluída para todos que a salvaram.",
+        "ru": "Плейлист исчезнет у всех, кто его сохранил.",
+        "uk": "Плейлист зникне в усіх, хто його зберіг."
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicClearHistory",
+        "ios": "Pluma.Music.ClearHistory",
+        "macos": "Pluma.Music.ClearHistory",
+        "tdesktop": "lng_pluma_music_clear_history",
+        "webk": "Pluma.Music.ClearHistory"
+      },
+      "text": {
+        "en": "Clear history",
+        "ar": "محو السجل",
+        "de": "Verlauf löschen",
+        "es": "Borrar historial",
+        "it": "Cancella cronologia",
+        "ko": "기록 지우기",
+        "nl": "Geschiedenis wissen",
+        "pt-br": "Limpar histórico",
+        "ru": "Очистить историю",
+        "uk": "Очистити історію"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicClearHistoryText",
+        "ios": "Pluma.Music.ClearHistoryText",
+        "macos": "Pluma.Music.ClearHistoryText",
+        "tdesktop": "lng_pluma_music_clear_history_text",
+        "webk": "Pluma.Music.ClearHistoryText"
+      },
+      "text": {
+        "en": "Everything you have listened to will be removed from the history.",
+        "ar": "سيُزال كل ما استمعت إليه من السجل.",
+        "de": "Alles, was du gehört hast, wird aus dem Verlauf entfernt.",
+        "es": "Todo lo que has escuchado se quitará del historial.",
+        "it": "Tutto ciò che hai ascoltato verrà rimosso dalla cronologia.",
+        "ko": "지금까지 들은 모든 항목이 기록에서 삭제됩니다.",
+        "nl": "Alles wat je hebt beluisterd wordt uit de geschiedenis verwijderd.",
+        "pt-br": "Tudo o que você ouviu será removido do histórico.",
+        "ru": "Всё, что вы слушали, исчезнет из истории.",
+        "uk": "Усе, що ви слухали, зникне з історії."
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicRecentSearches",
+        "ios": "Pluma.Music.RecentSearches",
+        "macos": "Pluma.Music.RecentSearches",
+        "tdesktop": "lng_pluma_music_recent_searches",
+        "webk": "Pluma.Music.RecentSearches"
+      },
+      "text": {
+        "en": "Recent searches",
+        "ar": "عمليات البحث الأخيرة",
+        "de": "Letzte Suchanfragen",
+        "es": "Búsquedas recientes",
+        "it": "Ricerche recenti",
+        "ko": "최근 검색어",
+        "nl": "Recente zoekopdrachten",
+        "pt-br": "Buscas recentes",
+        "ru": "Недавние запросы",
+        "uk": "Нещодавні запити"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicNothingFound",
+        "ios": "Pluma.Music.NothingFound",
+        "macos": "Pluma.Music.NothingFound",
+        "tdesktop": "lng_pluma_music_nothing_found",
+        "webk": "Pluma.Music.NothingFound"
+      },
+      "text": {
+        "en": "Nothing found",
+        "ar": "لم يُعثر على شيء",
+        "de": "Nichts gefunden",
+        "es": "No se encontró nada",
+        "it": "Nessun risultato",
+        "ko": "결과 없음",
+        "nl": "Niets gevonden",
+        "pt-br": "Nada encontrado",
+        "ru": "Ничего не найдено",
+        "uk": "Нічого не знайдено"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicNothingFoundText",
+        "ios": "Pluma.Music.NothingFoundText",
+        "macos": "Pluma.Music.NothingFoundText",
+        "tdesktop": "lng_pluma_music_nothing_found_text",
+        "webk": "Pluma.Music.NothingFoundText"
+      },
+      "text": {
+        "en": "Check the spelling or try another search.",
+        "ar": "تحقق من الكتابة أو جرّب بحثًا آخر.",
+        "de": "Prüfe die Schreibweise oder suche nach etwas anderem.",
+        "es": "Revisa la ortografía o prueba otra búsqueda.",
+        "it": "Controlla l’ortografia o prova un’altra ricerca.",
+        "ko": "철자를 확인하거나 다른 검색어를 입력해 보세요.",
+        "nl": "Controleer de spelling of probeer een andere zoekopdracht.",
+        "pt-br": "Verifique a ortografia ou tente outra busca.",
+        "ru": "Проверьте написание или попробуйте другой запрос.",
+        "uk": "Перевірте написання або спробуйте інший запит."
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicEmpty",
+        "ios": "Pluma.Music.Empty",
+        "macos": "Pluma.Music.Empty",
+        "tdesktop": "lng_pluma_music_empty",
+        "webk": "Pluma.Music.Empty"
+      },
+      "text": {
+        "en": "Nothing here yet",
+        "ar": "لا شيء هنا بعد",
+        "de": "Hier ist noch nichts",
+        "es": "Aún no hay nada aquí",
+        "it": "Qui non c’è ancora nulla",
+        "ko": "아직 아무것도 없습니다",
+        "nl": "Hier is nog niets",
+        "pt-br": "Nada aqui ainda",
+        "ru": "Здесь пока пусто",
+        "uk": "Тут поки порожньо"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicEmptyLibraryText",
+        "ios": "Pluma.Music.EmptyLibraryText",
+        "macos": "Pluma.Music.EmptyLibraryText",
+        "tdesktop": "lng_pluma_music_empty_library_text",
+        "webk": "Pluma.Music.EmptyLibraryText"
+      },
+      "text": {
+        "en": "Tap the heart next to a track, album or artist to keep it here.",
+        "ar": "اضغط على القلب بجانب مقطوعة أو ألبوم أو فنان للاحتفاظ به هنا.",
+        "de": "Tippe auf das Herz neben einem Titel, Album oder Künstler, um ihn hier zu behalten.",
+        "es": "Toca el corazón junto a una canción, álbum o artista para guardarlo aquí.",
+        "it": "Tocca il cuore accanto a un brano, album o artista per conservarlo qui.",
+        "ko": "트랙, 앨범 또는 아티스트 옆의 하트를 누르면 여기에 보관됩니다.",
+        "nl": "Tik op het hart naast een nummer, album of artiest om het hier te bewaren.",
+        "pt-br": "Toque no coração ao lado de uma faixa, álbum ou artista para guardar aqui.",
+        "ru": "Нажмите на сердечко у трека, альбома или исполнителя, и он появится здесь.",
+        "uk": "Натисніть на сердечко біля треку, альбому чи виконавця, і він з’явиться тут."
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicEmptyHistoryText",
+        "ios": "Pluma.Music.EmptyHistoryText",
+        "macos": "Pluma.Music.EmptyHistoryText",
+        "tdesktop": "lng_pluma_music_empty_history_text",
+        "webk": "Pluma.Music.EmptyHistoryText"
+      },
+      "text": {
+        "en": "The tracks you listen to will show up here.",
+        "ar": "ستظهر هنا المقطوعات التي تستمع إليها.",
+        "de": "Hier erscheinen die Titel, die du hörst.",
+        "es": "Aquí aparecerán las canciones que escuches.",
+        "it": "Qui appariranno i brani che ascolti.",
+        "ko": "들은 트랙이 여기에 표시됩니다.",
+        "nl": "Hier verschijnen de nummers waar je naar luistert.",
+        "pt-br": "As faixas que você ouvir aparecerão aqui.",
+        "ru": "Здесь появятся треки, которые вы слушаете.",
+        "uk": "Тут з’являться треки, які ви слухаєте."
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicEmptyPlaylistText",
+        "ios": "Pluma.Music.EmptyPlaylistText",
+        "macos": "Pluma.Music.EmptyPlaylistText",
+        "tdesktop": "lng_pluma_music_empty_playlist_text",
+        "webk": "Pluma.Music.EmptyPlaylistText"
+      },
+      "text": {
+        "en": "Add tracks from their menu in search or in your library.",
+        "ar": "أضف المقطوعات من قائمتها في البحث أو في مكتبتك.",
+        "de": "Füge Titel über ihr Menü in der Suche oder in deiner Mediathek hinzu.",
+        "es": "Añade canciones desde su menú en la búsqueda o en tu biblioteca.",
+        "it": "Aggiungi i brani dal loro menu nella ricerca o nella tua libreria.",
+        "ko": "검색이나 보관함에서 트랙 메뉴를 열어 추가하세요.",
+        "nl": "Voeg nummers toe via hun menu in de zoekresultaten of je bibliotheek.",
+        "pt-br": "Adicione faixas pelo menu delas na busca ou na sua biblioteca.",
+        "ru": "Добавляйте треки через их меню в поиске или медиатеке.",
+        "uk": "Додавайте треки через їхнє меню в пошуку чи медіатеці."
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicPreparing",
+        "ios": "Pluma.Music.Preparing",
+        "macos": "Pluma.Music.Preparing",
+        "tdesktop": "lng_pluma_music_preparing",
+        "webk": "Pluma.Music.Preparing"
+      },
+      "text": {
+        "en": "Preparing the track…",
+        "ar": "جارٍ تجهيز المقطوعة…",
+        "de": "Titel wird vorbereitet…",
+        "es": "Preparando la canción…",
+        "it": "Preparazione del brano…",
+        "ko": "트랙을 준비하는 중…",
+        "nl": "Nummer wordt voorbereid…",
+        "pt-br": "Preparando a faixa…",
+        "ru": "Готовим трек…",
+        "uk": "Готуємо трек…"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicPreparingLong",
+        "ios": "Pluma.Music.PreparingLong",
+        "macos": "Pluma.Music.PreparingLong",
+        "tdesktop": "lng_pluma_music_preparing_long",
+        "webk": "Pluma.Music.PreparingLong"
+      },
+      "text": {
+        "en": "The track is still being prepared. Try again in a minute.",
+        "ar": "لا تزال المقطوعة قيد التجهيز. حاول مجددًا بعد دقيقة.",
+        "de": "Der Titel wird noch vorbereitet. Versuche es in einer Minute erneut.",
+        "es": "La canción aún se está preparando. Inténtalo de nuevo en un minuto.",
+        "it": "Il brano è ancora in preparazione. Riprova tra un minuto.",
+        "ko": "트랙을 아직 준비하고 있습니다. 잠시 후 다시 시도해 주세요.",
+        "nl": "Het nummer wordt nog voorbereid. Probeer het over een minuut opnieuw.",
+        "pt-br": "A faixa ainda está sendo preparada. Tente de novo em um minuto.",
+        "ru": "Трек ещё готовится. Попробуйте через минуту.",
+        "uk": "Трек ще готується. Спробуйте за хвилину."
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicTrackUnavailable",
+        "ios": "Pluma.Music.TrackUnavailable",
+        "macos": "Pluma.Music.TrackUnavailable",
+        "tdesktop": "lng_pluma_music_track_unavailable",
+        "webk": "Pluma.Music.TrackUnavailable"
+      },
+      "text": {
+        "en": "This track is no longer available.",
+        "ar": "لم تعد هذه المقطوعة متاحة.",
+        "de": "Dieser Titel ist nicht mehr verfügbar.",
+        "es": "Esta canción ya no está disponible.",
+        "it": "Questo brano non è più disponibile.",
+        "ko": "이 트랙은 더 이상 이용할 수 없습니다.",
+        "nl": "Dit nummer is niet meer beschikbaar.",
+        "pt-br": "Esta faixa não está mais disponível.",
+        "ru": "Этот трек больше недоступен.",
+        "uk": "Цей трек більше недоступний."
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicUnavailable",
+        "ios": "Pluma.Music.Unavailable",
+        "macos": "Pluma.Music.Unavailable",
+        "tdesktop": "lng_pluma_music_unavailable",
+        "webk": "Pluma.Music.Unavailable"
+      },
+      "text": {
+        "en": "Music is unavailable right now. Try again later.",
+        "ar": "الموسيقى غير متاحة حاليًا. حاول لاحقًا.",
+        "de": "Musik ist gerade nicht verfügbar. Versuche es später erneut.",
+        "es": "La música no está disponible ahora. Inténtalo más tarde.",
+        "it": "La musica non è disponibile al momento. Riprova più tardi.",
+        "ko": "지금은 음악을 이용할 수 없습니다. 나중에 다시 시도해 주세요.",
+        "nl": "Muziek is nu niet beschikbaar. Probeer het later opnieuw.",
+        "pt-br": "A música está indisponível no momento. Tente mais tarde.",
+        "ru": "Музыка сейчас недоступна. Попробуйте позже.",
+        "uk": "Музика зараз недоступна. Спробуйте пізніше."
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicPlayFailed",
+        "ios": "Pluma.Music.PlayFailed",
+        "macos": "Pluma.Music.PlayFailed",
+        "tdesktop": "lng_pluma_music_play_failed",
+        "webk": "Pluma.Music.PlayFailed"
+      },
+      "text": {
+        "en": "Couldn’t play the track. Try again.",
+        "ar": "تعذّر تشغيل المقطوعة. حاول مجددًا.",
+        "de": "Der Titel konnte nicht abgespielt werden. Versuche es erneut.",
+        "es": "No se pudo reproducir la canción. Inténtalo de nuevo.",
+        "it": "Impossibile riprodurre il brano. Riprova.",
+        "ko": "트랙을 재생하지 못했습니다. 다시 시도해 주세요.",
+        "nl": "Kan het nummer niet afspelen. Probeer het opnieuw.",
+        "pt-br": "Não foi possível tocar a faixa. Tente de novo.",
+        "ru": "Не удалось включить трек. Попробуйте ещё раз.",
+        "uk": "Не вдалося ввімкнути трек. Спробуйте ще раз."
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicActionFailed",
+        "ios": "Pluma.Music.ActionFailed",
+        "macos": "Pluma.Music.ActionFailed",
+        "tdesktop": "lng_pluma_music_action_failed",
+        "webk": "Pluma.Music.ActionFailed"
+      },
+      "text": {
+        "en": "Couldn’t save the change. Try again.",
+        "ar": "تعذّر حفظ التغيير. حاول مجددًا.",
+        "de": "Die Änderung konnte nicht gespeichert werden. Versuche es erneut.",
+        "es": "No se pudo guardar el cambio. Inténtalo de nuevo.",
+        "it": "Impossibile salvare la modifica. Riprova.",
+        "ko": "변경 사항을 저장하지 못했습니다. 다시 시도해 주세요.",
+        "nl": "Kan de wijziging niet opslaan. Probeer het opnieuw.",
+        "pt-br": "Não foi possível salvar a alteração. Tente de novo.",
+        "ru": "Не удалось сохранить изменение. Попробуйте ещё раз.",
+        "uk": "Не вдалося зберегти зміну. Спробуйте ще раз."
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicLoadFailed",
+        "ios": "Pluma.Music.LoadFailed",
+        "macos": "Pluma.Music.LoadFailed",
+        "tdesktop": "lng_pluma_music_load_failed",
+        "webk": "Pluma.Music.LoadFailed"
+      },
+      "text": {
+        "en": "Couldn’t load. Check the connection and try again.",
+        "ar": "تعذّر التحميل. تحقق من الاتصال وحاول مجددًا.",
+        "de": "Laden fehlgeschlagen. Prüfe die Verbindung und versuche es erneut.",
+        "es": "No se pudo cargar. Revisa la conexión e inténtalo de nuevo.",
+        "it": "Caricamento non riuscito. Controlla la connessione e riprova.",
+        "ko": "불러오지 못했습니다. 연결을 확인하고 다시 시도해 주세요.",
+        "nl": "Laden mislukt. Controleer de verbinding en probeer het opnieuw.",
+        "pt-br": "Não foi possível carregar. Verifique a conexão e tente de novo.",
+        "ru": "Не удалось загрузить. Проверьте соединение и попробуйте ещё раз.",
+        "uk": "Не вдалося завантажити. Перевірте з’єднання і спробуйте ще раз."
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicRetry",
+        "ios": "Pluma.Music.Retry",
+        "macos": "Pluma.Music.Retry",
+        "tdesktop": "lng_pluma_music_retry",
+        "webk": "Pluma.Music.Retry"
+      },
+      "text": {
+        "en": "Try again",
+        "ar": "إعادة المحاولة",
+        "de": "Erneut versuchen",
+        "es": "Reintentar",
+        "it": "Riprova",
+        "ko": "다시 시도",
+        "nl": "Opnieuw proberen",
+        "pt-br": "Tentar de novo",
+        "ru": "Повторить",
+        "uk": "Повторити"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicAddedToLibrary",
+        "ios": "Pluma.Music.AddedToLibrary",
+        "macos": "Pluma.Music.AddedToLibrary",
+        "tdesktop": "lng_pluma_music_added_to_library",
+        "webk": "Pluma.Music.AddedToLibrary"
+      },
+      "text": {
+        "en": "Added to library",
+        "ar": "أضيف إلى المكتبة",
+        "de": "Zur Mediathek hinzugefügt",
+        "es": "Añadido a la biblioteca",
+        "it": "Aggiunto alla libreria",
+        "ko": "보관함에 추가함",
+        "nl": "Toegevoegd aan bibliotheek",
+        "pt-br": "Adicionado à biblioteca",
+        "ru": "Добавлено в медиатеку",
+        "uk": "Додано до медіатеки"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicRemovedFromLibrary",
+        "ios": "Pluma.Music.RemovedFromLibrary",
+        "macos": "Pluma.Music.RemovedFromLibrary",
+        "tdesktop": "lng_pluma_music_removed_from_library",
+        "webk": "Pluma.Music.RemovedFromLibrary"
+      },
+      "text": {
+        "en": "Removed from library",
+        "ar": "أزيل من المكتبة",
+        "de": "Aus Mediathek entfernt",
+        "es": "Quitado de la biblioteca",
+        "it": "Rimosso dalla libreria",
+        "ko": "보관함에서 삭제함",
+        "nl": "Verwijderd uit bibliotheek",
+        "pt-br": "Removido da biblioteca",
+        "ru": "Убрано из медиатеки",
+        "uk": "Прибрано з медіатеки"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicAddedToPlaylist",
+        "ios": "Pluma.Music.AddedToPlaylist",
+        "macos": "Pluma.Music.AddedToPlaylist",
+        "tdesktop": "lng_pluma_music_added_to_playlist",
+        "webk": "Pluma.Music.AddedToPlaylist"
+      },
+      "text": {
+        "en": "Added to playlist",
+        "ar": "أضيف إلى قائمة التشغيل",
+        "de": "Zur Playlist hinzugefügt",
+        "es": "Añadido a la lista",
+        "it": "Aggiunto alla playlist",
+        "ko": "플레이리스트에 추가함",
+        "nl": "Toegevoegd aan playlist",
+        "pt-br": "Adicionado à playlist",
+        "ru": "Добавлено в плейлист",
+        "uk": "Додано до плейлиста"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicAddedToQueue",
+        "ios": "Pluma.Music.AddedToQueue",
+        "macos": "Pluma.Music.AddedToQueue",
+        "tdesktop": "lng_pluma_music_added_to_queue",
+        "webk": "Pluma.Music.AddedToQueue"
+      },
+      "text": {
+        "en": "Added to queue",
+        "ar": "أضيف إلى قائمة الانتظار",
+        "de": "Zur Warteschlange hinzugefügt",
+        "es": "Añadido a la cola",
+        "it": "Aggiunto alla coda",
+        "ko": "대기열에 추가함",
+        "nl": "Toegevoegd aan wachtrij",
+        "pt-br": "Adicionado à fila",
+        "ru": "Добавлено в очередь",
+        "uk": "Додано до черги"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicPlaysNext",
+        "ios": "Pluma.Music.PlaysNext",
+        "macos": "Pluma.Music.PlaysNext",
+        "tdesktop": "lng_pluma_music_plays_next",
+        "webk": "Pluma.Music.PlaysNext"
+      },
+      "text": {
+        "en": "Will play next",
+        "ar": "سيُشغَّل تاليًا",
+        "de": "Wird als Nächstes gespielt",
+        "es": "Se reproducirá a continuación",
+        "it": "Verrà riprodotto dopo",
+        "ko": "다음에 재생됩니다",
+        "nl": "Wordt hierna afgespeeld",
+        "pt-br": "Tocará a seguir",
+        "ru": "Сыграет следующим",
+        "uk": "Зіграє наступним"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicRadioEmpty",
+        "ios": "Pluma.Music.RadioEmpty",
+        "macos": "Pluma.Music.RadioEmpty",
+        "tdesktop": "lng_pluma_music_radio_empty",
+        "webk": "Pluma.Music.RadioEmpty"
+      },
+      "text": {
+        "en": "There is no radio for this yet.",
+        "ar": "لا يوجد راديو لهذا بعد.",
+        "de": "Dafür gibt es noch kein Radio.",
+        "es": "Aún no hay radio para esto.",
+        "it": "Per questo non c’è ancora una radio.",
+        "ko": "아직 이 항목의 라디오가 없습니다.",
+        "nl": "Hiervoor is nog geen radio.",
+        "pt-br": "Ainda não há rádio para isto.",
+        "ru": "Для этого радио пока нет.",
+        "uk": "Для цього радіо поки немає."
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicMyProfile",
+        "ios": "Pluma.Music.MyProfile",
+        "macos": "Pluma.Music.MyProfile",
+        "tdesktop": "lng_pluma_music_my_profile",
+        "webk": "Pluma.Music.MyProfile"
+      },
+      "text": {
+        "en": "My profile",
+        "ar": "ملفي الشخصي",
+        "de": "Mein Profil",
+        "es": "Mi perfil",
+        "it": "Il mio profilo",
+        "ko": "내 프로필",
+        "nl": "Mijn profiel",
+        "pt-br": "Meu perfil",
+        "ru": "Мой профиль",
+        "uk": "Мій профіль"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicOpen",
+        "ios": "Pluma.Music.Open",
+        "macos": "Pluma.Music.Open",
+        "tdesktop": "lng_pluma_music_open",
+        "webk": "Pluma.Music.Open"
+      },
+      "text": {
+        "en": "Open",
+        "ar": "فتح",
+        "de": "Öffnen",
+        "es": "Abrir",
+        "it": "Apri",
+        "ko": "열기",
+        "nl": "Openen",
+        "pt-br": "Abrir",
+        "ru": "Открыть",
+        "uk": "Відкрити"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicStartAt",
+        "ios": "Pluma.Music.StartAt",
+        "macos": "Pluma.Music.StartAt",
+        "tdesktop": "lng_pluma_music_start_at",
+        "webk": "Pluma.Music.StartAt"
+      },
+      "text": {
+        "en": "Start at",
+        "ar": "البدء من",
+        "de": "Beginnen bei",
+        "es": "Empezar en",
+        "it": "Inizia da",
+        "ko": "시작 지점",
+        "nl": "Beginnen bij",
+        "pt-br": "Começar em",
+        "ru": "С момента",
+        "uk": "З моменту"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicSendFromMoment",
+        "ios": "Pluma.Music.SendFromMoment",
+        "macos": "Pluma.Music.SendFromMoment",
+        "tdesktop": "lng_pluma_music_send_from_moment",
+        "webk": "Pluma.Music.SendFromMoment"
+      },
+      "text": {
+        "en": "Send from a moment…",
+        "ar": "إرسال من لحظة معيّنة…",
+        "de": "Ab einer Stelle senden…",
+        "es": "Enviar desde un momento…",
+        "it": "Invia da un momento…",
+        "ko": "특정 순간부터 보내기…",
+        "nl": "Verzenden vanaf een moment…",
+        "pt-br": "Enviar a partir de um momento…",
+        "ru": "Отправить с момента…",
+        "uk": "Надіслати з моменту…"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicRemoveMoment",
+        "ios": "Pluma.Music.RemoveMoment",
+        "macos": "Pluma.Music.RemoveMoment",
+        "tdesktop": "lng_pluma_music_remove_moment",
+        "webk": "Pluma.Music.RemoveMoment"
+      },
+      "text": {
+        "en": "Remove the moment",
+        "ar": "إزالة اللحظة",
+        "de": "Stelle entfernen",
+        "es": "Quitar el momento",
+        "it": "Rimuovi il momento",
+        "ko": "시작 지점 삭제",
+        "nl": "Moment verwijderen",
+        "pt-br": "Remover o momento",
+        "ru": "Убрать момент",
+        "uk": "Прибрати момент"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicSendToChat",
+        "ios": "Pluma.Music.SendToChat",
+        "macos": "Pluma.Music.SendToChat",
+        "tdesktop": "lng_pluma_music_send_to_chat",
+        "webk": "Pluma.Music.SendToChat"
+      },
+      "text": {
+        "en": "Send to chat…",
+        "ar": "إرسال إلى محادثة…",
+        "de": "In einen Chat senden…",
+        "es": "Enviar a un chat…",
+        "it": "Invia in chat…",
+        "ko": "채팅으로 보내기…",
+        "nl": "Naar chat verzenden…",
+        "pt-br": "Enviar para um chat…",
+        "ru": "Отправить в чат…",
+        "uk": "Надіслати в чат…"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicNowPlaying",
+        "ios": "Pluma.Music.NowPlaying",
+        "macos": "Pluma.Music.NowPlaying",
+        "tdesktop": "lng_pluma_music_now_playing",
+        "webk": "Pluma.Music.NowPlaying"
+      },
+      "text": {
+        "en": "Now playing",
+        "ar": "يتم التشغيل الآن",
+        "de": "Läuft gerade",
+        "es": "Sonando ahora",
+        "it": "In riproduzione",
+        "ko": "지금 재생 중",
+        "nl": "Speelt nu",
+        "pt-br": "Tocando agora",
+        "ru": "Сейчас играет",
+        "uk": "Зараз грає"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicInLibrary",
+        "ios": "Pluma.Music.InLibrary",
+        "macos": "Pluma.Music.InLibrary",
+        "tdesktop": "lng_pluma_music_in_library",
+        "webk": "Pluma.Music.InLibrary"
+      },
+      "text": {
+        "en": "In your library",
+        "ar": "في مكتبتك",
+        "de": "In deiner Mediathek",
+        "es": "En tu biblioteca",
+        "it": "Nella tua libreria",
+        "ko": "보관함",
+        "nl": "In je bibliotheek",
+        "pt-br": "Na sua biblioteca",
+        "ru": "В медиатеке",
+        "uk": "У медіатеці"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicSelected",
+        "ios": "Pluma.Music.Selected",
+        "macos": "Pluma.Music.Selected",
+        "tdesktop": "lng_pluma_music_selected",
+        "webk": "Pluma.Music.Selected"
+      },
+      "text": {
+        "en": "Selected",
+        "ar": "المحدد",
+        "de": "Ausgewählt",
+        "es": "Seleccionado",
+        "it": "Selezionati",
+        "ko": "선택됨",
+        "nl": "Geselecteerd",
+        "pt-br": "Selecionado",
+        "ru": "Выбрано",
+        "uk": "Вибрано"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicLyrics",
+        "ios": "Pluma.Music.Lyrics",
+        "macos": "Pluma.Music.Lyrics",
+        "tdesktop": "lng_pluma_music_lyrics",
+        "webk": "Pluma.Music.Lyrics"
+      },
+      "text": {
+        "en": "Lyrics",
+        "ar": "كلمات الأغنية",
+        "de": "Songtext",
+        "es": "Letra",
+        "it": "Testo",
+        "ko": "가사",
+        "nl": "Songtekst",
+        "pt-br": "Letra",
+        "ru": "Текст песни",
+        "uk": "Текст пісні"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicNoLyrics",
+        "ios": "Pluma.Music.NoLyrics",
+        "macos": "Pluma.Music.NoLyrics",
+        "tdesktop": "lng_pluma_music_no_lyrics",
+        "webk": "Pluma.Music.NoLyrics"
+      },
+      "text": {
+        "en": "No lyrics for this track",
+        "ar": "لا توجد كلمات لهذا المقطع",
+        "de": "Kein Songtext für diesen Titel",
+        "es": "No hay letra para esta canción",
+        "it": "Nessun testo per questo brano",
+        "ko": "이 곡의 가사가 없습니다",
+        "nl": "Geen songtekst voor dit nummer",
+        "pt-br": "Sem letra para esta faixa",
+        "ru": "Для этого трека нет текста",
+        "uk": "Для цього треку немає тексту"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicUpNext",
+        "ios": "Pluma.Music.UpNext",
+        "macos": "Pluma.Music.UpNext",
+        "tdesktop": "lng_pluma_music_up_next",
+        "webk": "Pluma.Music.UpNext"
+      },
+      "text": {
+        "en": "Up next",
+        "ar": "التالي",
+        "de": "Als Nächstes",
+        "es": "A continuación",
+        "it": "Prossimi brani",
+        "ko": "다음 곡",
+        "nl": "Hierna",
+        "pt-br": "A seguir",
+        "ru": "Далее",
+        "uk": "Далі"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicQueueEmpty",
+        "ios": "Pluma.Music.QueueEmpty",
+        "macos": "Pluma.Music.QueueEmpty",
+        "tdesktop": "lng_pluma_music_queue_empty",
+        "webk": "Pluma.Music.QueueEmpty"
+      },
+      "text": {
+        "en": "The queue is empty",
+        "ar": "قائمة الانتظار فارغة",
+        "de": "Die Warteschlange ist leer",
+        "es": "La cola está vacía",
+        "it": "La coda è vuota",
+        "ko": "재생 대기열이 비어 있습니다",
+        "nl": "De wachtrij is leeg",
+        "pt-br": "A fila está vazia",
+        "ru": "Очередь пуста",
+        "uk": "Черга порожня"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicRemoveFromQueue",
+        "ios": "Pluma.Music.RemoveFromQueue",
+        "macos": "Pluma.Music.RemoveFromQueue",
+        "tdesktop": "lng_pluma_music_remove_from_queue",
+        "webk": "Pluma.Music.RemoveFromQueue"
+      },
+      "text": {
+        "en": "Remove from queue",
+        "ar": "إزالة من قائمة الانتظار",
+        "de": "Aus Warteschlange entfernen",
+        "es": "Quitar de la cola",
+        "it": "Rimuovi dalla coda",
+        "ko": "대기열에서 삭제",
+        "nl": "Uit wachtrij verwijderen",
+        "pt-br": "Remover da fila",
+        "ru": "Убрать из очереди",
+        "uk": "Прибрати з черги"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicRepeat",
+        "ios": "Pluma.Music.Repeat",
+        "macos": "Pluma.Music.Repeat",
+        "tdesktop": "lng_pluma_music_repeat",
+        "webk": "Pluma.Music.Repeat"
+      },
+      "text": {
+        "en": "Repeat",
+        "ar": "تكرار",
+        "de": "Wiederholen",
+        "es": "Repetir",
+        "it": "Ripeti",
+        "ko": "반복",
+        "nl": "Herhalen",
+        "pt-br": "Repetir",
+        "ru": "Повтор",
+        "uk": "Повтор"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicAutoplay",
+        "ios": "Pluma.Music.Autoplay",
+        "macos": "Pluma.Music.Autoplay",
+        "tdesktop": "lng_pluma_music_autoplay",
+        "webk": "Pluma.Music.Autoplay"
+      },
+      "text": {
+        "en": "Autoplay",
+        "ar": "تشغيل تلقائي",
+        "de": "Autoplay",
+        "es": "Reproducción automática",
+        "it": "Riproduzione automatica",
+        "ko": "자동 재생",
+        "nl": "Automatisch afspelen",
+        "pt-br": "Reprodução automática",
+        "ru": "Автовоспроизведение",
+        "uk": "Автовідтворення"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicAutoplayText",
+        "ios": "Pluma.Music.AutoplayText",
+        "macos": "Pluma.Music.AutoplayText",
+        "tdesktop": "lng_pluma_music_autoplay_text",
+        "webk": "Pluma.Music.AutoplayText"
+      },
+      "text": {
+        "en": "When the queue ends, similar music will play.",
+        "ar": "عند انتهاء قائمة الانتظار، ستُشغَّل موسيقى مشابهة.",
+        "de": "Wenn die Warteschlange endet, läuft ähnliche Musik weiter.",
+        "es": "Cuando termine la cola, sonará música similar.",
+        "it": "Quando la coda finisce, continuerà musica simile.",
+        "ko": "대기열이 끝나면 비슷한 음악이 재생됩니다.",
+        "nl": "Als de wachtrij is afgelopen, speelt vergelijkbare muziek.",
+        "pt-br": "Quando a fila terminar, tocará música parecida.",
+        "ru": "Когда очередь закончится, заиграет похожая музыка.",
+        "uk": "Коли черга закінчиться, заграє схожа музика."
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicQueueStops",
+        "ios": "Pluma.Music.QueueStops",
+        "macos": "Pluma.Music.QueueStops",
+        "tdesktop": "lng_pluma_music_queue_stops",
+        "webk": "Pluma.Music.QueueStops"
+      },
+      "text": {
+        "en": "Playback will stop after the queue.",
+        "ar": "سيتوقف التشغيل بعد انتهاء قائمة الانتظار.",
+        "de": "Nach der Warteschlange stoppt die Wiedergabe.",
+        "es": "La reproducción se detendrá al terminar la cola.",
+        "it": "La riproduzione si fermerà alla fine della coda.",
+        "ko": "대기열이 끝나면 재생이 멈춥니다.",
+        "nl": "Na de wachtrij stopt het afspelen.",
+        "pt-br": "A reprodução vai parar ao fim da fila.",
+        "ru": "После очереди воспроизведение остановится.",
+        "uk": "Після черги відтворення зупиниться."
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicClip",
+        "ios": "Pluma.Music.Clip",
+        "macos": "Pluma.Music.Clip",
+        "tdesktop": "lng_pluma_music_clip",
+        "webk": "Pluma.Music.Clip"
+      },
+      "text": {
+        "en": "Music video",
+        "ar": "فيديو موسيقي",
+        "de": "Musikvideo",
+        "es": "Videoclip",
+        "it": "Videoclip",
+        "ko": "뮤직비디오",
+        "nl": "Videoclip",
+        "pt-br": "Videoclipe",
+        "ru": "Клип",
+        "uk": "Кліп"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicClipPreparing",
+        "ios": "Pluma.Music.ClipPreparing",
+        "macos": "Pluma.Music.ClipPreparing",
+        "tdesktop": "lng_pluma_music_clip_preparing",
+        "webk": "Pluma.Music.ClipPreparing"
+      },
+      "text": {
+        "en": "Preparing the music video…",
+        "ar": "جارٍ تجهيز الفيديو…",
+        "de": "Musikvideo wird vorbereitet…",
+        "es": "Preparando el videoclip…",
+        "it": "Preparazione del videoclip…",
+        "ko": "뮤직비디오를 준비하는 중…",
+        "nl": "Videoclip wordt voorbereid…",
+        "pt-br": "Preparando o videoclipe…",
+        "ru": "Готовим клип…",
+        "uk": "Готуємо кліп…"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicClipUnavailable",
+        "ios": "Pluma.Music.ClipUnavailable",
+        "macos": "Pluma.Music.ClipUnavailable",
+        "tdesktop": "lng_pluma_music_clip_unavailable",
+        "webk": "Pluma.Music.ClipUnavailable"
+      },
+      "text": {
+        "en": "The music video is unavailable right now. Try again later.",
+        "ar": "الفيديو غير متاح الآن. حاول مرة أخرى لاحقًا.",
+        "de": "Das Musikvideo ist gerade nicht verfügbar. Versuche es später erneut.",
+        "es": "El videoclip no está disponible ahora. Inténtalo más tarde.",
+        "it": "Il videoclip non è disponibile al momento. Riprova più tardi.",
+        "ko": "지금은 뮤직비디오를 볼 수 없습니다. 나중에 다시 시도하세요.",
+        "nl": "De videoclip is nu niet beschikbaar. Probeer het later opnieuw.",
+        "pt-br": "O videoclipe não está disponível agora. Tente mais tarde.",
+        "ru": "Клип сейчас недоступен. Попробуйте позже.",
+        "uk": "Кліп зараз недоступний. Спробуйте пізніше."
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicDownload",
+        "ios": "Pluma.Music.Download",
+        "macos": "Pluma.Music.Download",
+        "tdesktop": "lng_pluma_music_download",
+        "webk": "Pluma.Music.Download"
+      },
+      "text": {
+        "en": "Download",
+        "ar": "تنزيل",
+        "de": "Laden",
+        "es": "Descargar",
+        "it": "Scarica",
+        "ko": "다운로드",
+        "nl": "Downloaden",
+        "pt-br": "Baixar",
+        "ru": "Скачать",
+        "uk": "Завантажити"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicDownloaded",
+        "ios": "Pluma.Music.Downloaded",
+        "macos": "Pluma.Music.Downloaded",
+        "tdesktop": "lng_pluma_music_downloaded",
+        "webk": "Pluma.Music.Downloaded"
+      },
+      "text": {
+        "en": "Downloaded",
+        "ar": "تم التنزيل",
+        "de": "Geladen",
+        "es": "Descargado",
+        "it": "Scaricati",
+        "ko": "다운로드됨",
+        "nl": "Gedownload",
+        "pt-br": "Baixados",
+        "ru": "Загружено",
+        "uk": "Завантажено"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicDownloading",
+        "ios": "Pluma.Music.Downloading",
+        "macos": "Pluma.Music.Downloading",
+        "tdesktop": "lng_pluma_music_downloading",
+        "webk": "Pluma.Music.Downloading"
+      },
+      "text": {
+        "en": "Downloading",
+        "ar": "جارٍ التنزيل",
+        "de": "Wird geladen",
+        "es": "Descargando",
+        "it": "Download in corso",
+        "ko": "다운로드 중",
+        "nl": "Bezig met downloaden",
+        "pt-br": "Baixando",
+        "ru": "Загружается",
+        "uk": "Завантажується"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicDownloadWaiting",
+        "ios": "Pluma.Music.DownloadWaiting",
+        "macos": "Pluma.Music.DownloadWaiting",
+        "tdesktop": "lng_pluma_music_download_waiting",
+        "webk": "Pluma.Music.DownloadWaiting"
+      },
+      "text": {
+        "en": "Waiting",
+        "ar": "في الانتظار",
+        "de": "Wartet",
+        "es": "En espera",
+        "it": "In attesa",
+        "ko": "대기 중",
+        "nl": "In de wacht",
+        "pt-br": "Aguardando",
+        "ru": "В очереди",
+        "uk": "У черзі"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicDownloadFailed",
+        "ios": "Pluma.Music.DownloadFailed",
+        "macos": "Pluma.Music.DownloadFailed",
+        "tdesktop": "lng_pluma_music_download_failed",
+        "webk": "Pluma.Music.DownloadFailed"
+      },
+      "text": {
+        "en": "Couldn’t download. Tap to try again.",
+        "ar": "تعذّر التنزيل. اضغط للمحاولة مجددًا.",
+        "de": "Laden fehlgeschlagen. Tippe, um es erneut zu versuchen.",
+        "es": "No se pudo descargar. Toca para reintentar.",
+        "it": "Download non riuscito. Tocca per riprovare.",
+        "ko": "다운로드하지 못했습니다. 탭하여 다시 시도하세요.",
+        "nl": "Downloaden mislukt. Tik om opnieuw te proberen.",
+        "pt-br": "Não foi possível baixar. Toque para tentar de novo.",
+        "ru": "Не удалось скачать. Нажмите, чтобы повторить.",
+        "uk": "Не вдалося завантажити. Торкніться, щоб повторити."
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicDownloadNoSpace",
+        "ios": "Pluma.Music.DownloadNoSpace",
+        "macos": "Pluma.Music.DownloadNoSpace",
+        "tdesktop": "lng_pluma_music_download_no_space",
+        "webk": "Pluma.Music.DownloadNoSpace"
+      },
+      "text": {
+        "en": "Not enough space on the device.",
+        "ar": "لا توجد مساحة كافية على الجهاز.",
+        "de": "Nicht genug Speicherplatz auf dem Gerät.",
+        "es": "No hay espacio suficiente en el dispositivo.",
+        "it": "Spazio insufficiente sul dispositivo.",
+        "ko": "기기에 저장 공간이 부족합니다.",
+        "nl": "Niet genoeg ruimte op het apparaat.",
+        "pt-br": "Não há espaço suficiente no dispositivo.",
+        "ru": "На устройстве не хватает места.",
+        "uk": "На пристрої не вистачає місця."
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicRemoveDownload",
+        "ios": "Pluma.Music.RemoveDownload",
+        "macos": "Pluma.Music.RemoveDownload",
+        "tdesktop": "lng_pluma_music_remove_download",
+        "webk": "Pluma.Music.RemoveDownload"
+      },
+      "text": {
+        "en": "Remove download",
+        "ar": "إزالة التنزيل",
+        "de": "Download entfernen",
+        "es": "Eliminar descarga",
+        "it": "Rimuovi download",
+        "ko": "다운로드 삭제",
+        "nl": "Download verwijderen",
+        "pt-br": "Remover download",
+        "ru": "Удалить загрузку",
+        "uk": "Видалити завантаження"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicRemoveAllDownloads",
+        "ios": "Pluma.Music.RemoveAllDownloads",
+        "macos": "Pluma.Music.RemoveAllDownloads",
+        "tdesktop": "lng_pluma_music_remove_all_downloads",
+        "webk": "Pluma.Music.RemoveAllDownloads"
+      },
+      "text": {
+        "en": "Remove all downloads",
+        "ar": "إزالة جميع التنزيلات",
+        "de": "Alle Downloads entfernen",
+        "es": "Eliminar todas las descargas",
+        "it": "Rimuovi tutti i download",
+        "ko": "모든 다운로드 삭제",
+        "nl": "Alle downloads verwijderen",
+        "pt-br": "Remover todos os downloads",
+        "ru": "Удалить все загрузки",
+        "uk": "Видалити всі завантаження"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicRemoveAllDownloadsText",
+        "ios": "Pluma.Music.RemoveAllDownloadsText",
+        "macos": "Pluma.Music.RemoveAllDownloadsText",
+        "tdesktop": "lng_pluma_music_remove_all_downloads_text",
+        "webk": "Pluma.Music.RemoveAllDownloadsText"
+      },
+      "text": {
+        "en": "The music will be deleted from this device and will stay in your library.",
+        "ar": "ستُحذف الموسيقى من هذا الجهاز وتبقى في مكتبتك.",
+        "de": "Die Musik wird von diesem Gerät gelöscht und bleibt in deiner Mediathek.",
+        "es": "La música se eliminará de este dispositivo y seguirá en tu biblioteca.",
+        "it": "La musica verrà eliminata da questo dispositivo e resterà nella tua libreria.",
+        "ko": "음악이 이 기기에서 삭제되며 보관함에는 그대로 남습니다.",
+        "nl": "De muziek wordt van dit apparaat verwijderd en blijft in je bibliotheek.",
+        "pt-br": "A música será apagada deste dispositivo e continuará na sua biblioteca.",
+        "ru": "Музыка удалится с этого устройства и останется в медиатеке.",
+        "uk": "Музика видалиться з цього пристрою й залишиться в медіатеці."
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicDownloadsEmptyText",
+        "ios": "Pluma.Music.DownloadsEmptyText",
+        "macos": "Pluma.Music.DownloadsEmptyText",
+        "tdesktop": "lng_pluma_music_downloads_empty_text",
+        "webk": "Pluma.Music.DownloadsEmptyText"
+      },
+      "text": {
+        "en": "Download an album, a playlist or a track to listen without a connection.",
+        "ar": "نزّل ألبومًا أو قائمة تشغيل أو مقطعًا للاستماع دون اتصال.",
+        "de": "Lade ein Album, eine Playlist oder einen Titel, um ohne Verbindung zu hören.",
+        "es": "Descarga un álbum, una lista o una canción para escuchar sin conexión.",
+        "it": "Scarica un album, una playlist o un brano per ascoltare senza connessione.",
+        "ko": "앨범, 재생목록 또는 곡을 다운로드하면 연결 없이 들을 수 있습니다.",
+        "nl": "Download een album, playlist of nummer om zonder verbinding te luisteren.",
+        "pt-br": "Baixe um álbum, uma playlist ou uma faixa para ouvir sem conexão.",
+        "ru": "Скачайте альбом, плейлист или трек, чтобы слушать без сети.",
+        "uk": "Завантажте альбом, плейлист або трек, щоб слухати без мережі."
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicDownloadedMusic",
+        "ios": "Pluma.Music.DownloadedMusic",
+        "macos": "Pluma.Music.DownloadedMusic",
+        "tdesktop": "lng_pluma_music_downloaded_music",
+        "webk": "Pluma.Music.DownloadedMusic"
+      },
+      "text": {
+        "en": "Downloaded music",
+        "ar": "الموسيقى المنزّلة",
+        "de": "Geladene Musik",
+        "es": "Música descargada",
+        "it": "Musica scaricata",
+        "ko": "다운로드한 음악",
+        "nl": "Gedownloade muziek",
+        "pt-br": "Música baixada",
+        "ru": "Загруженная музыка",
+        "uk": "Завантажена музика"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicDownloadedMusicText",
+        "ios": "Pluma.Music.DownloadedMusicText",
+        "macos": "Pluma.Music.DownloadedMusicText",
+        "tdesktop": "lng_pluma_music_downloaded_music_text",
+        "webk": "Pluma.Music.DownloadedMusicText"
+      },
+      "text": {
+        "en": "Clearing the cache does not delete this music. It is deleted when you log out.",
+        "ar": "لا يؤدي مسح ذاكرة التخزين المؤقت إلى حذف هذه الموسيقى. تُحذف عند تسجيل الخروج.",
+        "de": "Beim Leeren des Cache bleibt diese Musik erhalten. Sie wird gelöscht, wenn du dich abmeldest.",
+        "es": "Al borrar la caché, esta música no se elimina. Se elimina al cerrar sesión.",
+        "it": "Svuotare la cache non elimina questa musica. Viene eliminata quando esci.",
+        "ko": "캐시를 지워도 이 음악은 삭제되지 않습니다. 로그아웃하면 삭제됩니다.",
+        "nl": "Als je de cache wist, blijft deze muziek staan. Hij wordt verwijderd als je uitlogt.",
+        "pt-br": "Limpar o cache não apaga esta música. Ela é apagada quando você sai da conta.",
+        "ru": "Очистка кэша эту музыку не удаляет. Она удалится при выходе из аккаунта.",
+        "uk": "Очищення кешу цю музику не видаляє. Вона видалиться під час виходу з акаунта."
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicOfflineTitle",
+        "ios": "Pluma.Music.OfflineTitle",
+        "macos": "Pluma.Music.OfflineTitle",
+        "tdesktop": "lng_pluma_music_offline_title",
+        "webk": "Pluma.Music.OfflineTitle"
+      },
+      "text": {
+        "en": "You’re offline",
+        "ar": "أنت غير متصل",
+        "de": "Du bist offline",
+        "es": "Estás sin conexión",
+        "it": "Sei offline",
+        "ko": "오프라인 상태입니다",
+        "nl": "Je bent offline",
+        "pt-br": "Você está offline",
+        "ru": "Нет сети",
+        "uk": "Немає мережі"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicOfflineText",
+        "ios": "Pluma.Music.OfflineText",
+        "macos": "Pluma.Music.OfflineText",
+        "tdesktop": "lng_pluma_music_offline_text",
+        "webk": "Pluma.Music.OfflineText"
+      },
+      "text": {
+        "en": "Downloaded music plays without a connection.",
+        "ar": "تعمل الموسيقى المنزّلة دون اتصال.",
+        "de": "Geladene Musik läuft auch ohne Verbindung.",
+        "es": "La música descargada suena sin conexión.",
+        "it": "La musica scaricata si ascolta anche senza connessione.",
+        "ko": "다운로드한 음악은 연결 없이도 재생됩니다.",
+        "nl": "Gedownloade muziek speelt ook zonder verbinding.",
+        "pt-br": "A música baixada toca sem conexão.",
+        "ru": "Загруженная музыка играет и без сети.",
+        "uk": "Завантажена музика грає і без мережі."
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicListeningTo",
+        "ios": "Pluma.Music.ListeningTo",
+        "macos": "Pluma.Music.ListeningTo",
+        "tdesktop": "lng_pluma_music_listening_to",
+        "webk": "Pluma.Music.ListeningTo"
+      },
+      "text": {
+        "en": "listening to",
+        "ar": "يستمع إلى",
+        "de": "hört",
+        "es": "escucha",
+        "it": "ascolta",
+        "ko": "듣는 중:",
+        "nl": "luistert naar",
+        "pt-br": "ouvindo",
+        "ru": "слушает",
+        "uk": "слухає"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicListeningPrivacy",
+        "ios": "Pluma.Music.ListeningPrivacy",
+        "macos": "Pluma.Music.ListeningPrivacy",
+        "tdesktop": "lng_pluma_music_listening_privacy",
+        "webk": "Pluma.Music.ListeningPrivacy"
+      },
+      "text": {
+        "en": "What I’m listening to",
+        "ar": "ما أستمع إليه",
+        "de": "Was ich höre",
+        "es": "Lo que escucho",
+        "it": "Cosa ascolto",
+        "ko": "내가 듣는 음악",
+        "nl": "Waar ik naar luister",
+        "pt-br": "O que estou ouvindo",
+        "ru": "Что я слушаю",
+        "uk": "Що я слухаю"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicListeningPrivacyWho",
+        "ios": "Pluma.Music.ListeningPrivacyWho",
+        "macos": "Pluma.Music.ListeningPrivacyWho",
+        "tdesktop": "lng_pluma_music_listening_privacy_who",
+        "webk": "Pluma.Music.ListeningPrivacyWho"
+      },
+      "text": {
+        "en": "Who can see what I’m listening to",
+        "ar": "من يمكنه رؤية ما أستمع إليه",
+        "de": "Wer sieht, was ich höre",
+        "es": "Quién puede ver lo que escucho",
+        "it": "Chi può vedere cosa ascolto",
+        "ko": "내가 듣는 음악을 볼 수 있는 사람",
+        "nl": "Wie kan zien waar ik naar luister",
+        "pt-br": "Quem pode ver o que estou ouvindo",
+        "ru": "Кто видит, что я слушаю",
+        "uk": "Хто бачить, що я слухаю"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicListeningPrivacyText",
+        "ios": "Pluma.Music.ListeningPrivacyText",
+        "macos": "Pluma.Music.ListeningPrivacyText",
+        "tdesktop": "lng_pluma_music_listening_privacy_text",
+        "webk": "Pluma.Music.ListeningPrivacyText"
+      },
+      "text": {
+        "en": "The track that is playing is shown under your name in chats and in your profile. Those who see it also see that you are in the app now.",
+        "ar": "يظهر المقطع الذي يعمل تحت اسمك في المحادثات وفي ملفك الشخصي. ومن يراه يعرف أيضًا أنك في التطبيق الآن.",
+        "de": "Der laufende Titel steht unter deinem Namen in Chats und in deinem Profil. Wer ihn sieht, sieht auch, dass du gerade in der App bist.",
+        "es": "La canción que suena se muestra bajo tu nombre en los chats y en tu perfil. Quien la ve también sabe que estás en la app.",
+        "it": "Il brano in riproduzione appare sotto il tuo nome nelle chat e nel tuo profilo. Chi lo vede sa anche che sei nell’app.",
+        "ko": "재생 중인 곡이 채팅과 프로필의 이름 아래에 표시됩니다. 이를 보는 사람은 회원님이 지금 앱을 사용 중이라는 것도 알 수 있습니다.",
+        "nl": "Het nummer dat speelt staat onder je naam in chats en in je profiel. Wie het ziet, ziet ook dat je nu in de app bent.",
+        "pt-br": "A faixa que está tocando aparece sob o seu nome nos chats e no seu perfil. Quem a vê também sabe que você está no app agora.",
+        "ru": "Трек, который у вас играет, виден под вашим именем в чатах и в профиле. Кто его видит, видит и то, что вы сейчас в приложении.",
+        "uk": "Трек, який у вас грає, видно під вашим іменем у чатах і в профілі. Хто його бачить, бачить і те, що ви зараз у застосунку."
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicLatestRelease",
+        "ios": "Pluma.Music.LatestRelease",
+        "macos": "Pluma.Music.LatestRelease",
+        "tdesktop": "lng_pluma_music_latest_release",
+        "webk": "Pluma.Music.LatestRelease"
+      },
+      "text": {
+        "en": "Latest release",
+        "ar": "أحدث إصدار",
+        "de": "Neueste Veröffentlichung",
+        "es": "Último lanzamiento",
+        "it": "Ultima uscita",
+        "ko": "최신 발매",
+        "nl": "Nieuwste release",
+        "pt-br": "Último lançamento",
+        "ru": "Последний релиз",
+        "uk": "Останній реліз"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicMoreByArtist",
+        "ios": "Pluma.Music.MoreByArtist",
+        "macos": "Pluma.Music.MoreByArtist",
+        "tdesktop": "lng_pluma_music_more_by_artist",
+        "webk": "Pluma.Music.MoreByArtist"
+      },
+      "text": {
+        "en": "More by this artist",
+        "ar": "المزيد من هذا الفنان",
+        "de": "Mehr von diesem Interpreten",
+        "es": "Más de este artista",
+        "it": "Altro di questo artista",
+        "ko": "이 아티스트의 다른 앨범",
+        "nl": "Meer van deze artiest",
+        "pt-br": "Mais deste artista",
+        "ru": "Ещё от исполнителя",
+        "uk": "Ще від виконавця"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicSavedInBrowser",
+        "ios": "Pluma.Music.SavedInBrowser",
+        "macos": "Pluma.Music.SavedInBrowser",
+        "tdesktop": "lng_pluma_music_saved_in_browser",
+        "webk": "Pluma.Music.SavedInBrowser"
+      },
+      "text": {
+        "en": "Saved in this browser. The browser may delete it when it runs out of space, and without a connection the music plays while this page stays open.",
+        "ar": "محفوظة في هذا المتصفح. قد يحذفها المتصفح عند نفاد المساحة، ومن دون اتصال تعمل الموسيقى ما دامت هذه الصفحة مفتوحة.",
+        "de": "In diesem Browser gespeichert. Der Browser kann sie bei Platzmangel löschen; ohne Verbindung spielt die Musik, solange diese Seite geöffnet bleibt.",
+        "es": "Guardado en este navegador. El navegador puede borrarlo si le falta espacio y, sin conexión, la música suena mientras esta página siga abierta.",
+        "it": "Salvata in questo browser. Il browser può eliminarla se manca spazio e, senza connessione, la musica suona finché questa pagina resta aperta.",
+        "ko": "이 브라우저에 저장됩니다. 공간이 부족하면 브라우저가 삭제할 수 있으며, 연결이 없을 때는 이 페이지가 열려 있는 동안 음악이 재생됩니다.",
+        "nl": "Opgeslagen in deze browser. De browser kan de muziek verwijderen als er te weinig ruimte is, en zonder verbinding speelt ze zolang deze pagina open blijft.",
+        "pt-br": "Salvo neste navegador. O navegador pode apagar a música se faltar espaço e, sem conexão, ela toca enquanto esta página estiver aberta.",
+        "ru": "Сохранено в этом браузере. Браузер может удалить музыку, когда ему не хватит места, а без сети она играет, пока открыта эта страница.",
+        "uk": "Збережено в цьому браузері. Браузер може видалити музику, коли йому забракне місця, а без мережі вона грає, поки відкрита ця сторінка."
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicNoSecretChats",
+        "ios": "Pluma.Music.NoSecretChats",
+        "macos": "Pluma.Music.NoSecretChats",
+        "tdesktop": "lng_pluma_music_no_secret_chats",
+        "webk": "Pluma.Music.NoSecretChats"
+      },
+      "text": {
+        "en": "Music can’t be sent to secret chats.",
+        "ar": "لا يمكن إرسال الموسيقى إلى المحادثات السرية.",
+        "de": "Musik kann nicht in geheime Chats gesendet werden.",
+        "es": "No se puede enviar música a chats secretos.",
+        "it": "La musica non può essere inviata nelle chat segrete.",
+        "ko": "비밀 대화에는 음악을 보낼 수 없습니다.",
+        "nl": "Muziek kan niet naar geheime chats worden gestuurd.",
+        "pt-br": "Não é possível enviar música para chats secretos.",
+        "ru": "Музыку нельзя отправить в секретный чат.",
+        "uk": "Музику не можна надіслати в секретний чат."
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicSendFailed",
+        "ios": "Pluma.Music.SendFailed",
+        "macos": "Pluma.Music.SendFailed",
+        "tdesktop": "lng_pluma_music_send_failed",
+        "webk": "Pluma.Music.SendFailed"
+      },
+      "text": {
+        "en": "Couldn’t send. Try again.",
+        "ar": "تعذّر الإرسال. حاول مرة أخرى.",
+        "de": "Senden fehlgeschlagen. Versuche es erneut.",
+        "es": "No se pudo enviar. Inténtalo de nuevo.",
+        "it": "Invio non riuscito. Riprova.",
+        "ko": "보내지 못했습니다. 다시 시도하세요.",
+        "nl": "Verzenden mislukt. Probeer het opnieuw.",
+        "pt-br": "Não foi possível enviar. Tente novamente.",
+        "ru": "Не удалось отправить. Попробуйте ещё раз.",
+        "uk": "Не вдалося надіслати. Спробуйте ще раз."
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicPinnedTrack",
+        "ios": "Pluma.Music.PinnedTrack",
+        "macos": "Pluma.Music.PinnedTrack",
+        "tdesktop": "lng_pluma_music_pinned_track",
+        "webk": "Pluma.Music.PinnedTrack"
+      },
+      "text": {
+        "en": "a track",
+        "ar": "مقطوعة",
+        "de": "einen Titel",
+        "es": "una canción",
+        "it": "un brano",
+        "ko": "트랙",
+        "nl": "een nummer",
+        "pt-br": "uma faixa",
+        "ru": "трек",
+        "uk": "трек"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicPinnedAlbum",
+        "ios": "Pluma.Music.PinnedAlbum",
+        "macos": "Pluma.Music.PinnedAlbum",
+        "tdesktop": "lng_pluma_music_pinned_album",
+        "webk": "Pluma.Music.PinnedAlbum"
+      },
+      "text": {
+        "en": "an album",
+        "ar": "ألبومًا",
+        "de": "ein Album",
+        "es": "un álbum",
+        "it": "un album",
+        "ko": "앨범",
+        "nl": "een album",
+        "pt-br": "um álbum",
+        "ru": "альбом",
+        "uk": "альбом"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicPinnedPlaylist",
+        "ios": "Pluma.Music.PinnedPlaylist",
+        "macos": "Pluma.Music.PinnedPlaylist",
+        "tdesktop": "lng_pluma_music_pinned_playlist",
+        "webk": "Pluma.Music.PinnedPlaylist"
+      },
+      "text": {
+        "en": "a playlist",
+        "ar": "قائمة تشغيل",
+        "de": "eine Playlist",
+        "es": "una lista",
+        "it": "una playlist",
+        "ko": "플레이리스트",
+        "nl": "een playlist",
+        "pt-br": "uma playlist",
+        "ru": "плейлист",
+        "uk": "плейлист"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicFromChat",
+        "ios": "Pluma.Music.FromChat",
+        "macos": "Pluma.Music.FromChat",
+        "tdesktop": "lng_pluma_music_from_chat",
+        "webk": "Pluma.Music.FromChat"
+      },
+      "text": {
+        "en": "Music of the chat",
+        "ar": "موسيقى المحادثة",
+        "de": "Musik aus dem Chat",
+        "es": "Música del chat",
+        "it": "Musica della chat",
+        "ko": "채팅의 음악",
+        "nl": "Muziek uit de chat",
+        "pt-br": "Música do chat",
+        "ru": "Музыка чата",
+        "uk": "Музика чату"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicQueueRandom",
+        "ios": "Pluma.Music.QueueRandom",
+        "macos": "Pluma.Music.QueueRandom",
+        "tdesktop": "lng_pluma_music_queue_random",
+        "webk": "Pluma.Music.QueueRandom"
+      },
+      "text": {
+        "en": "The next track is chosen at random.",
+        "ar": "يُختار المسار التالي عشوائيًا.",
+        "de": "Der nächste Titel wird zufällig gewählt.",
+        "es": "La siguiente canción se elige al azar.",
+        "it": "Il prossimo brano viene scelto a caso.",
+        "ko": "다음 트랙은 무작위로 선택됩니다.",
+        "nl": "Het volgende nummer wordt willekeurig gekozen.",
+        "pt-br": "A próxima faixa é escolhida ao acaso.",
+        "ru": "Следующий трек выберется случайно.",
+        "uk": "Наступний трек вибереться випадково."
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicDownloadRemoved",
+        "ios": "Pluma.Music.DownloadRemoved",
+        "macos": "Pluma.Music.DownloadRemoved",
+        "tdesktop": "lng_pluma_music_download_removed",
+        "webk": "Pluma.Music.DownloadRemoved"
+      },
+      "text": {
+        "en": "Download deleted",
+        "ar": "تم حذف التنزيل",
+        "de": "Download gelöscht",
+        "es": "Descarga eliminada",
+        "it": "Download eliminato",
+        "ko": "다운로드를 삭제했습니다",
+        "nl": "Download verwijderd",
+        "pt-br": "Download excluído",
+        "ru": "Загрузка удалена",
+        "uk": "Завантаження видалено"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicDownloadLimit",
+        "ios": "Pluma.Music.DownloadLimit",
+        "macos": "Pluma.Music.DownloadLimit",
+        "tdesktop": "lng_pluma_music_download_limit",
+        "webk": "Pluma.Music.DownloadLimit"
+      },
+      "text": {
+        "en": "The limit for downloaded music is reached. You can change it in Settings.",
+        "ar": "تم بلوغ الحد الأقصى للموسيقى المنزّلة. يمكنك تغييره في الإعدادات.",
+        "de": "Das Limit für heruntergeladene Musik ist erreicht. Du kannst es in den Einstellungen ändern.",
+        "es": "Se alcanzó el límite de música descargada. Puedes cambiarlo en Ajustes.",
+        "it": "È stato raggiunto il limite per la musica scaricata. Puoi cambiarlo nelle Impostazioni.",
+        "ko": "다운로드한 음악의 한도에 도달했습니다. 설정에서 변경할 수 있습니다.",
+        "nl": "De limiet voor gedownloade muziek is bereikt. Je kunt die wijzigen in Instellingen.",
+        "pt-br": "O limite de música baixada foi atingido. Você pode alterá-lo nas Configurações.",
+        "ru": "Достигнут предел для загруженной музыки. Его можно изменить в настройках.",
+        "uk": "Досягнуто межі для завантаженої музики. Її можна змінити в налаштуваннях."
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicDownloadsLimit",
+        "ios": "Pluma.Music.DownloadsLimit",
+        "macos": "Pluma.Music.DownloadsLimit",
+        "tdesktop": "lng_pluma_music_downloads_limit",
+        "webk": "Pluma.Music.DownloadsLimit"
+      },
+      "text": {
+        "en": "Limit",
+        "ar": "الحد الأقصى",
+        "de": "Limit",
+        "es": "Límite",
+        "it": "Limite",
+        "ko": "한도",
+        "nl": "Limiet",
+        "pt-br": "Limite",
+        "ru": "Предел",
+        "uk": "Межа"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicNoLimit",
+        "ios": "Pluma.Music.NoLimit",
+        "macos": "Pluma.Music.NoLimit",
+        "tdesktop": "lng_pluma_music_no_limit",
+        "webk": "Pluma.Music.NoLimit"
+      },
+      "text": {
+        "en": "No limit",
+        "ar": "بلا حد",
+        "de": "Kein Limit",
+        "es": "Sin límite",
+        "it": "Nessun limite",
+        "ko": "제한 없음",
+        "nl": "Geen limiet",
+        "pt-br": "Sem limite",
+        "ru": "Без ограничения",
+        "uk": "Без обмеження"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicFavoriteTracks",
+        "ios": "Pluma.Music.FavoriteTracks",
+        "macos": "Pluma.Music.FavoriteTracks",
+        "tdesktop": "lng_pluma_music_favorite_tracks",
+        "webk": "Pluma.Music.FavoriteTracks"
+      },
+      "text": {
+        "en": "Favorite tracks",
+        "ar": "المقاطع المفضلة",
+        "de": "Lieblingstitel",
+        "es": "Pistas favoritas",
+        "it": "Brani preferiti",
+        "ko": "좋아하는 곡",
+        "nl": "Favoriete nummers",
+        "pt-br": "Faixas favoritas",
+        "ru": "Любимые треки",
+        "uk": "Улюблені треки"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicFavoriteTracksAbout",
+        "ios": "Pluma.Music.FavoriteTracksAbout",
+        "macos": "Pluma.Music.FavoriteTracksAbout",
+        "tdesktop": "lng_pluma_music_favorite_tracks_about",
+        "webk": "Pluma.Music.FavoriteTracksAbout"
+      },
+      "text": {
+        "en": "Created automatically",
+        "ar": "أُنشئت تلقائيًا",
+        "de": "Automatisch erstellt",
+        "es": "Creada automáticamente",
+        "it": "Creata automaticamente",
+        "ko": "자동으로 만들어짐",
+        "nl": "Automatisch gemaakt",
+        "pt-br": "Criada automaticamente",
+        "ru": "Создан автоматически",
+        "uk": "Створено автоматично"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicColumnTitle",
+        "ios": "Pluma.Music.ColumnTitle",
+        "macos": "Pluma.Music.ColumnTitle",
+        "tdesktop": "lng_pluma_music_column_title",
+        "webk": "Pluma.Music.ColumnTitle"
+      },
+      "text": {
+        "en": "Title",
+        "ar": "العنوان",
+        "de": "Titel",
+        "es": "Título",
+        "it": "Titolo",
+        "ko": "제목",
+        "nl": "Titel",
+        "pt-br": "Título",
+        "ru": "Название",
+        "uk": "Назва"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicColumnDuration",
+        "ios": "Pluma.Music.ColumnDuration",
+        "macos": "Pluma.Music.ColumnDuration",
+        "tdesktop": "lng_pluma_music_column_duration",
+        "webk": "Pluma.Music.ColumnDuration"
+      },
+      "text": {
+        "en": "Duration",
+        "ar": "المدة",
+        "de": "Dauer",
+        "es": "Duración",
+        "it": "Durata",
+        "ko": "길이",
+        "nl": "Duur",
+        "pt-br": "Duração",
+        "ru": "Длительность",
+        "uk": "Тривалість"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicHomeMixDeeperText",
+        "ios": "Pluma.Music.Home.MixDeeperText",
+        "macos": "Pluma.Music.Home.MixDeeperText",
+        "tdesktop": "lng_pluma_music_home_mix_deeper_text",
+        "webk": "Pluma.Music.Home.MixDeeperText"
+      },
+      "text": {
+        "en": "New music for your taste",
+        "ar": "موسيقى جديدة تناسب ذوقك",
+        "de": "Neues nach deinem Geschmack",
+        "es": "Música nueva para tu gusto",
+        "it": "Nuova musica per i tuoi gusti",
+        "ko": "취향에 맞는 새로운 음악",
+        "nl": "Nieuwe muziek naar je smaak",
+        "pt-br": "Música nova para o seu gosto",
+        "ru": "Новое по вашему вкусу",
+        "uk": "Нове на ваш смак"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicHomeMixRecallText",
+        "ios": "Pluma.Music.Home.MixRecallText",
+        "macos": "Pluma.Music.Home.MixRecallText",
+        "tdesktop": "lng_pluma_music_home_mix_recall_text",
+        "webk": "Pluma.Music.Home.MixRecallText"
+      },
+      "text": {
+        "en": "Songs you used to love",
+        "ar": "أغانٍ كنت تحبها",
+        "de": "Was du früher gern gehört hast",
+        "es": "Lo que te gustaba escuchar",
+        "it": "Quello che amavi ascoltare",
+        "ko": "예전에 즐겨 듣던 곡",
+        "nl": "Wat je vroeger graag hoorde",
+        "pt-br": "O que você amava ouvir",
+        "ru": "То, что вы любили",
+        "uk": "Те, що ви любили"
+      }
+    },
+    {
+      "keys": {
+        "android": "PlumaMusicHomeMixNewText",
+        "ios": "Pluma.Music.Home.MixNewText",
+        "macos": "Pluma.Music.Home.MixNewText",
+        "tdesktop": "lng_pluma_music_home_mix_new_text",
+        "webk": "Pluma.Music.Home.MixNewText"
+      },
+      "text": {
+        "en": "Fresh from your artists",
+        "ar": "جديد فنانيك",
+        "de": "Frisch von deinen Künstlern",
+        "es": "Lo nuevo de tus artistas",
+        "it": "Novità dai tuoi artisti",
+        "ko": "내 아티스트의 신곡",
+        "nl": "Vers van je artiesten",
+        "pt-br": "Novidades dos seus artistas",
+        "ru": "Свежее от ваших исполнителей",
+        "uk": "Свіже від ваших виконавців"
+      }
+    }
+  ]
+}

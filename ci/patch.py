@@ -15,6 +15,12 @@ the palette "graphite and sage" of the default light and dark themes
 (brand/palette-*.txt), and people's blue and cyan identity colours in every
 theme (IDENTITY_COLORS).
 
+The Music section is real sources: music/src is copied into the tree and
+listed for CMake, its texts come from music/strings.json, and the check
+fails on an address other than Pluma's in them (ADR 0077 of the server
+repository). Its schema, music/pluma_own.tl, joins api.tl, and only a build
+that shows it says so in initConnection.
+
 The api_id and api_hash are not edits: the build passes them to CMake
 (-D TDESKTOP_API_ID / TDESKTOP_API_HASH), together with the options that
 compile out the updater and the crash reports (the patch makes CMake refuse
@@ -41,6 +47,7 @@ import zlib
 # which leaves the script's folder out of the path.
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import ed25519  # noqa: E402
+import music as music_catalog  # noqa: E402
 
 # Telegram's own server keys (production, test) with the fingerprints the
 # server announces for them, and the key Telegram signs its "special config"
@@ -258,7 +265,7 @@ UPSTREAM_PATHS = (".gitmodules", SOURCES, CMAKE_APP, CMAKE_OPTIONS, PLIST, ENTIT
                   HELPER_CMAKE, WIN_RC, DESKTOP_FILE, UPDATE_RESOURCES, QT_VERSION_PY, PREPARE, DOCKER_ENV, BUILDING_WIN, LINUX_WORKFLOW,
                   LANG, NIGHT_THEME, DAY_BLUE_THEME, NIGHT_GREEN_THEME, DAY_BASE_THEME, NIGHT_BASE_THEME, EXPORT_CSS,
                   EXPORT_RICH_CSS, SHELL_PAGE, CUSTOM_SHORTCUTS, "Telegram/Resources/picker_html",
-                  "Telegram/Resources/qrc/telegram/picker.qrc") + tuple(path for path, _ in ASSETS)
+                  "Telegram/Resources/qrc/telegram/picker.qrc", "Telegram/cmake/td_ui.cmake") + tuple(path for path, _ in ASSETS)
 # The same for files of submodules: (submodule, path inside it).
 SUBMODULE_PATHS = (("cmake", "variables.cmake"), ("Telegram/lib_ui", "ui/colors.palette"),
                    ("Telegram/lib_ui", "ui/text/text_entity.cpp"), ("Telegram/lib_base", "base/qthelp_url.cpp"),
@@ -2771,7 +2778,8 @@ def check_upstream(tree, c):
                 + speech_language_edited()
                 + call_parameters_edited() + service_account_edited() + group_calls_e2e_edited()
                 + call_colors_edited() + cdn_https_edited() + edges_edited() + paths_edited()
-                + maplibre_picker_edited() + ui_polish_edited() + mention_all_edited()):
+                + maplibre_picker_edited() + ui_polish_edited() + mention_all_edited() + music_edited()
+                + music_schema_edited() + music_section_edited()):
         tree.lf_only(rel)
 
 
@@ -2972,6 +2980,9 @@ def patch(tree, c):
     ui_polish(tree)
     mention_all(tree)
     error_texts(tree)
+    music(tree)
+    music_schema(tree)
+    music_section(tree)
 
     address = c.ipv4 + (f", {c.ipv6}" if c.ipv6 else "")
     tree.write(MARKER, f"Patched by pluma-desktop ci/patch.py: {c.app_id} \"{name}\", layer {c.layer}, "
@@ -3129,6 +3140,9 @@ def verify(tree, c):
     verify_ui_polish(tree)
     verify_mention_all(tree)
     verify_error_texts(tree)
+    verify_music(tree)
+    verify_music_schema(tree)
+    verify_music_section(tree)
 
 
 
@@ -10017,7 +10031,9 @@ def verify_ui_polish(tree):
             used.setdefault(key, rel)
     for key in sorted(set(used) - defined):
         raise PatchError(f"{used[key]}: {key} is not in {LANG} (task 118)")
-    for key in sorted(defined - set(used)):
+    # A string of the Music section may be another client's: its table is one for
+    # the five (music/strings.json).
+    for key in sorted(key for key in defined - set(used) if not key.startswith("lng_pluma_music")):
         raise PatchError(f"{LANG}: {key} is used by no source (task 118)")
 
 
@@ -10793,6 +10809,1106 @@ def error_texts_edited():
     """The text files error_texts() edits."""
     return tuple(dict.fromkeys((LANG, LANG_KEYS_H, LANG_INSTANCE) + tuple(rel for rel, _, _ in ERROR_TEXT_CALLS)
                                + tuple(rel for rel, _, _, _ in ERROR_TEXT_EDITS)))
+
+
+# --- The Music section ----------------------------------------------------------
+# Task 141 of the server repository (ADR 0077, sections 11 and 12). The section is
+# code of its own, too large to be strings of this script: real sources in
+# music/src of this repository, which the patch copies into
+# Telegram/SourceFiles/pluma_music and lists for CMake, so that the build compiles
+# them with the app (ci/build-linux.sh, ci/windows.sh, ci/macos.sh: the build jobs
+# of CI).
+# - The .cpp and .h files join the sources of the Telegram target, the .style
+#   files the styles of td_ui (generated as styles/style_<name>.h); the listing
+#   is made from the folder, in its order. Upstream has no such folder, and the
+#   patch replaces none of its files.
+# - music/strings.json is the section's table of texts, one for the five clients,
+#   with the key of each (ci/music.py, the same file in the five repositories,
+#   checks it). The app bundles English alone (the other languages come from the
+#   server's pack, pkg/langpack/own.json); its keys go to lang.strings before its
+#   end.
+# - The texts the user sees are keys of the table: a literal given to a widget
+#   or a call that shows text fails the check, and so does a key of the section
+#   the table lacks. A key the app does not use is no error: the string may be
+#   another client's.
+# - The section talks to Pluma only (ADR 0077, section 12): no string literal of
+#   the catalog and no text of the table may name a host, an IP address or a URL,
+#   except what MUSIC_HOSTS_ALLOWED allows; the addresses of Pluma come from the
+#   server.
+# - The name of the engine behind the section never shows (ENGINE_NAME_SHA256).
+MUSIC = pathlib.Path(__file__).resolve().parent.parent / "music"
+MUSIC_SOURCES = MUSIC / "src"
+MUSIC_FOLDER = "pluma_music"
+MUSIC_TREE = f"{SOURCES}/{MUSIC_FOLDER}"
+TD_UI_CMAKE = "Telegram/cmake/td_ui.cmake"
+MUSIC_SUFFIXES = (".cpp", ".h", ".style")
+MUSIC_LANGUAGES = ("en",)
+MUSIC_KEY_USE = re.compile(r"\btr::(lng_pluma_music\w*)\b")
+# Where the listing goes: the sources of the Telegram target, after its
+# styles; the styles of td_ui, at the end of their list; the keys, before the
+# end of lang.strings.
+MUSIC_SOURCES_AFTER = "nice_target_sources(Telegram ${src_loc}\nPRIVATE\n    ${style_files}\n\n"
+MUSIC_STYLES_BEFORE = ")\n\nset(dependent_style_files\n"
+MUSIC_STRINGS_BEFORE = "\n// Keys finished\n"
+# The hosts the section may name, Pluma's own: none yet, the server gives them.
+MUSIC_HOSTS_ALLOWED = frozenset()
+# The widgets and calls that show the text they are given. A literal with a
+# letter in their arguments is a text the user sees, which must be a key of
+# the table instead.
+MUSIC_TEXT_SINKS = re.compile(
+    r"\b(?:setText|setMarkedText|setTitle|setSubtitle|setPlaceholder|setAbout|setDescription|setTooltip"
+    r"|setToolTip|setAccessibleName|showToast|Toast::Show|single|FlatLabel|RoundButton|FlatButton|LinkButton"
+    r"|SettingsButton|addAction|AddButton\w*|AddSubsectionTitle|AddDividerText|MakeInformBox|MakeConfirmBox"
+    r"|InformBox|ConfirmBox)\s*\(|\b(?:CreateChild|object_ptr|make_unique)\s*<[^<>;]*(?:<[^<>;]*>[^<>;]*)*>\s*\(")
+CODE_ESCAPE = re.compile(r"\\(?:x([0-9A-Fa-f]{2})|u([0-9A-Fa-f]{4})|U([0-9A-Fa-f]{8}))")
+
+# Addresses in a text. A host name is a dotted name whose last label is a
+# top-level domain this check knows: every country's and the common generic
+# ones. A dotted name of the code (a class, a file) ends otherwise.
+ADDRESS_COUNTRY_TLDS = frozenset("""
+ac ad ae af ag ai al am ao aq ar as at au aw ax az ba bb bd be bf bg bh bi bj bm bn bo bq br bs bt bv bw by
+bz ca cc cd cf cg ch ci ck cl cm cn co cr cu cv cw cx cy cz de dj dk dm do dz ec ee eg er es et eu fi fj fk
+fm fo fr ga gb gd ge gf gg gh gi gl gm gn gp gq gr gs gt gu gw gy hk hm hn hr ht hu id ie il im in io iq ir
+is it je jm jo jp ke kg kh ki km kn kp kr kw ky kz la lb lc li lk lr ls lt lu lv ly ma mc md me mg mh mk ml
+mm mn mo mp mq mr ms mt mu mv mw mx my mz na nc ne nf ng ni nl no np nr nu nz om pa pe pf pg ph pk pl pm pn
+pr ps pt pw py qa re ro rs ru rw sa sb sc sd se sg sh si sj sk sl sm sn so sr ss st su sv sx sy sz tc td tf
+tg th tj tk tl tm tn to tr tt tv tw tz ua ug uk us uy uz va vc ve vg vi vn vu wf ws ye yt za zm zw
+""".split())
+ADDRESS_GENERIC_TLDS = frozenset("""
+com net org info biz name pro edu gov mil int arpa aero asia cat coop jobs mobi museum post tel travel xxx
+app dev page cloud online site website web space store shop tech top xyz club live stream video audio music
+radio media news blog link click world today life fun digital network services systems solutions agency
+studio design art email zone one global group company center academy expert guru support host hosting
+download watch tube movie film show photo photos pics pictures gallery social chat game games play band fans
+rocks ninja lol wtf local localdomain internal lan home onion test example invalid google youtube apple
+amazon microsoft yandex spotify deezer
+""".split())
+ADDRESS_URL = re.compile(r"\b[a-z][a-z0-9+.-]*://([^/?#\s\"'\\]*)", re.I)
+ADDRESS_SCHEME = re.compile(r"(?<![\w.+-])(?:https?|wss?|s?ftps?|rtmps?|rtsp|mailto)(?![\w+-])", re.I)
+ADDRESS_IPV4 = re.compile(r"(?<![\w.])\d{1,3}(?:\.\d{1,3}){3}(?![\w.])")
+ADDRESS_IPV6 = re.compile(r"(?<![\w:.])[0-9A-Fa-f]{0,4}(?::[0-9A-Fa-f]{0,4}){2,7}(?![\w:.])")
+ADDRESS_HOST = re.compile(r"(?<![\w.-])(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+([a-z]{2,63})(?![\w-])", re.I)
+ADDRESS_LOCALHOST = re.compile(r"(?<![\w.-])localhost(?![\w-])", re.I)
+
+# The name of the engine behind the Music section (ADR 0077, section 3) never
+# shows: in the app, in its strings and in this repository. Its terms forbid the
+# name, and the check carries only its SHA-256, so as not to name it either.
+# Words are split at changes of case and at anything but letters and digits.
+ENGINE_NAME_SHA256 = "e5cd9f39c603e01d4b322fdd96c2fc0e385bf4eaebee85e5682879c6ae4f3a57"
+WORD_PART = re.compile(r"[A-Z]?[a-z]+|[A-Z]+(?![a-z])|[0-9]+")
+
+
+def engine_name_found(text):
+    """Whether text names the engine of the Music section."""
+    for word in re.findall(r"[A-Za-z0-9]+", text):
+        for part in WORD_PART.findall(word):
+            if hashlib.sha256(part.lower().encode()).hexdigest() == ENGINE_NAME_SHA256:
+                return True
+    return False
+
+
+def addresses(text):
+    """The host names, IP addresses and URLs text names, but those
+    MUSIC_HOSTS_ALLOWED allows."""
+    allowed = MUSIC_HOSTS_ALLOWED
+    found = []
+    for m in ADDRESS_URL.finditer(text):
+        host = m.group(1).rpartition("@")[2]
+        host = host[1:host.find("]")] if host.startswith("[") else host.partition(":")[0]
+        if host.lower() not in allowed:
+            found.append(m.group(0))
+    rest = ADDRESS_URL.sub(" ", text)
+    found += [m.group(0) for m in ADDRESS_SCHEME.finditer(rest)]
+    for regex in (ADDRESS_IPV4, ADDRESS_IPV6):
+        for m in regex.finditer(rest):
+            try:
+                ipaddress.ip_address(m.group(0))
+            except ValueError:
+                continue
+            if m.group(0).lower() not in allowed:
+                found.append(m.group(0))
+    for m in ADDRESS_HOST.finditer(rest):
+        tld = m.group(1).lower()
+        if (tld in ADDRESS_COUNTRY_TLDS or tld in ADDRESS_GENERIC_TLDS) and m.group(0).lower() not in allowed:
+            found.append(m.group(0))
+    found += [m.group(0) for m in ADDRESS_LOCALHOST.finditer(rest) if m.group(0).lower() not in allowed]
+    return found
+
+
+def _code_literal(m):
+    """The text of a string literal CODE_STRING found, its escapes of
+    characters read; None for a comment or a character."""
+    s = m.group(0)
+    if s.startswith(("/", "'")):
+        return None
+    body = m.group(2) if s.startswith("R") else s[1:-1]
+    return CODE_ESCAPE.sub(lambda e: chr(int(next(g for g in e.groups() if g), 16)), body)
+
+
+def code_literals(text):
+    """The string literals of C++ or style source, comments aside."""
+    return [literal for literal in map(_code_literal, CODE_STRING.finditer(text)) if literal is not None]
+
+
+def _call_arguments(text, start):
+    """What lies between the parenthesis that opens at start - 1 and the one
+    that closes it."""
+    depth = 1
+    for i in range(start, len(text)):
+        if text[i] == "(":
+            depth += 1
+        elif text[i] == ")":
+            depth -= 1
+            if depth == 0:
+                return text[start:i]
+    return text[start:]
+
+
+def code_user_texts(text):
+    """The literals with a letter given to a widget or a call that shows
+    text."""
+    literals = []
+
+    def mask(m):
+        literal = _code_literal(m)
+        if literal is None:
+            return " " if m.group(0).startswith("/") else "' '"
+        literals.append(literal)
+        return f'"\0{len(literals) - 1}\0"'
+
+    masked = CODE_STRING.sub(mask, text)
+    found = []
+    for m in MUSIC_TEXT_SINKS.finditer(masked):
+        for index in re.findall(r'"\0(\d+)\0"', _call_arguments(masked, m.end())):
+            literal = literals[int(index)]
+            if any(ch.isalpha() for ch in literal):
+                found.append(f'{m.group(0)}"{literal}"')
+    return found
+
+
+def music_sources():
+    """{path in the tree: text} of the catalog, music/src."""
+    files = {}
+    for p in sorted(MUSIC_SOURCES.rglob("*")):
+        if not p.is_file():
+            continue
+        rel = p.relative_to(MUSIC_SOURCES).as_posix()
+        if p.suffix not in MUSIC_SUFFIXES or "/" in rel:
+            raise PatchError(f"music/src/{rel}: the catalog holds .cpp, .h and .style files alone, in one folder")
+        files[f"{MUSIC_TREE}/{rel}"] = p.read_text(encoding="utf-8")
+    if not any(rel.endswith(".cpp") for rel in files):
+        raise PatchError("music/src: no sources")
+    for rel in files:
+        # The name keeps the generated style_<name>.h and the objects apart
+        # from upstream's.
+        if not pathlib.PurePosixPath(rel).name.startswith(MUSIC_FOLDER):
+            raise PatchError(f"{rel}: the names of the catalog start with {MUSIC_FOLDER}")
+    return files
+
+
+def music_listing(files):
+    """The lines of the sources for the Telegram target and of the styles for
+    td_ui, in the order of the folder."""
+    names = sorted(rel[len(SOURCES) + 1:] for rel in files)
+    sources = "".join(f"    {name}\n" for name in names if not name.endswith(".style"))
+    styles = "".join(f"    {name}\n" for name in names if name.endswith(".style"))
+    return sources, styles
+
+
+def lang_text(text):
+    """A text of the pack as the value of an entry of lang.strings."""
+    return text.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
+
+
+def music_strings():
+    """{key: English} of music/strings.json, checked (ci/music.py): the app's
+    keys in the language it bundles."""
+    try:
+        entries = music_catalog.strings("tdesktop", MUSIC_LANGUAGES, MUSIC)
+    except music_catalog.CatalogError as e:
+        raise PatchError(str(e)) from None
+    out = {}
+    for key, texts in entries:
+        text = texts["en"]
+        where = f"music/strings.json: {key} in en"
+        entry = f'"{key}" = "{lang_text(text)}";'
+        if not LANG_ENTRY.fullmatch(entry):
+            raise PatchError(f"{where}: not a text lang.strings can hold: {text[:80]!r}")
+        out[key] = text
+    return out
+
+
+def music_entries(strings):
+    return "".join(f'"{key}" = "{lang_text(text)}";\n' for key, text in strings.items())
+
+
+def check_music_sources(files, keys):
+    """The catalog's sources: no address in a literal, no text the user sees
+    outside the table, every key of the section in the table, no engine."""
+    for rel, text in files.items():
+        if engine_name_found(rel) or engine_name_found(text):
+            raise PatchError(f"{rel}: names the engine of the Music section")
+        for literal in code_literals(text):
+            found = addresses(literal)
+            if found:
+                raise PatchError(f"{rel}: the literal {literal[:80]!r} names {found[0]!r}; "
+                                 "the Music section talks to Pluma only")
+        texts = code_user_texts(text)
+        if texts:
+            raise PatchError(f"{rel}: {texts[0][:80]!r} shows a text that is not a key of music/strings.json")
+        for key in MUSIC_KEY_USE.findall(text):
+            if key not in keys:
+                raise PatchError(f"{rel}: tr::{key} is not in music/strings.json")
+
+
+def music(tree):
+    files = music_sources()
+    strings = music_strings()
+    check_music_sources(files, strings)
+    # Everything checked before anything is written: the folder and the keys
+    # are not upstream's, and the listing has its places.
+    folder = tree.root / MUSIC_TREE
+    if folder.is_file() or (folder.is_dir() and any(p.is_file() for p in folder.rglob("*"))):
+        raise PatchError(f"{MUSIC_TREE}: upstream has the folder of the Music section")
+    entries = {m["key"] for m in lang_entries(tree.read(LANG))}
+    for key in strings:
+        if key in entries:
+            raise PatchError(f"{LANG}: upstream has the key {key}")
+    tree.expect(CMAKE_APP, MUSIC_SOURCES_AFTER)
+    tree.expect(TD_UI_CMAKE, MUSIC_STYLES_BEFORE)
+    tree.expect(LANG, MUSIC_STRINGS_BEFORE)
+    sources, styles = music_listing(files)
+    tree.replace(CMAKE_APP, MUSIC_SOURCES_AFTER, MUSIC_SOURCES_AFTER + sources + "\n")
+    tree.replace(TD_UI_CMAKE, MUSIC_STYLES_BEFORE, styles + MUSIC_STYLES_BEFORE)
+    tree.replace(LANG, MUSIC_STRINGS_BEFORE, "\n" + music_entries(strings) + MUSIC_STRINGS_BEFORE)
+    for rel, text in files.items():
+        tree.write(rel, text)
+
+
+def verify_music(tree):
+    files = music_sources()
+    strings = music_strings()
+    folder = tree.root / MUSIC_TREE
+    there = {p.relative_to(tree.root).as_posix() for p in folder.rglob("*") if p.is_file()} if folder.is_dir() else set()
+    if there != set(files):
+        raise PatchError(f"{MUSIC_TREE}: {', '.join(sorted(there ^ set(files))[:3])} "
+                         "differ from the catalog of the Music section (music/src)")
+    copied = {rel: tree.read(rel) for rel in files}
+    if copied != files:
+        raise PatchError(f"{', '.join(rel for rel in files if copied[rel] != files[rel])}: "
+                         "not the catalog of the Music section (music/src)")
+    check_music_sources(copied, strings)
+    # Each file of the folder is listed once, in its place, and nothing else of it.
+    sources, styles = music_listing(files)
+    cmake = tree.read(CMAKE_APP)
+    ui = tree.read(TD_UI_CMAKE)
+    if cmake.count(MUSIC_SOURCES_AFTER + sources + "\n") != 1 or ui.count(styles + MUSIC_STYLES_BEFORE) != 1:
+        raise PatchError(f"{CMAKE_APP}, {TD_UI_CMAKE}: the Music section is not listed as music/src has it")
+    if sorted(re.findall(rf"(?m)^\s*({MUSIC_FOLDER}/\S+)$", cmake + ui)) != sorted(
+            rel[len(SOURCES) + 1:] for rel in files):
+        raise PatchError(f"{CMAKE_APP}, {TD_UI_CMAKE}: the files of the Music section are not listed once each")
+    entries = [(m["key"], m["value"]) for m in lang_entries(tree.read(LANG))]
+    for key, text in strings.items():
+        if entries.count((key, lang_text(text))) != 1 or [k for k, _ in entries].count(key) != 1:
+            raise PatchError(f"{LANG}: {key} is not the text of music/strings.json")
+    used = set()
+    for rel in tree.sources():
+        used.update(MUSIC_KEY_USE.findall(tree.scan(rel)))
+    if used - set(strings):
+        raise PatchError(f"tr::{sorted(used - set(strings))[0]}: not in music/strings.json")
+
+
+def music_edited():
+    """The upstream files music() edits."""
+    return (CMAKE_APP, TD_UI_CMAKE, LANG)
+
+
+# --- The Music section's schema ---------------------------------------------------
+# Task 143 of the server repository (ADR 0077, sections 6 and 8). The section has
+# constructors and methods of its own, which no layer of Telegram has:
+# music/pluma_own.tl is the server's file of them (tools/tllayergen/schema), kept
+# here as it is. The edits (lines of the pinned tdesktop):
+# - its lines join api.tl, constructors before the functions and methods at the
+#   end, and the build's generator (codegen/scheme/codegen_scheme.py) makes the
+#   types of them; it counts each id again and leaves out a line whose id is
+#   another. The layer stays Telegram's.
+# - prepareInitParams is the one source of the params of initConnection, and
+#   session_private.cpp the one place that sends it (735-747), for every session
+#   of every MTP instance and datacenter: a datacenter object starts with its
+#   connection not inited (mtproto_dcenter.h 64), so each run of the app says its
+#   params anew. pluma_music goes in there, with PlumaMusic::kCapability of the
+#   catalog; 0, a build that cannot show the section's media, says nothing.
+# - The section's media are matched where every media of a message must be: in
+#   a chat it is PlumaMusic::MessageMedia of the catalog (task 150). An export
+#   of a chat has no kind for it and names it as media it does not support.
+# - Nothing is asked for again after an update: tdesktop keeps no messages
+#   between runs. What it stores for an account is the list lsk* of
+#   storage/storage_account.cpp (77-111), with drafts, stickers and settings
+#   and no message; histories come from the server in every run.
+# The unknown privacy key and the unknown updates need no edit: TLToKey
+# (api_user_privacy.cpp 129-162) answers nullopt to a key it has no case for, and
+# applyUpdateNoPtsCheck (api_updates.cpp 1405) passes over such an update.
+MUSIC_SCHEMA = MUSIC / "pluma_own.tl"
+MUSIC_CAPABILITY_H = f"{MUSIC_TREE}/pluma_music_capability.h"
+MUSIC_CAPABILITY = re.compile(r"(?m)^inline constexpr auto kCapability = (\d+);$")
+MUSIC_PARAM = "pluma_music"
+MUSIC_FUNCTIONS = "\n---functions---\n"
+MUSIC_LAYER = "\n// LAYER "
+HISTORY_ITEM_HELPERS = SOURCES + "/history/history_item_helpers.cpp"
+EXPORT_TYPES = SOURCES + "/export/data/export_data_types.cpp"
+MUSIC_MEDIA = ("messageMediaPlumaTrack", "messageMediaPlumaAlbum", "messageMediaPlumaPlaylist")
+
+
+def _before(line, added):
+    """An edit that puts added before a line of upstream."""
+    return line, added + line
+
+
+def _music_media(capture, result, body):
+    """The handlers of the section's media in a match, after the one of the
+    unsupported media."""
+    return "".join(f"\t}}, [{capture}](const MTPD{name} &{'data' if 'data' in body else ''}){result} {{ // pluma\n{body}"
+                   for name in MUSIC_MEDIA)
+
+
+MUSIC_SCHEMA_EDITS = (
+    (HISTORY_ITEM_HELPERS,
+     "\t}, [](const MTPDmessageMediaUnsupported &) {\n\t\treturn Result::Unsupported;\n",
+     "\t}, [](const MTPDmessageMediaUnsupported &) {\n\t\treturn Result::Unsupported;\n"
+     + _music_media("", "", "\t\treturn Result::Good;\n")),
+    (HISTORY_ITEM, *_before('#include "platform/platform_notifications_manager.h"\n',
+                            '#include "pluma_music/pluma_music_media.h" // pluma\n')),
+    (HISTORY_ITEM,
+     "\t}, [](const MTPDmessageMediaUnsupported &) -> Result {\n\t\treturn nullptr;\n",
+     "\t}, [](const MTPDmessageMediaUnsupported &) -> Result {\n\t\treturn nullptr;\n"
+     + _music_media("&", " -> Result", "\t\treturn PlumaMusic::MessageMedia::Create(item, data);\n")),
+    (EXPORT_TYPES,
+     "\t}, [&](const MTPDmessageMediaUnsupported &data) {\n\t\tresult.content = UnsupportedMedia();\n",
+     "\t}, [&](const MTPDmessageMediaUnsupported &data) {\n\t\tresult.content = UnsupportedMedia();\n"
+     + _music_media("&", "", "\t\tresult.content = UnsupportedMedia();\n")),
+    (SESSION_PRIVATE,
+     '#include "base/platform/base_platform_info.h"\n\n#include <ksandbox.h>\n',
+     '#include "base/platform/base_platform_info.h"\n#include "pluma_music/pluma_music_capability.h"\n\n#include <ksandbox.h>\n'),
+    (SESSION_PRIVATE,
+     "\t\t\tMTP_jsonObject(prepareInitParams()),\n",
+     "\t\t\tMTP_jsonObject(PlumaMusic::WithCapability(prepareInitParams())), // pluma: the Music section\n"),
+)
+# Every match over the media of a message with a case for each: the compiler
+# asks for the section's in these alone. A new one of upstream stops the patch
+# until it is read.
+MUSIC_MEDIA_MATCHES = {HISTORY_ITEM_HELPERS: 1, HISTORY_ITEM: 1, EXPORT_TYPES: 1,
+                       SOURCES + "/data/data_stories.cpp": 0}
+
+
+def music_schema_lines():
+    """The constructors and the methods of music/pluma_own.tl, their lines alone."""
+    text = MUSIC_SCHEMA.read_text(encoding="utf-8")
+    if text.count(MUSIC_FUNCTIONS) != 1:
+        raise PatchError("music/pluma_own.tl: not constructors and then methods")
+    constructors, methods = ("".join(line + "\n" for line in part.splitlines() if line and not line.startswith("//"))
+                             for part in text.split(MUSIC_FUNCTIONS))
+    if not constructors or not methods:
+        raise PatchError("music/pluma_own.tl: no constructors or no methods")
+    return constructors, methods
+
+
+def music_schema_blocks():
+    head = "\n// pluma: the Music section, music/pluma_own.tl of pluma-desktop, which is the server's file.\n\n"
+    return tuple(head + lines for lines in music_schema_lines())
+
+
+def music_capability(text):
+    """The version of the capability the catalog declares; 0 is none."""
+    found = MUSIC_CAPABILITY.findall(text)
+    if len(found) != 1:
+        raise PatchError(f"{MUSIC_CAPABILITY_H}: {len(found)} definitions of kCapability")
+    version = int(found[0])
+    known = [int(v) for v in re.findall(r"(?m)^// capability: music (\d+)$", MUSIC_SCHEMA.read_text(encoding="utf-8"))]
+    if version > max(known, default=0):
+        raise PatchError(f"{MUSIC_CAPABILITY_H}: kCapability {version}, music/pluma_own.tl has {known}")
+    return version
+
+
+def music_schema(tree):
+    constructors, methods = music_schema_blocks()
+    tree.expect(API_TL, MUSIC_FUNCTIONS)
+    tree.expect(API_TL, MUSIC_LAYER)
+    known = set(re.findall(r"(?m)^([\w.]+#[0-9a-f]+) ", tree.read(API_TL)))
+    ids = {x.partition("#")[2].zfill(8) for x in known}
+    names = {x.partition("#")[0] for x in known}
+    for line in (constructors + methods).splitlines():
+        name, _, number = line.partition(" ")[0].partition("#")
+        if number and (name in names or number in ids):
+            raise PatchError(f"{API_TL}: upstream has {name} or its id {number}")
+    tree.replace(API_TL, MUSIC_FUNCTIONS, constructors + MUSIC_FUNCTIONS)
+    tree.replace(API_TL, MUSIC_LAYER, methods + MUSIC_LAYER)
+    for rel, old, new in MUSIC_SCHEMA_EDITS:
+        tree.replace(rel, old, new)
+
+
+def verify_music_schema(tree):
+    constructors, methods = music_schema_blocks()
+    api = tree.read(API_TL)
+    if api.count(constructors + MUSIC_FUNCTIONS) != 1 or api.count(methods + MUSIC_LAYER) != 1:
+        raise PatchError(f"{API_TL}: the Music section's lines are not those of music/pluma_own.tl")
+    for rel, old, new in MUSIC_SCHEMA_EDITS:
+        text = tree.read(rel)
+        if text.count(new) != 1 or text.count(old) != new.count(old):
+            raise PatchError(f"{rel}: the schema of the Music section, {new.strip().splitlines()[-1].strip()!r}, is not there")
+    music_capability(tree.read(MUSIC_CAPABILITY_H))
+    # One initConnection, its params with the capability; the param in the catalog alone.
+    said, sent, matched = {}, {}, {}
+    for rel in tree.sources():
+        text = tree.scan(rel)
+        if f'MTP_string("{MUSIC_PARAM}")' in text:
+            said[rel] = text.count(f'MTP_string("{MUSIC_PARAM}")')
+        if "MTPInitConnection<SerializedRequest>(" in text:
+            sent[rel] = text.count("MTPInitConnection<SerializedRequest>(")
+        if "MTPDmessageMediaUnsupported &" in text:
+            matched[rel] = text.count(f"MTPD{MUSIC_MEDIA[0]} &")
+    if said != {MUSIC_CAPABILITY_H: 1}:
+        raise PatchError(f"{MUSIC_PARAM} is said in {said or 'no file'}, expected {MUSIC_CAPABILITY_H} once")
+    if sent != {SESSION_PRIVATE: 1} or tree.read(SESSION_PRIVATE).count("prepareInitParams()") != 2:
+        raise PatchError(f"{SESSION_PRIVATE}: initConnection is sent from {sent}, expected here once")
+    if matched != MUSIC_MEDIA_MATCHES:
+        raise PatchError(f"the media of a message are matched in {matched}, expected {MUSIC_MEDIA_MATCHES}")
+
+
+def music_schema_edited():
+    """The upstream files music_schema() edits."""
+    return (API_TL,) + tuple(dict.fromkeys(rel for rel, _, _ in MUSIC_SCHEMA_EDITS))
+
+
+# --- The Music section in the app -------------------------------------------------
+# Tasks 144-155 of the server repository (ADR 0077, sections 6-11). The code
+# of the section is music/src; what follows are the places of the app that reach
+# it, one line or a few each:
+# - the session owns the section's data (Session::plumaMusic), cleared with the
+#   messages, as the player's are; updatePlumaMusicLibrary goes there;
+# - a track plays in the app's own player as a local message around its document.
+#   Such a message has no playlist of a chat, so the player asks the section's
+#   queue for the next and the previous track (moveInPlaylist and the two
+#   "available"), starts where it is told (playFrom: a place that is given is
+#   stronger than the one the app remembers), leaves the listening report of
+#   Telegram's music aside and never saves the file when its bytes stop coming;
+# - the reference of its document is got anew by plumaMusic.getTrackFile;
+# - the entry is where News stands in the main menu, and over the folders strip;
+#   the section takes the place of the chats list by the way News does;
+# - a message with a track plays as a song of its chat: the playlist of the app
+#   asks the section for its file when its turn comes, and goes on from it while
+#   the server prepares it. The shared music shows it in a row of its own;
+# - what is sent goes by messages.sendMedia as a location does (SendSimpleMedia),
+#   and a forwarded track gets the window with the line of its timecode, which is
+#   video_timestamp of messages.forwardMessages;
+# - what a person listens to is read where "online" is: the title of a chat, the
+#   list of chats and the pills of a profile. Its privacy is a key of its own;
+# - the downloaded music is a folder beside the cache of the account.
+MUSIC_ICONS = MUSIC / "icons"
+MUSIC_ICONS_TREE = f"{ICONS}/{MUSIC_FOLDER}"
+MUSIC_PLAYER = SOURCES + "/media/player/media_player_instance.cpp"
+MUSIC_PLAYER_H = SOURCES + "/media/player/media_player_instance.h"
+MUSIC_LISTEN_TRACKER = SOURCES + "/media/player/media_player_listen_tracker.cpp"
+MUSIC_PLAYER_WIDGET = SOURCES + "/media/player/media_player_widget.cpp"
+MUSIC_MAIN_WIDGET = SOURCES + "/mainwidget.cpp"
+MUSIC_MAIN_WIDGET_H = SOURCES + "/mainwidget.h"
+MUSIC_API_WRAP = SOURCES + "/apiwrap.cpp"
+MUSIC_API_UPDATES = SOURCES + "/api/api_updates.cpp"
+MUSIC_DATA_SESSION = SOURCES + "/data/data_session.cpp"
+MUSIC_FILTERS_MENU = SOURCES + "/window/window_filters_menu.cpp"
+MUSIC_PLAYER_WIDGET_H = SOURCES + "/media/player/media_player_widget.h"
+MUSIC_USER_PRIVACY = SOURCES + "/api/api_user_privacy.cpp"
+MUSIC_USER_PRIVACY_H = SOURCES + "/api/api_user_privacy.h"
+MUSIC_PRIVACY_SETTINGS = SOURCES + "/settings/sections/settings_privacy_security.cpp"
+MUSIC_TOP_BAR = SOURCES + "/history/view/history_view_top_bar_widget.cpp"
+MUSIC_TOP_BAR_H = SOURCES + "/history/view/history_view_top_bar_widget.h"
+MUSIC_DIALOGS_LAYOUT = SOURCES + "/dialogs/ui/dialogs_layout.cpp"
+MUSIC_PILLS = SOURCES + "/info/profile/info_profile_pills.cpp"
+MUSIC_PILLS_H = SOURCES + "/info/profile/info_profile_pills.h"
+MUSIC_LOCAL_STORAGE = SOURCES + "/settings/sections/settings_local_storage.cpp"
+MUSIC_STORAGE_ACCOUNT = SOURCES + "/storage/storage_account.cpp"
+MUSIC_STORAGE_ACCOUNT_H = SOURCES + "/storage/storage_account.h"
+MUSIC_API_SENDING = SOURCES + "/api/api_sending.cpp"
+MUSIC_API_SENDING_H = SOURCES + "/api/api_sending.h"
+MUSIC_SHARE_BOX = SOURCES + "/boxes/share_box.cpp"
+MUSIC_PEER_MENU = SOURCES + "/window/window_peer_menu.cpp"
+MUSIC_ATTACH_MENU = SOURCES + "/inline_bots/bot_attach_web_view.cpp"
+MUSIC_PLAYER_PANEL = SOURCES + "/media/player/media_player_panel.cpp"
+MUSIC_SHARED_MEDIA = SOURCES + "/info/media/info_media_provider.cpp"
+MUSIC_CONTEXT_MENU = SOURCES + "/history/view/history_view_context_menu.cpp"
+MUSIC_HISTORY_INNER = SOURCES + "/history/history_inner_widget.cpp"
+MUSIC_FILTERS_MENU_H = SOURCES + "/window/window_filters_menu.h"
+MUSIC_PLAYER_INCLUDE = '#include "pluma_music/pluma_music_player.h" // pluma\n'
+MUSIC_LISTENING_INCLUDE = '#include "pluma_music/pluma_music_listening.h" // pluma\n'
+MUSIC_STYLE_INCLUDE = '#include "styles/style_pluma_music.h" // pluma\n'
+MUSIC_SHARE_INCLUDE = '#include "pluma_music/pluma_music_share.h" // pluma\n'
+MUSIC_BAR_INCLUDE = '#include "pluma_music/pluma_music_bar.h" // pluma\n'
+MUSIC_ATTACH_INCLUDE = '#include "pluma_music/pluma_music_attach.h" // pluma\n'
+MUSIC_CHAT_INCLUDE = '#include "pluma_music/pluma_music_chat.h" // pluma\n'
+MUSIC_SECTION_INCLUDE = '#include "pluma_music/pluma_music_section.h" // pluma\n'
+MUSIC_SESSION_INCLUDE = '#include "pluma_music/pluma_music_session.h" // pluma\n'
+
+
+MUSIC_SECTION_EDITS = (
+    # The data of the section, of the session.
+    (MAIN_SESSION_H, *_before("namespace Main {\n\nclass Account;\n",
+                              "namespace PlumaMusic {\nclass Music;\n} // namespace PlumaMusic\n\n")),
+    (MAIN_SESSION_H, *_before("\t[[nodiscard]] Data::Passkeys &passkeys() const {\n",
+                              "\t[[nodiscard]] PlumaMusic::Music &plumaMusic() const { // pluma\n"
+                              "\t\treturn *_plumaMusic;\n\t}\n")),
+    (MAIN_SESSION_H, "\tconst std::unique_ptr<Data::Passkeys> _passkeys;\n",
+     "\tconst std::unique_ptr<Data::Passkeys> _passkeys;\n"
+     "\tconst std::unique_ptr<PlumaMusic::Music> _plumaMusic; // pluma\n"),
+    (MAIN_SESSION, '#include "data/components/passkeys.h"\n',
+     '#include "data/components/passkeys.h"\n' + MUSIC_SESSION_INCLUDE),
+    (MAIN_SESSION, ", _passkeys(std::make_unique<Data::Passkeys>(this))\n",
+     ", _passkeys(std::make_unique<Data::Passkeys>(this))\n"
+     ", _plumaMusic(std::make_unique<PlumaMusic::Music>(this)) // pluma\n"),
+    (MUSIC_DATA_SESSION, '#include "data/data_saved_music.h"\n',
+     '#include "data/data_saved_music.h"\n' + MUSIC_SESSION_INCLUDE),
+    (MUSIC_DATA_SESSION, "\t_savedMusic->clear();\n",
+     "\t_savedMusic->clear();\n\t_session->plumaMusic().clear(); // pluma\n"),
+    (MUSIC_API_UPDATES, *_before('#include "main/main_session.h"\n', MUSIC_LISTENING_INCLUDE + MUSIC_SESSION_INCLUDE)),
+    (MUSIC_API_UPDATES, *_before(
+        "\tcase mtpc_updateSavedRingtones: {\n",
+        "\t// pluma: the library of the Music section changed on another device.\n"
+        "\tcase mtpc_updatePlumaMusicLibrary: {\n"
+        "\t\tsession().plumaMusic().applyLibraryUpdate();\n"
+        "\t} break;\n\n"
+        "\t// pluma: what a person listens to.\n"
+        "\tcase mtpc_updatePlumaUserListening: {\n"
+        "\t\tsession().plumaMusic().listening().apply(\n"
+        "\t\t\tupdate.c_updatePlumaUserListening().vlistening());\n"
+        "\t} break;\n\n")),
+    # The document of a track.
+    (MUSIC_API_WRAP, *_before('#include "main/main_session.h"\n', MUSIC_PLAYER_INCLUDE)),
+    (MUSIC_API_WRAP, *_before(
+        "\t\t\tif (const auto iv = item->Get<HistoryMessageMediaForInstantView>()) {\n",
+        "\t\t\t// pluma: a track of the Music section.\n"
+        "\t\t\tif (const auto player = PlumaMusic::Player::Playing(item)) {\n"
+        "\t\t\t\tplayer->refreshFileReference(item, std::move(handler));\n"
+        "\t\t\t\treturn;\n\t\t\t}\n")),
+    # The player.
+    (MUSIC_PLAYER_H, *_before(
+        "\tvoid playPause(\n\t\tconst AudioMsgId &audioId,\n",
+        "\t// pluma: from a place that is stronger than the one remembered.\n"
+        "\tvoid playFrom(\n\t\tconst AudioMsgId &audioId,\n\t\tcrl::time position,\n"
+        "\t\tstd::optional<PlaylistContext> context = {});\n")),
+    (MUSIC_PLAYER_H, "\tAudioMsgId _pendingContextFor;\n",
+     "\tAudioMsgId _pendingContextFor;\n\tstd::optional<crl::time> _playFrom; // pluma\n"),
+    (MUSIC_PLAYER, *_before('#include "storage/storage_account.h"\n', MUSIC_PLAYER_INCLUDE)),
+    (MUSIC_PLAYER, *_before(
+        "\tif (moveInItem(data, delta, autonext)) {\n",
+        "\t// pluma: a track of the Music section has its own queue.\n"
+        "\tif (const auto player = PlumaMusic::Player::Of(data->current)) {\n"
+        "\t\treturn player->move(delta);\n\t}\n")),
+    (MUSIC_PLAYER, *_before(
+        "\tif (trackInItem(data, -1)) {\n",
+        "\tif (const auto player = PlumaMusic::Player::Of(data->current)) { // pluma\n"
+        "\t\treturn player->canMove(-1);\n\t}\n")),
+    (MUSIC_PLAYER, *_before(
+        "\tif (trackInItem(data, 1)) {\n",
+        "\tif (const auto player = PlumaMusic::Player::Of(data->current)) { // pluma\n"
+        "\t\treturn player->canMove(1);\n\t}\n")),
+    (MUSIC_PLAYER, "\t\tdata->playlistChanges.events(),\n",
+     "\t\tdata->playlistChanges.events(),\n\t\tPlumaMusic::Player::QueueChanges(), // pluma\n"),
+    (MUSIC_PLAYER, *_before(
+        "void Instance::playPause(\n\t\tconst AudioMsgId &audioId,\n",
+        "// pluma: the Music section.\n"
+        "void Instance::playFrom(\n\t\tconst AudioMsgId &audioId,\n\t\tcrl::time position,\n"
+        "\t\tstd::optional<PlaylistContext> context) {\n"
+        "\t_playFrom = std::max(position, crl::time(0));\n"
+        "\tplay(audioId, context);\n"
+        "\t_playFrom = std::nullopt;\n"
+        "}\n\n")),
+    (MUSIC_PLAYER, "\tdata->streamed->instance.play(streamingOptions(audioId));\n",
+     "\tdata->streamed->instance.play(streamingOptions(\n"
+     "\t\taudioId,\n\t\t_playFrom.value_or(-1))); // pluma\n"),
+    (MUSIC_PLAYER, "\tif (error == Streaming::Error::NotStreamable\n",
+     "\tif (const auto player = PlumaMusic::Player::Playing(data->streamed->id)) {\n"
+     "\t\t// pluma: the queue goes on with a new document of the track.\n"
+     "\t\tplayer->streamFailed(contextId);\n"
+     "\t} else if (error == Streaming::Error::NotStreamable\n"),
+    (MUSIC_LISTEN_TRACKER, *_before('#include "main/main_session.h"\n', MUSIC_PLAYER_INCLUDE)),
+    (MUSIC_LISTEN_TRACKER, "\tif (!document || !document->isSong()) {\n",
+     "\tif (!document\n\t\t|| !document->isSong()\n"
+     "\t\t|| PlumaMusic::Player::Playing(state.id)) { // pluma: it reports itself\n"),
+    # A press on the name of the track opens the section.
+    (MUSIC_PLAYER_WIDGET, *_before('#include "main/main_session.h"\n', MUSIC_BAR_INCLUDE + MUSIC_PLAYER_INCLUDE + MUSIC_SHARE_INCLUDE)),
+    (MUSIC_PLAYER_WIDGET,
+     "\t\t&& (document->session().uniqueId()\n\t\t\t!= _controller->session().uniqueId());\n",
+     "\t\t&& ((document->session().uniqueId()\n\t\t\t!= _controller->session().uniqueId())\n"
+     "\t\t\t|| PlumaMusic::Player::Playing(current)); // pluma: opens the player\n"),
+    (MUSIC_MAIN_WIDGET, *_before('#include "main/main_session.h"\n', MUSIC_SECTION_INCLUDE)),
+    (MUSIC_MAIN_WIDGET,
+     "\t\t\t\tnot_null<const HistoryItem*> item) {\n\t\t\tconst auto peer = item->history()->peer;\n",
+     "\t\t\t\tnot_null<const HistoryItem*> item) {\n"
+     "\t\t\tif (PlumaMusic::ShowForTrack(_controller, item)) { // pluma\n\t\t\t\treturn;\n\t\t\t}\n"
+     "\t\t\tconst auto peer = item->history()->peer;\n"),
+    # The wide layout: the pages of the section stand where the chats do, with a bar of
+    # the player of their own, and the section follows what is there.
+    (MUSIC_MAIN_WIDGET_H, *_before("\t[[nodiscard]] Window::SectionWidget *firstSection() const;\n",
+     "\t// pluma: the Music section beside the chats, and its bar of the player.\n"
+     "\t[[nodiscard]] Window::SectionWidget *plumaMainSection() const;\n"
+     "\t[[nodiscard]] bool plumaPlayerHidden() const;\n"
+     "\tvoid plumaPlayerUpdated();\n")),
+    (MUSIC_MAIN_WIDGET, *_before("int MainWidget::getMainSectionTop() const {\n",
+     "// pluma: a page of the Music section has a bar of the player of its own.\n"
+     "Window::SectionWidget *MainWidget::plumaMainSection() const {\n\treturn _mainSection.data();\n}\n\n"
+     "bool MainWidget::plumaPlayerHidden() const {\n"
+     "\treturn !isOneColumn() && PlumaMusic::ShowsPlayer(_mainSection.data());\n}\n\n"
+     "void MainWidget::plumaPlayerUpdated() {\n\tupdateControlsGeometry();\n}\n\n")),
+    (MUSIC_MAIN_WIDGET,
+     "\treturn _callTopBarHeight + _exportTopBarHeight + _playerHeight;\n",
+     "\treturn _callTopBarHeight\n\t\t+ _exportTopBarHeight\n"
+     "\t\t+ (plumaPlayerHidden() ? 0 : _playerHeight); // pluma\n"),
+    (MUSIC_MAIN_WIDGET,
+     "\t\t\t_player->moveToLeft(\n\t\t\t\tdialogsWidth,\n"
+     "\t\t\t\t_callTopBarHeight + _exportTopBarHeight);\n",
+     "\t\t\t_player->moveToLeft(\n\t\t\t\tdialogsWidth,\n"
+     "\t\t\t\t(plumaPlayerHidden() // pluma\n"
+     "\t\t\t\t\t? (-2 * _player->height())\n"
+     "\t\t\t\t\t: (_callTopBarHeight + _exportTopBarHeight)));\n"),
+    (MUSIC_MAIN_WIDGET,
+     "\t_controller->setMainSectionShown(_mainSection || _history->peer());\n",
+     "\t_controller->setMainSectionShown(_mainSection || _history->peer());\n"
+     "\tPlumaMusic::MainSectionChanged(_controller); // pluma\n"),
+    # The music of a chat (task 150): a message with a track plays as a song of it.
+    (MUSIC_PLAYER,
+     "\tconst auto jumpByItem = [&](not_null<HistoryItem*> item) {\n"
+     "\t\tif (const auto media = item->media()) {\n",
+     "\tconst auto jumpByItem = [&](not_null<HistoryItem*> item) {\n"
+     "\t\t// pluma: a track of the Music section, whose file is asked for now.\n"
+     "\t\tif (PlumaMusic::Player::PlayMessage(item, PlaylistContext{\n"
+     "\t\t\tdata->topicRootId,\n\t\t\tdata->monoforumPeerId,\n"
+     "\t\t}, delta)) {\n\t\t\treturn true;\n\t\t}\n"
+     "\t\tif (const auto media = item->media()) {\n"),
+    (MUSIC_PLAYER,
+     "\tconst auto newIndex = *data->playlistIndex\n"
+     "\t\t+ (order(data) == OrderMode::Reverse ? -delta : delta);\n",
+     "\t// pluma: while a track is prepared the chat goes on from it.\n"
+     "\tconst auto awaited = PlumaMusic::Player::Awaited(data->history);\n"
+     "\tconst auto awaitedIndex = (awaited && data->playlistSlice)\n"
+     "\t\t? data->playlistSlice->indexOf(awaited)\n"
+     "\t\t: std::nullopt;\n"
+     "\tconst auto newIndex = awaitedIndex.value_or(*data->playlistIndex)\n"
+     "\t\t+ (order(data) == OrderMode::Reverse ? -delta : delta);\n"),
+    (MUSIC_PLAYER_PANEL, *_before('#include "styles/style_overview.h"\n', MUSIC_CHAT_INCLUDE)),
+    (MUSIC_PLAYER_PANEL,
+     "\t\tif (!document\n\t\t\t|| !document->isSharedMediaMusic()\n",
+     "\t\tconst auto section = PlumaMusic::IsTrackMessage(item); // pluma\n"
+     "\t\tif ((!section && (!document || !document->isSharedMediaMusic()))\n"),
+    (MUSIC_SHARED_MEDIA, *_before('#include "styles/style_chat_helpers.h"\n', MUSIC_CHAT_INCLUDE)),
+    (MUSIC_SHARED_MEDIA,
+     "\tcase Type::MusicFile:\n\t\tif (const auto file = getFile()) {\n",
+     "\tcase Type::MusicFile:\n"
+     "\t\tif (auto track = PlumaMusic::CreateSharedTrack(delegate, item)) { // pluma\n"
+     "\t\t\treturn track;\n\t\t}\n"
+     "\t\tif (const auto file = getFile()) {\n"),
+    (HISTORY_ITEM,
+     "\t} else if (media && media->poll()) {\n\t\treturn ChatRestriction::SendPolls;\n",
+     "\t} else if (media && media->poll()) {\n\t\treturn ChatRestriction::SendPolls;\n"
+     "\t} else if (PlumaMusic::MessageMedia::Of(this)) { // pluma\n"
+     "\t\treturn ChatRestriction::SendMusic;\n"),
+    (MUSIC_CONTEXT_MENU, *_before('#include "main/main_session.h"\n', MUSIC_CHAT_INCLUDE)),
+    (MUSIC_CONTEXT_MENU,
+     "\tFillContextMenuItems(result, list, request, hasPollOption);\n",
+     "\tFillContextMenuItems(result, list, request, hasPollOption);\n"
+     "\tPlumaMusic::AddMessageActions(result.get(), list->controller(), item); // pluma\n"),
+    (MUSIC_HISTORY_INNER, *_before('#include "main/main_session.h"\n', MUSIC_CHAT_INCLUDE)),
+    (MUSIC_HISTORY_INNER,
+     "\t\t\t\t\t} else if (media->gift()) {\n\t\t\t\t\t\tHistoryView::AddGiftMessageAction(\n",
+     "\t\t\t\t\t} else if (PlumaMusic::IsMusicMessage(item)) { // pluma\n"
+     "\t\t\t\t\t\tPlumaMusic::AddMessageActions(_menu, controller, item);\n"
+     "\t\t\t\t\t} else if (media->gift()) {\n\t\t\t\t\t\tHistoryView::AddGiftMessageAction(\n"),
+    # What is sent (tasks 151 and 152).
+    (MUSIC_API_SENDING_H, *_before("bool SendDice(MessageToSend &message);\n",
+     "// pluma: a track, an album or a playlist of the Music section. failed gets\n"
+     "// the type of the error and says whether it told the person of it.\n"
+     "void SendPlumaMusic(\n\tSendAction action,\n\tconst MTPInputMedia &media,\n"
+     "\tFn<void()> done,\n\tFn<bool(const QString &)> failed);\n\n")),
+    (MUSIC_API_SENDING, "void SendSimpleMedia(SendAction action, MTPInputMedia inputMedia) {\n",
+     "void SendSimpleMedia(\n\t\tSendAction action,\n\t\tMTPInputMedia inputMedia,\n"
+     "\t\tFn<void()> done = nullptr, // pluma\n"
+     "\t\tFn<bool(const QString &)> failed = nullptr) {\n"),
+    (MUSIC_API_SENDING,
+     "\t\t), [=](const MTPUpdates &result, const MTP::Response &response) {\n"
+     "\t}, [=](const MTP::Error &error, const MTP::Response &response) {\n"
+     "\t\tapi->sendMessageFail(error, peer, randomId);\n",
+     "\t\t), [=](const MTPUpdates &result, const MTP::Response &response) {\n"
+     "\t\tif (done) { // pluma\n\t\t\tdone();\n\t\t}\n"
+     "\t}, [=](const MTP::Error &error, const MTP::Response &response) {\n"
+     "\t\tif (failed && failed(error.type())) { // pluma\n\t\t\treturn;\n\t\t}\n"
+     "\t\tapi->sendMessageFail(error, peer, randomId);\n"),
+    (MUSIC_API_SENDING, *_before(
+        "void SendLocation(SendAction action, float64 lat, float64 lon) {\n",
+        "void SendPlumaMusic( // pluma\n\t\tSendAction action,\n\t\tconst MTPInputMedia &media,\n"
+        "\t\tFn<void()> done,\n\t\tFn<bool(const QString &)> failed) {\n"
+        "\tSendSimpleMedia(action, media, std::move(done), std::move(failed));\n}\n\n")),
+    (MUSIC_SHARE_BOX, *_before('#include "main/main_session.h"\n', MUSIC_SHARE_INCLUDE)),
+    (MUSIC_SHARE_BOX,
+     "\t\tWindow::SessionController *controller) {\n\tconst auto history = item->history();\n",
+     "\t\tWindow::SessionController *controller) {\n"
+     "\tif (PlumaMusic::ShowForward(show, { 1, item->fullId() })) { // pluma\n\t\treturn;\n\t}\n"
+     "\tconst auto history = item->history();\n"),
+    (MUSIC_PEER_MENU, *_before('#include "main/main_session.h"\n', MUSIC_SHARE_INCLUDE)),
+    (MUSIC_PEER_MENU,
+     "\t\tstd::shared_ptr<ChatHelpers::Show> show,\n\t\tData::ForwardDraft &&draft,\n"
+     "\t\tFn<void()> &&successCallback) {\n",
+     "\t\tstd::shared_ptr<ChatHelpers::Show> show,\n\t\tData::ForwardDraft &&draft,\n"
+     "\t\tFn<void()> &&successCallback) {\n"
+     "\t// pluma: a track is forwarded with the line of its timecode.\n"
+     "\tif (const auto box = PlumaMusic::ShowForward(\n"
+     "\t\t\tshow,\n\t\t\tdraft.ids,\n\t\t\tsuccessCallback)) {\n\t\treturn box;\n\t}\n"),
+    (MUSIC_ATTACH_MENU, *_before('#include "main/main_session.h"\n', MUSIC_ATTACH_INCLUDE)),
+    (MUSIC_ATTACH_MENU,
+     "\t\t}, &st::menuIconPhoto);\n\t}\n\tconst auto fileTypes = ChatRestriction::SendVideos\n",
+     "\t\t}, &st::menuIconPhoto);\n\t}\n"
+     "\t// pluma: the Music section stands second, the music of files is behind it.\n"
+     "\tconst auto plumaMusic = PlumaMusic::CanAttach(controller, peer);\n"
+     "\tconst auto showMusicFiles = [=] {\n"
+     "\t\tconst auto box = controller->show(\n"
+     "\t\t\tBox(MusicAttachBox, controller, peer, actionFactory));\n"
+     "\t\tif (const auto strong = box.get()) {\n"
+     "\t\t\tQObject::connect(parent, &QObject::destroyed, strong, [=] {\n"
+     "\t\t\t\tstrong->closeBox();\n\t\t\t});\n\t\t}\n\t};\n"
+     "\tif (plumaMusic) {\n"
+     "\t\traw->addAction(tr::lng_pluma_music_title(tr::now), [=] {\n"
+     "\t\t\tconst auto box = controller->show(Box(\n"
+     "\t\t\t\tPlumaMusic::AttachBox,\n\t\t\t\tcontroller,\n\t\t\t\tpeer,\n"
+     "\t\t\t\tactionFactory,\n\t\t\t\tcrl::guard(parent, showMusicFiles)));\n"
+     "\t\t\tif (const auto strong = box.get()) {\n"
+     "\t\t\t\tQObject::connect(parent, &QObject::destroyed, strong, [=] {\n"
+     "\t\t\t\t\tstrong->closeBox();\n\t\t\t\t});\n\t\t\t}\n"
+     "\t\t}, &st::plumaMusicMenuIcon);\n\t}\n"
+     "\tconst auto fileTypes = ChatRestriction::SendVideos\n"),
+    (MUSIC_ATTACH_MENU, "\tif (Data::CanSend(peer, ChatRestriction::SendMusic, false)) {\n",
+     "\tif (!plumaMusic // pluma\n\t\t&& Data::CanSend(peer, ChatRestriction::SendMusic, false)) {\n"),
+    (MUSIC_ATTACH_MENU, '#include "styles/style_menu_icons.h"\n',
+     '#include "styles/style_menu_icons.h"\n#include "styles/style_pluma_music.h" // pluma\n'),
+    # The queue of a chat, as the full player shows it (task 149).
+    (MUSIC_PLAYER_H, *_before(
+        "\t[[nodiscard]] bool nextAvailable(AudioMsgId::Type type) const;\n",
+        "\t// pluma: the music of the chat after the one that plays.\n"
+        "\t[[nodiscard]] std::vector<FullMsgId> plumaUpcoming(int limit) const;\n")),
+    (MUSIC_PLAYER, *_before(
+        "bool Instance::previousAvailable(AudioMsgId::Type type) const {\n",
+        "// pluma: in the order it goes; with the shuffle nobody knows it yet.\n"
+        "std::vector<FullMsgId> Instance::plumaUpcoming(int limit) const {\n"
+        "\tauto result = std::vector<FullMsgId>();\n"
+        "\tconst auto data = &_songData;\n"
+        "\tconst auto mode = order(data);\n"
+        "\tif (!data->playlistIndex\n\t\t|| !data->playlistSlice\n"
+        "\t\t|| mode == OrderMode::Shuffle) {\n\t\treturn result;\n\t}\n"
+        "\tconst auto by = (mode == OrderMode::Reverse) ? -1 : 1;\n"
+        "\tconst auto size = int(data->playlistSlice->size());\n"
+        "\tfor (auto i = *data->playlistIndex + by\n"
+        "\t\t; i >= 0 && i < size && int(result.size()) < limit\n"
+        "\t\t; i += by) {\n\t\tresult.push_back((*data->playlistSlice)[i]);\n\t}\n"
+        "\treturn result;\n}\n\n")),
+    # "Forward" in the bar over the chats, beside the other buttons.
+    (MUSIC_PLAYER_WIDGET_H, "\tobject_ptr<Ui::IconButton> _repeatToggle;\n",
+     "\tobject_ptr<Ui::IconButton> _plumaForward; // pluma\n\tobject_ptr<Ui::IconButton> _repeatToggle;\n"),
+    (MUSIC_PLAYER_WIDGET, ", _repeatToggle(rightControls(), st::mediaPlayerRepeatButton)\n",
+     ", _plumaForward(rightControls(), st::plumaMusicBarForward) // pluma\n"
+     ", _repeatToggle(rightControls(), st::mediaPlayerRepeatButton)\n"),
+    (MUSIC_PLAYER_WIDGET,
+     "\t_repeatToggle->setAccessibleName(tr::lng_schedule_repeat_label(tr::now));\n",
+     "\t_repeatToggle->setAccessibleName(tr::lng_schedule_repeat_label(tr::now));\n"
+     "\t// pluma: a track of the Music section is sent from here too.\n"
+     "\t_plumaForward->setAccessibleName(tr::lng_context_forward_msg(tr::now));\n"
+     "\t_plumaForward->setClickedCallback([=] {\n"
+     "\t\tPlumaMusic::ShareCurrent(_controller);\n\t});\n"),
+    (MUSIC_PLAYER_WIDGET, "\t_volumeToggle->moveToRight(right, 0); right += _volumeToggle->width();\n",
+     "\t_volumeToggle->moveToRight(right, 0); right += _volumeToggle->width();\n"
+     "\tif (!_plumaForward->isHidden()) { // pluma\n"
+     "\t\t_plumaForward->moveToRight(right, 0); right += _plumaForward->width();\n\t}\n"),
+    (MUSIC_PLAYER_WIDGET, "\t_repeatToggle->setVisible(_type == AudioMsgId::Type::Song);\n",
+     "\t_plumaForward->setVisible((_type == AudioMsgId::Type::Song) // pluma\n"
+     "\t\t&& PlumaMusic::CanShareCurrent(_controller));\n"
+     "\t_repeatToggle->setVisible(_type == AudioMsgId::Type::Song);\n"),
+    (MUSIC_PLAYER_WIDGET, "\t\tresult += _repeatToggle->width()\n",
+     "\t\tif (!_plumaForward->isHidden()) { // pluma\n"
+     "\t\t\tresult += _plumaForward->width();\n\t\t}\n"
+     "\t\tresult += _repeatToggle->width()\n"),
+    (MUSIC_PLAYER_WIDGET, *_before('#include "styles/style_media_player.h"\n', MUSIC_STYLE_INCLUDE)),
+    # The section's music has its cover in the bar, and one speed: with no button of it
+    # the speed chosen for audio files would stay with no way back (the owner, 2026-12-22).
+    (MUSIC_PLAYER_WIDGET_H, *_before("namespace Media {\nenum class OrderMode;\n",
+     "namespace PlumaMusic { // pluma\nclass ChatsBarCover;\n} // namespace PlumaMusic\n\n")),
+    (MUSIC_PLAYER_WIDGET_H, "\tobject_ptr<Ui::FlatLabel> _nameLabel;\n",
+     "\tobject_ptr<PlumaMusic::ChatsBarCover> _plumaCover; // pluma\n\tobject_ptr<Ui::FlatLabel> _nameLabel;\n"),
+    (MUSIC_PLAYER_WIDGET, ", _nameLabel(this, st::mediaPlayerName)\n",
+     ", _plumaCover(this) // pluma\n, _nameLabel(this, st::mediaPlayerName)\n"),
+    (MUSIC_PLAYER_WIDGET, "\tresult += st::mediaPlayerPadding;\n\treturn result;\n}\n\nint Widget::getNameRight() const {\n",
+     "\tresult += st::mediaPlayerPadding;\n"
+     "\tif (!_plumaCover->isHidden()) { // pluma\n"
+     "\t\tresult += _plumaCover->width() + st::mediaPlayerPadding;\n\t}\n"
+     "\treturn result;\n}\n\nint Widget::getNameRight() const {\n"),
+    (MUSIC_PLAYER_WIDGET, "\t_nameLabel->resizeToNaturalWidth(widthForName);\n",
+     "\t_plumaCover->moveToLeft( // pluma\n"
+     "\t\tleft - st::mediaPlayerPadding - _plumaCover->width(),\n"
+     "\t\t(st::mediaPlayerHeight - _plumaCover->height()) / 2);\n"
+     "\t_nameLabel->resizeToNaturalWidth(widthForName);\n"),
+    (MUSIC_PLAYER_WIDGET, "\t_speedController->reloadFromLookup();\n\n\tauto textWithEntities",
+     "\t_speedController->reloadFromLookup();\n\t_plumaCover->showFor(current); // pluma\n\n\tauto textWithEntities"),
+    (MUSIC_PLAYER_WIDGET, "\treturn _lastSongId.changeablePlaybackSpeed()\n",
+     "\treturn _lastSongId.changeablePlaybackSpeed()\n"
+     "\t\t&& !_plumaOneSpeed // pluma\n"),
+    # kept, not asked for later: the account of the last one may be gone by then
+    (MUSIC_PLAYER_WIDGET_H, "\tAudioMsgId _lastSongId;\n",
+     "\tAudioMsgId _lastSongId;\n\tbool _plumaOneSpeed = false; // pluma\n"),
+    (MUSIC_PLAYER_WIDGET, "\t_lastSongId = current;\n",
+     "\t_lastSongId = current;\n"
+     "\t_plumaOneSpeed = PlumaMusic::Player::Playing(current); // pluma\n"),
+    (MUSIC_PLAYER, "\tif (!audioId.changeablePlaybackSpeed()) {\n\t\treturn 1.;\n",
+     "\tif (!audioId.changeablePlaybackSpeed()\n"
+     "\t\t|| PlumaMusic::Player::Playing(audioId)) { // pluma: it has one speed\n\t\treturn 1.;\n"),
+    # What people listen to (task 154).
+    (MUSIC_USER_PRIVACY_H, "\t\tSavedMusic,\n", "\t\tSavedMusic,\n\t\tPlumaListening, // pluma\n"),
+    (MUSIC_USER_PRIVACY, "\tcase Key::SavedMusic: return MTP_inputPrivacyKeySavedMusic();\n",
+     "\tcase Key::SavedMusic: return MTP_inputPrivacyKeySavedMusic();\n"
+     "\tcase Key::PlumaListening: return MTP_inputPrivacyKeyPlumaListening();\n"),
+    (MUSIC_USER_PRIVACY, "\tcase mtpc_inputPrivacyKeySavedMusic: return Key::SavedMusic;\n",
+     "\tcase mtpc_inputPrivacyKeySavedMusic: return Key::SavedMusic;\n"
+     "\tcase mtpc_privacyKeyPlumaListening:\n"
+     "\tcase mtpc_inputPrivacyKeyPlumaListening: return Key::PlumaListening;\n"),
+    (MUSIC_PRIVACY_SETTINGS, *_before('#include "main/main_session.h"\n',
+     '#include "pluma_music/pluma_music_privacy.h" // pluma\n' + MUSIC_SECTION_INCLUDE)),
+    (MUSIC_PRIVACY_SETTINGS, *_before(
+        "\tbuilder.addPrivacyButton({\n\t\t.id = u\"privacy/groups\"_q,\n",
+        "\t// pluma: what plays now, apart from the music of the profile.\n"
+        "\tif (PlumaMusic::Available(builder.session())) {\n"
+        "\t\tbuilder.addPrivacyButton({\n"
+        "\t\t\t.id = u\"privacy/listening\"_q,\n"
+        "\t\t\t.title = tr::lng_pluma_music_listening_privacy(),\n"
+        "\t\t\t.key = Key::PlumaListening,\n"
+        "\t\t\t.controllerFactory = [] {\n"
+        "\t\t\t\treturn std::make_unique<PlumaMusic::ListeningPrivacyController>();\n"
+        "\t\t\t},\n"
+        "\t\t\t.keywords = { u\"music\"_q, u\"listening\"_q },\n"
+        "\t\t});\n\t}\n\n")),
+    (MUSIC_TOP_BAR, *_before('#include "main/main_session.h"\n', MUSIC_LISTENING_INCLUDE + MUSIC_SESSION_INCLUDE)),
+    (MUSIC_TOP_BAR, "\t\t\ttitlePeerTextOnline = Data::OnlineTextActive(user, now);\n",
+     "\t\t\ttitlePeerTextOnline = Data::OnlineTextActive(user, now);\n"
+     "\t\t\t// pluma: what the person listens to stands where \"online\" does.\n"
+     "\t\t\tconst auto listening = session().plumaMusic().listening().status(user);\n"
+     "\t\t\t_plumaListening = !listening.isEmpty();\n"
+     "\t\t\tif (_plumaListening) {\n"
+     "\t\t\t\ttext = listening;\n\t\t\t\ttitlePeerTextOnline = true;\n\t\t\t}\n"),
+    (MUSIC_TOP_BAR, "\tQString text;\n\tconst auto now = base::unixtime::now();\n"
+     "\tbool titlePeerTextOnline = false;\n",
+     "\tQString text;\n\tconst auto now = base::unixtime::now();\n"
+     "\tbool titlePeerTextOnline = false;\n\t_plumaListening = false; // pluma\n"),
+    (MUSIC_TOP_BAR,
+     "\t\t\t? st::historyStatusFgActive\n\t\t\t: st::historyStatusFg);\n"
+     "\t\t_titlePeerText.drawLeftElided(\n",
+     "\t\t\t? st::historyStatusFgActive\n\t\t\t: st::historyStatusFg);\n"
+     "\t\tif (_plumaListening) { // pluma: the bars that move while music plays\n"
+     "\t\t\tconst auto skip = PlumaMusic::PaintStatusBars(p, left, top);\n"
+     "\t\t\tleft += skip;\n\t\t\tavailableWidth -= skip;\n"
+     "\t\t\t_plumaBarsTimer.callOnce(PlumaMusic::kBarsFrame);\n\t\t}\n"
+     "\t\t_titlePeerText.drawLeftElided(\n"),
+    (MUSIC_TOP_BAR, ", _onlineUpdater([=] { updateOnlineDisplay(); }) {\n",
+     ", _onlineUpdater([=] { updateOnlineDisplay(); })\n"
+     ", _plumaBarsTimer([=] { update(); }) { // pluma\n"
+     "\tcontroller->session().plumaMusic().listening().changes(\n"
+     "\t) | rpl::on_next([=](not_null<UserData*> user) {\n"
+     "\t\tif (_activeChat.key.peer() == user) {\n\t\t\tupdateOnlineDisplay();\n\t\t}\n"
+     "\t}, lifetime());\n"),
+    (MUSIC_TOP_BAR_H, "\tbase::Timer _onlineUpdater;\n",
+     "\tbase::Timer _onlineUpdater;\n\tbool _plumaListening = false; // pluma\n\tbase::Timer _plumaBarsTimer;\n"),
+    (MUSIC_DIALOGS_LAYOUT, *_before('#include "main/main_session.h"\n', MUSIC_LISTENING_INCLUDE + MUSIC_SESSION_INCLUDE)),
+    (MUSIC_DIALOGS_LAYOUT,
+     "\t\tauto badgeWidth = 0;\n\t\tif ((history || sublist) && !context.search) {\n",
+     "\t\t// pluma: the mark of a person who listens to music now.\n"
+     "\t\tconst auto plumaBars = (history && from->isUser())\n"
+     "\t\t\t? PlumaMusic::ListeningMarkWidth(from->asUser())\n\t\t\t: 0;\n"
+     "\t\trectForName.setWidth(rectForName.width() - plumaBars);\n"
+     "\t\tauto badgeWidth = 0;\n\t\tif ((history || sublist) && !context.search) {\n"),
+    (MUSIC_DIALOGS_LAYOUT,
+     "\t\tif (drawMuteIcon) {\n\t\t\tconst auto &muteIcon = ThreeStateIcon(\n"
+     "\t\t\t\tst::dialogsMuteIcon,\n\t\t\t\tcontext.active,\n\t\t\t\tcontext.selected);\n"
+     "\t\t\tconst auto nameW = std::min(\n",
+     "\t\tif (plumaBars) { // pluma\n"
+     "\t\t\tPlumaMusic::PaintListeningMark(\n\t\t\t\tp,\n"
+     "\t\t\t\tQPoint(\n"
+     "\t\t\t\t\trectForName.left()\n"
+     "\t\t\t\t\t\t+ std::min(rowName.maxWidth(), rectForName.width())\n"
+     "\t\t\t\t\t\t+ badgeWidth,\n"
+     "\t\t\t\t\trectForName.top()),\n"
+     "\t\t\t\tcontext.active);\n"
+     "\t\t\tbadgeWidth += plumaBars;\n\t\t}\n"
+     "\t\tif (drawMuteIcon) {\n\t\t\tconst auto &muteIcon = ThreeStateIcon(\n"
+     "\t\t\t\tst::dialogsMuteIcon,\n\t\t\t\tcontext.active,\n\t\t\t\tcontext.selected);\n"
+     "\t\t\tconst auto nameW = std::min(\n"),
+    # The strip in a profile stands beside the one of the profile's music.
+    (MUSIC_PILLS_H, "\tconst std::unique_ptr<MusicButton> _music;\n",
+     "\tconst std::unique_ptr<MusicButton> _music;\n"
+     "\tconst std::unique_ptr<MusicButton> _plumaListening; // pluma\n"),
+    (MUSIC_PILLS, "namespace Info::Profile {\nnamespace {\n\nconstexpr auto kFadeStart = 0.6;\n",
+     MUSIC_LISTENING_INCLUDE + MUSIC_SESSION_INCLUDE
+     + "namespace Info::Profile {\nnamespace {\n\nconstexpr auto kFadeStart = 0.6;\n"),
+    (MUSIC_PILLS, ", _music(std::make_unique<MusicButton>(parent)) {\n",
+     ", _music(std::make_unique<MusicButton>(parent))\n"
+     ", _plumaListening(std::make_unique<MusicButton>(parent)) { // pluma\n"
+     "\tPlumaMusic::SetupListeningPill(_plumaListening.get(), controller, user);\n"
+     "\trpl::duplicate(edgeColor) | rpl::on_next([=](std::optional<QColor> color) {\n"
+     "\t\t_plumaListening->setOverrideBg(color);\n\t}, _lifetime);\n"),
+    (MUSIC_PILLS,
+     "\t\t_reserve = rpl::combine(\n\t\t\tbalance->shownValue(),\n\t\t\tmusic->shownValue()\n"
+     "\t\t) | rpl::map([](bool hasBalance, bool hasMusic) {\n\t\t\treturn (hasBalance || hasMusic)\n",
+     "\t\t_reserve = rpl::combine(\n\t\t\tbalance->shownValue(),\n\t\t\tmusic->shownValue(),\n"
+     "\t\t\t_plumaListening->shownValue() // pluma\n"
+     "\t\t) | rpl::map([](bool hasBalance, bool hasMusic, bool listening) {\n"
+     "\t\t\treturn (hasBalance || hasMusic || listening)\n"),
+    (MUSIC_PILLS, "\t\tmusic->naturalWidthValue() | rpl::to_empty,\n",
+     "\t\t_plumaListening->naturalWidthValue() | rpl::to_empty, // pluma\n"
+     "\t\t_plumaListening->shownValue() | rpl::to_empty,\n"
+     "\t\tmusic->naturalWidthValue() | rpl::to_empty,\n"),
+    (MUSIC_PILLS, "\t_music->setOpacity(opacity);\n",
+     "\t_music->setOpacity(opacity);\n\t_plumaListening->setOpacity(opacity); // pluma\n"),
+    (MUSIC_PILLS, "\t\t_music->move(_music->x(), _top);\n",
+     "\t\t_music->move(_music->x(), _top);\n"
+     "\t\t_plumaListening->move(_plumaListening->x(), _top); // pluma\n"),
+    (MUSIC_PILLS,
+     "\tconst auto available = _outerWidth - rect::m::sum::h(padding);\n"
+     "\tif (available <= 0) {\n\t\treturn;\n\t}\n",
+     "\t// pluma: the track that plays now goes first; the rest shares what is left.\n"
+     "\tconst auto whole = _outerWidth - rect::m::sum::h(padding);\n"
+     "\tconst auto alone = _balance->isHidden() && _music->isHidden();\n"
+     "\tconst auto listening = _plumaListening->isHidden()\n\t\t? 0\n"
+     "\t\t: std::min(\n\t\t\t_plumaListening->naturalWidth(),\n"
+     "\t\t\talone ? whole : (whole / 2));\n"
+     "\tif (listening > 0) {\n\t\t_plumaListening->resizeToWidth(listening);\n\t}\n"
+     "\tconst auto listeningSkip = (listening > 0 && !alone)\n"
+     "\t\t? (listening + st::infoProfileTopBarPillsGap)\n\t\t: listening;\n"
+     "\tconst auto available = whole - listeningSkip;\n"
+     "\tif (available <= 0) {\n"
+     "\t\t_plumaListening->move(padding.left() + (whole - listening) / 2, _top);\n"
+     "\t\treturn;\n\t}\n"),
+    (MUSIC_PILLS,
+     "\tconst auto left = padding.left()\n\t\t+ (available - musicWidth - gap - balanceWidth) / 2;\n",
+     "\tconst auto left = padding.left()\n\t\t+ (available - musicWidth - gap - balanceWidth) / 2\n"
+     "\t\t+ listeningSkip; // pluma\n"
+     "\t_plumaListening->move(left - listeningSkip, _top);\n"),
+    # The downloaded music in the settings of the storage (task 153). It goes
+    # with the account, not with the cache.
+    (MUSIC_LOCAL_STORAGE, *_before('#include "main/main_session.h"\n',
+     MUSIC_SECTION_INCLUDE + '#include "pluma_music/pluma_music_storage.h" // pluma\n')),
+    (MUSIC_LOCAL_STORAGE,
+     "\taddAbout(tr::lng_local_storage_about());\n",
+     "\taddAbout(tr::lng_local_storage_about());\n\n"
+     "\tif (PlumaMusic::Available(&controller()->session())) { // pluma\n"
+     "\t\tconst auto musicIsland = AddIsland(container);\n"
+     "\t\tPlumaMusic::FillStorage(musicIsland, controller());\n"
+     "\t\tUi::AddSkip(musicIsland, st::localStorageIslandPadding);\n"
+     "\t\taddAbout(tr::lng_pluma_music_downloaded_music_text());\n\t}\n"),
+    (MUSIC_STORAGE_ACCOUNT_H, "\t[[nodiscard]] QString cachePath() const;\n",
+     "\t[[nodiscard]] QString cachePath() const;\n"
+     "\t[[nodiscard]] QString plumaMusicPath() const; // pluma: the downloaded music\n"),
+    (MUSIC_STORAGE_ACCOUNT, *_before("QString Account::cachePath() const {\n",
+     "// pluma: beside the cache, so that its cleaning leaves the music alone.\n"
+     "QString Account::plumaMusicPath() const {\n"
+     "\tExpects(!_databasePath.isEmpty());\n\n"
+     "\treturn _databasePath + u\"pluma_music/\"_q;\n}\n\n")),
+    (MUSIC_STORAGE_ACCOUNT, "\t\ttemp = _tempPath,\n\t\tnames = std::move(names),\n",
+     "\t\ttemp = _tempPath,\n\t\tmusic = plumaMusicPath(), // pluma\n\t\tnames = std::move(names),\n"),
+    (MUSIC_STORAGE_ACCOUNT, "\t\tQDir(temp).removeRecursively();\n\t});\n",
+     "\t\tQDir(temp).removeRecursively();\n\t\tQDir(music).removeRecursively(); // pluma\n\t});\n"),
+    # The entries.
+    (MAIN_MENU, *_before('#include "main/main_session.h"\n', MUSIC_SECTION_INCLUDE)),
+    (MAIN_MENU, *_before('#include "styles/style_menu_icons.h"\n', '#include "styles/style_pluma_music.h" // pluma\n')),
+    (MAIN_MENU, *_before(
+        "\t\tconst auto showNews = [=](Qt::KeyboardModifiers modifiers) {\n",
+        "\t\t// pluma: the Music section, where News stands. The date is past: no \"new\" badge.\n"
+        "\t\taddBadgedAction(\n"
+        "\t\t\ttr::lng_pluma_music_title(),\n"
+        "\t\t\t{ &st::plumaMusicMenuIcon },\n"
+        "\t\t\tPlumaMusic::AvailableValue(session),\n"
+        "\t\t\tQDate(2026, 1, 1)\n"
+        "\t\t)->setClickedCallback([=] {\n"
+        "\t\t\tcontroller->window().hideSettingsAndLayer();\n"
+        "\t\t\tPlumaMusic::Show(controller);\n"
+        "\t\t\tcontroller->removeLayerBlackout();\n"
+        "\t\t});\n")),
+    (MUSIC_FILTERS_MENU_H, "\tUi::SideBarButton _menu;\n",
+     "\tUi::SideBarButton _menu;\n\tUi::SideBarButton _music; // pluma: the Music section\n"),
+    (MUSIC_FILTERS_MENU, *_before('#include "main/main_session.h"\n', MUSIC_SECTION_INCLUDE)),
+    (MUSIC_FILTERS_MENU, *_before('#include "styles/style_window.h"\n', '#include "styles/style_pluma_music.h" // pluma\n')),
+    (MUSIC_FILTERS_MENU, ", _menu(&_outer, TextWithEntities(), st::windowFiltersMainMenu)\n",
+     ", _menu(&_outer, TextWithEntities(), st::windowFiltersMainMenu)\n"
+     ", _music( // pluma\n\t&_outer,\n\t{ tr::lng_pluma_music_title(tr::now) },\n\tst::plumaMusicSideBarButton)\n"),
+    (MUSIC_FILTERS_MENU,
+     "\t_parent->heightValue(\n\t) | rpl::on_next([=](int height) {\n",
+     "\t// pluma: over the folders, in one press from the chats.\n"
+     "\t_music.setClickedCallback([=] {\n\t\tPlumaMusic::Show(_session);\n\t});\n"
+     "\tPlumaMusic::ShownValue(_session) | rpl::on_next([=](bool shown) {\n"
+     "\t\t_music.setActive(shown);\n"
+     "\t\tconst auto i = _filters.find(_activeFilterId);\n"
+     "\t\tif (i != end(_filters)) {\n"
+     "\t\t\ti->second->setActive(!shown);\n"
+     "\t\t}\n"
+     "\t}, _outer.lifetime());\n"
+     "\trpl::combine(\n\t\t_parent->heightValue(),\n"
+     "\t\tPlumaMusic::AvailableValue(&_session->session())\n"
+     "\t) | rpl::on_next([=](int height, bool music) {\n"),
+    (MUSIC_FILTERS_MENU,
+     "\t\t_menu.move(0, 0);\n\t\t_scroll.setGeometry(\n"
+     "\t\t\t{ 0, _menu.height(), width, height - _menu.height() });\n",
+     "\t\t_menu.move(0, 0);\n"
+     "\t\t_music.resizeToWidth(width);\n"
+     "\t\t_music.move(0, _menu.height());\n"
+     "\t\t_music.setVisible(music);\n"
+     "\t\tconst auto top = _menu.height() + (music ? _music.height() : 0);\n"
+     "\t\t_scroll.setGeometry({ 0, top, width, height - top });\n"),
+)
+
+
+def music_icons():
+    """{path in the tree: text} of music/icons, the section's own icons."""
+    files = {}
+    for p in sorted(MUSIC_ICONS.iterdir()):
+        if p.suffix != ".svg" or not re.fullmatch(r"[a-z_]+", p.stem):
+            raise PatchError(f"music/icons/{p.name}: the folder holds .svg icons alone")
+        text = p.read_text(encoding="utf-8")
+        # The one address an SVG has to name is its namespace.
+        found = addresses(text.replace('xmlns="http://www.w3.org/2000/svg"', ""))
+        if found or engine_name_found(text) or not text.startswith("<svg "):
+            raise PatchError(f"music/icons/{p.name}: {found[0] if found else 'not an icon of the section'}")
+        files[f"{MUSIC_ICONS_TREE}/{p.name}"] = text
+    return files
+
+
+def music_section(tree):
+    icons = music_icons()
+    folder = tree.root / MUSIC_ICONS_TREE
+    if folder.is_dir() and any(folder.iterdir()):
+        raise PatchError(f"{MUSIC_ICONS_TREE}: upstream has the folder of the Music section's icons")
+    for rel, old, _ in MUSIC_SECTION_EDITS:
+        tree.expect(rel, old)
+    for rel, text in icons.items():
+        tree.write(rel, text)
+    for rel, old, new in MUSIC_SECTION_EDITS:
+        tree.replace(rel, old, new)
+
+
+def verify_music_section(tree):
+    for rel, text in music_icons().items():
+        if tree.read(rel) != text:
+            raise PatchError(f"{rel}: not the icon of music/icons")
+    for rel, _, new in MUSIC_SECTION_EDITS:
+        if tree.read(rel).count(new) != 1:
+            raise PatchError(f"{rel}: the Music section's {new.strip().splitlines()[0].strip()!r} is not there once")
+    # A song the app's player loads by itself would leave the queue out: three
+    # places ask it, the fourth (plumaUpcoming) is the queue of a chat.
+    player = tree.read(MUSIC_PLAYER)
+    if player.count("PlumaMusic::Player::Of(data->current)") != 3:
+        raise PatchError(f"{MUSIC_PLAYER}: the queue of the Music section is asked in other places than three")
+
+
+def music_section_edited():
+    """The upstream files music_section() edits."""
+    return tuple(dict.fromkeys(rel for rel, _, _ in MUSIC_SECTION_EDITS))
 
 
 def main(argv=None):
