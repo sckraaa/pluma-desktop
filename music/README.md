@@ -58,7 +58,7 @@ build like any file of the app.
     the files the person saves are not. `_storage`: its part of the settings of
     the local storage. A logout deletes the folder (`Storage::Account::reset`).
   - `_capability.h`: the version of the schema this build declares in
-    `initConnection` (`kCapability`, 0 until task 156). At 0 nothing of the
+    `initConnection` (`kCapability`). At 0 nothing of the
     section is shown; at 1 it also needs `pluma_music` of the app config, true
     or "enabled".
 - `icons/` goes to `Telegram/Resources/icons/pluma_music`.
