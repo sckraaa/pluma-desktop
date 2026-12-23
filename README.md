@@ -342,6 +342,10 @@ Once, by the owner:
 3. *Settings → Actions → General → Fork pull request workflows*: require approval for all outside collaborators.
 4. For builds for a real server, once there is a server: [Builds for a server](#builds-for-a-server).
 
+## Release notes
+
+`release/notes.en.txt` and `release/notes.ru.txt` are what the update screen and the site say about the next release. Every pull request that changes the app writes them anew, in both languages and in the words of the people who use it; while the previous text is not released yet, it is extended instead. `ci/notes.sh` checks it on every pull request. A change nobody can notice ends its last commit with `Release-notes: none`.
+
 ## License
 
 Telegram Desktop is under the GNU GPL v3 with an OpenSSL exception ([LICENSE](LICENSE)). The scripts of this repository are under the same license. A build is GPL software too: its source is the pinned upstream commit together with this repository's patch.
