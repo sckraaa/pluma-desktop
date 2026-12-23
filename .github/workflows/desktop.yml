@@ -76,7 +76,12 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # The pull request and what it is compared with (ci/notes.sh).
+          fetch-depth: 2
           persist-credentials: false
+      - name: Release notes
+        if: github.event_name == 'pull_request'
+        run: ci/notes.sh
       - name: Fetch upstream (the files the patch reads)
         run: ci/fetch-upstream.sh sparse
       - name: Patch for the development server
