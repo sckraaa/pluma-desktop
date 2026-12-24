@@ -525,7 +525,7 @@ Section::Section(
 	return controller->activeChatCurrent().thread();
 }())
 , _searchTimer([=] { searchNow(); })
-, _suggestTimer([=] { requestSuggestions(); }) {
+, _suggestTimer([=] { requestHints(); }) {
 	setAttribute(Qt::WA_OpaquePaintEvent);
 
 	CreateGlassShadow(_chats.data(), _chats->height() / 2);
@@ -585,6 +585,7 @@ Section::Section(
 	}, lifetime());
 
 	setupStrips();
+	_music->player().askPlace();
 
 	rpl::merge(
 		MainSectionChanges().events() | rpl::filter([=](
@@ -789,7 +790,7 @@ void Section::setTyping(bool typing) {
 	if (_query.isEmpty()) {
 		showRecent();
 	} else {
-		requestSuggestions();
+		requestHints();
 	}
 }
 
@@ -928,17 +929,17 @@ void Section::updateSearch(const QString &query) {
 	}
 }
 
-void Section::requestSuggestions() {
+void Section::requestHints() {
 	_music->cancel(base::take(_suggestRequestId));
-	_suggestRequestId = _music->requestSuggestions(_query, crl::guard(this, [=](
-			std::vector<QString> list) {
+	_suggestRequestId = _music->requestHints(_query, crl::guard(this, [=](
+			Items items) {
 		_suggestRequestId = 0;
 		// Once the search itself began its answer is on the way.
 		const auto wanted = _sidebar.value_or(false)
 			? _typing
 			: _searchTimer.isActive();
-		if (wanted && !list.empty()) {
-			showSuggestions(list);
+		if (wanted && !items.empty()) {
+			showHints(items);
 		}
 	}));
 }
@@ -962,18 +963,62 @@ void Section::searchNow() {
 	showRoot(SearchPage{ _query, _filter });
 }
 
-void Section::showSuggestions(const std::vector<QString> &list) {
+void Section::showHints(const Items &items) {
 	const auto content = _scroll->setOwnedWidget(
 		object_ptr<Ui::VerticalLayout>(_scroll));
-	for (const auto &text : list) {
-		Settings::AddButtonWithIcon(
+	const auto query = _query;
+	Settings::AddButtonWithIcon(
+		content,
+		rpl::single(query),
+		st::plumaMusicSuggestion,
+		{ &st::plumaMusicSuggestionIcon }
+	)->setClickedCallback([=] {
+		chooseSuggestion(query);
+	});
+	const auto add = [&](CoverRowDescriptor descriptor, Fn<void()> open) {
+		AddCoverRow(
 			content,
-			rpl::single(text),
-			st::plumaMusicSuggestion,
-			{ &st::plumaMusicSuggestionIcon }
+			&controller()->session(),
+			std::move(descriptor)
 		)->setClickedCallback([=] {
-			chooseSuggestion(text);
+			// The row goes away with the list it is in.
+			crl::on_main(this, [=] {
+				SaveRecentSearch(
+					&controller()->session(),
+					query,
+					_searched);
+				open();
+			});
 		});
+	};
+	const auto about = [](const QString &what, const QString &whose) {
+		return whose.isEmpty() ? what : (what + u" \u00B7 "_q + whose);
+	};
+	for (const auto &artist : items.artists) {
+		add({
+			.cover = MakeCover(artist),
+			.round = true,
+			.title = artist.name,
+			.subtitle = tr::lng_pluma_music_artist(tr::now),
+		}, [=] { Open(controller(), ArtistPage{ artist.id }); });
+	}
+	for (const auto &track : items.tracks) {
+		add({
+			.cover = MakeCover(track),
+			.title = track.title,
+			.subtitle = about(
+				tr::lng_pluma_music_song(tr::now),
+				track.performer),
+		}, [=] { _music->player().playAll({ track }, false); });
+	}
+	for (const auto &album : items.albums) {
+		add({
+			.cover = MakeCover(album),
+			.title = album.title,
+			.subtitle = about(
+				tr::lng_pluma_music_album(tr::now),
+				album.performer),
+		}, [=] { Open(controller(), AlbumPage{ album.id }); });
 	}
 	content->resizeToWidth(_scroll->width());
 	content->show();
@@ -1373,9 +1418,10 @@ void PageSection::showFilter(Filter filter) {
 
 void PageSection::refreshPlayer() {
 	const auto shows = _beside
-		&& _music->player().current()
-		&& (Media::Player::instance()->getActiveType()
-			== AudioMsgId::Type::Song);
+		&& _bar->needed()
+		&& (!_music->player().current()
+			|| (Media::Player::instance()->getActiveType()
+				== AudioMsgId::Type::Song));
 	if (_showsPlayer == shows && _bar->isHidden() != shows) {
 		return;
 	}

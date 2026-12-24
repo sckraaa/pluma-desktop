@@ -32,6 +32,8 @@ struct Cover {
 		Note,
 		Artist,
 		Heart,
+		History,
+		Download,
 	};
 
 	PhotoData *photo = nullptr;
@@ -41,6 +43,10 @@ struct Cover {
 	QString title;
 };
 
+// Of the parts of the library: no playlist has these colours.
+[[nodiscard]] Cover LikedCover();
+[[nodiscard]] Cover HistoryCover();
+[[nodiscard]] Cover DownloadsCover();
 [[nodiscard]] Cover MakeCover(const Track &track);
 [[nodiscard]] Cover MakeCover(const Album &album);
 [[nodiscard]] Cover MakeCover(const Artist &artist);

@@ -31,6 +31,7 @@ public:
 	~Bar();
 
 	// Whether there is a track to show.
+	[[nodiscard]] bool needed() const;
 	[[nodiscard]] rpl::producer<bool> neededValue() const;
 
 	QAccessible::Role accessibilityRole() override;
@@ -48,6 +49,7 @@ private:
 	void refreshPosition();
 	void updateLayout(int width);
 	[[nodiscard]] QString secondText() const;
+	void step(int by);
 
 	const not_null<Window::SessionController*> _controller;
 	const not_null<Music*> _music;
@@ -69,6 +71,7 @@ private:
 	QRect _coverRect;
 	QRect _textRect;
 	bool _pressed = false;
+	bool _resting = false; // Nothing plays: where the account stopped.
 
 };
 

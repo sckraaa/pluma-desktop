@@ -6,6 +6,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #pragma once
 
+#include "pluma_music/pluma_music_page.h"
 #include "pluma_music/pluma_music_types.h"
 
 namespace Ui::Menu {
@@ -33,6 +34,12 @@ void ToggleSaved(
 void ToggleSaved(
 	not_null<Window::SessionController*> controller,
 	const Playlist &playlist);
+
+// Says what was done, with a way to where it is.
+void ShowDone(
+	not_null<Window::SessionController*> controller,
+	const QString &text,
+	PageId page);
 
 // The menu of a message forwards it by itself.
 enum class TrackPlace {
@@ -65,6 +72,13 @@ void ShowCreatePlaylist(
 	std::vector<TrackId> tracks,
 	bool open);
 void ShowEditPlaylist(
+	not_null<Window::SessionController*> controller,
+	const Playlist &playlist);
+// A picture of the person's own over the playlist, or the drawn one again.
+void ChoosePlaylistCover(
+	not_null<Window::SessionController*> controller,
+	const Playlist &playlist);
+void DropPlaylistCover(
 	not_null<Window::SessionController*> controller,
 	const Playlist &playlist);
 void ShowDeletePlaylist(

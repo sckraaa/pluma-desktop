@@ -23,6 +23,10 @@ namespace Main {
 class Session;
 } // namespace Main
 
+namespace Media::Streaming {
+class Instance;
+} // namespace Media::Streaming
+
 namespace PlumaMusic {
 
 // How a list starts.
@@ -33,6 +37,7 @@ struct PlayOptions {
 	bool radio = false;
 	// A list was chosen and not its first track: a lost one is passed by.
 	bool anyTrack = false;
+	bool paused = false;
 	// The rest of a list that is shown by pages, from this offset.
 	std::optional<Music::Query> query;
 	QString nextOffset;
@@ -86,6 +91,15 @@ public:
 	void append(const Track &track);
 	void startRadio(TrackId seed, std::optional<Track> first);
 	void cancelPreparing();
+	// Where the account stopped listening: offered while nothing plays.
+	[[nodiscard]] const Place *resting() const;
+	[[nodiscard]] rpl::producer<> restingChanges() const;
+	// Goes on from there, or from the track so many places on.
+	void resume(int offset = 0, bool paused = false);
+	// Not offered until something plays again.
+	void hideResting();
+	// Another device may have been the last.
+	void askPlace();
 	void retry();
 	// The big button of the full player, whatever the state is.
 	void playPause();
@@ -115,6 +129,15 @@ public:
 	// What the person listens to, not what is tried.
 	[[nodiscard]] std::optional<Track> listened() const;
 	[[nodiscard]] crl::time listenedPosition() const;
+
+	// The clip of the current track in place of its sound, from the same
+	// second, and back. The next track plays its sound again.
+	void watch(not_null<DocumentData*> clip);
+	void stopWatching();
+	[[nodiscard]] bool watching() const;
+	[[nodiscard]] Media::Streaming::Instance *clip() const;
+	// Another frame of it is to be shown.
+	[[nodiscard]] rpl::producer<> clipFrames() const;
 
 	void seek(crl::time position);
 	[[nodiscard]] crl::time position() const;
@@ -231,6 +254,9 @@ private:
 	void setFailed(Error error);
 	void release();
 
+	void keepPlace(bool stopped);
+	[[nodiscard]] bool free() const;
+
 	void report();
 	void sendReport(PlaybackReport::Said said);
 
@@ -246,6 +272,11 @@ private:
 	base::flat_set<Key> _added; // By the autoplay.
 
 	rpl::variable<State> _state;
+	bool _restingHidden = false;
+	bool _keepable = false; // Something was heard since the last stop.
+	rpl::event_stream<> _restingChanges;
+	rpl::event_stream<> _clipFrames;
+	rpl::lifetime _clipLifetime;
 	base::flat_set<TrackId> _gone;
 	rpl::event_stream<> _goneChanges;
 

@@ -40,12 +40,18 @@ Notice::Notice(
 	_cancel->setClickedCallback([=] {
 		if (_state.status == Player::Status::Preparing) {
 			_music->player().cancelPreparing();
+		} else if (_resting) {
+			_music->player().hideResting();
 		} else {
 			hide();
 		}
 	});
 	_retry->setClickedCallback([=] {
-		_music->player().retry();
+		if (_resting) {
+			_music->player().resume();
+		} else {
+			_music->player().retry();
+		}
 	});
 
 	_music->player().stateValue(
@@ -53,7 +59,14 @@ Notice::Notice(
 		apply(state);
 	}, lifetime());
 
-	widthValue() | rpl::on_next([=](int width) {
+	_music->player().restingChanges() | rpl::on_next([=] {
+		apply(_music->player().state());
+	}, lifetime());
+
+	rpl::combine(
+		widthValue(),
+		_retry->widthValue()
+	) | rpl::on_next([=](int width, int) {
 		const auto right = st::plumaMusicNoticePadding.right();
 		_cancel->moveToRight(right, 0, width);
 		_retry->moveToRight(
@@ -70,15 +83,24 @@ void Notice::apply(Player::State state) {
 	_state = state;
 	const auto preparing = (state.status == Status::Preparing);
 	const auto failed = (state.status == Status::Failed);
-	if (!preparing && !failed) {
+	const auto resting = (preparing || failed)
+		? nullptr
+		: _music->player().resting();
+	_resting = (resting != nullptr);
+	if (!preparing && !failed && !_resting) {
 		_showTimer.cancel();
 		_loading.stop(anim::type::instant);
 		hide();
 		return;
 	}
-	const auto track = _music->player().current();
+	const auto track = resting
+		? resting->track()
+		: _music->player().current();
 	_track = track ? *track : std::optional<Track>();
-	_retry->setVisible(failed && state.error != Error::Gone);
+	_retry->setText(_resting
+		? tr::lng_pluma_music_listen(tr::now)
+		: tr::lng_pluma_music_retry(tr::now));
+	_retry->setVisible(_resting || (failed && state.error != Error::Gone));
 	if (preparing) {
 		_loading.start();
 	} else {
@@ -87,7 +109,7 @@ void Notice::apply(Player::State state) {
 	if (!isHidden()) {
 		accessibilityNameChanged();
 		update();
-	} else if (failed) {
+	} else if (failed || _resting) {
 		showNow();
 	} else {
 		_showTimer.callOnce(kShowDelay);
@@ -109,9 +131,11 @@ void Notice::showNow() {
 }
 
 QString Notice::statusText() const {
-	return (_state.status == Player::Status::Preparing)
-		? tr::lng_pluma_music_preparing(tr::now)
-		: PlayErrorText(_state.error);
+	return (_state.status == Player::Status::Failed)
+		? PlayErrorText(_state.error)
+		: _track
+		? _track->performer
+		: QString();
 }
 
 QString Notice::accessibilityName() {

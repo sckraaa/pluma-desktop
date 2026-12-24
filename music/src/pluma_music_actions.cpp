@@ -6,8 +6,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "pluma_music/pluma_music_actions.h"
 
+#include "core/file_utilities.h"
 #include "lang/lang_keys.h"
 #include "main/main_session.h"
+#include "mainwidget.h"
 #include "pluma_music/pluma_music_downloads.h"
 #include "pluma_music/pluma_music_player.h"
 #include "pluma_music/pluma_music_rows.h"
@@ -15,16 +17,20 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "pluma_music/pluma_music_share.h"
 #include "ui/boxes/confirm_box.h"
 #include "ui/effects/radial_animation.h"
+#include "ui/image/image_prepare.h"
 #include "ui/layers/generic_box.h"
 #include "ui/widgets/fields/input_field.h"
 #include "ui/widgets/menu/menu_add_action_callback.h"
 #include "ui/widgets/buttons.h"
 #include "ui/widgets/labels.h"
+#include "ui/toast/toast.h"
 #include "ui/wrap/vertical_layout.h"
 #include "window/window_session_controller.h"
 #include "styles/style_layers.h"
 #include "styles/style_menu_icons.h"
 #include "styles/style_pluma_music.h"
+
+#include <QtCore/QBuffer>
 
 namespace PlumaMusic {
 namespace {
@@ -33,6 +39,40 @@ namespace {
 constexpr auto kTitleLimit = 128;
 constexpr auto kAboutLimit = 255;
 constexpr auto kPlaylistsPage = 100;
+constexpr auto kCoverSide = 1000;
+constexpr auto kCoverQuality = 90;
+constexpr auto kGoDuration = crl::time(3000);
+
+// The middle of a picture as a square, as every cover is shown.
+[[nodiscard]] QByteArray PrepareCover(
+		const QString &path,
+		const QByteArray &content) {
+	auto image = Images::Read({
+		.path = content.isEmpty() ? path : QString(),
+		.content = content,
+		.forceOpaque = true,
+	}).image;
+	const auto side = std::min(image.width(), image.height());
+	if (side <= 0) {
+		return {};
+	}
+	image = image.copy(
+		(image.width() - side) / 2,
+		(image.height() - side) / 2,
+		side,
+		side);
+	if (side > kCoverSide) {
+		image = image.scaled(
+			kCoverSide,
+			kCoverSide,
+			Qt::IgnoreAspectRatio,
+			Qt::SmoothTransformation);
+	}
+	auto result = QByteArray();
+	auto buffer = QBuffer(&result);
+	image.save(&buffer, "JPG", kCoverQuality);
+	return result;
+}
 
 [[nodiscard]] Fn<void(Error)> ToastError(
 		not_null<Window::SessionController*> controller) {
@@ -53,9 +93,21 @@ void Toggle(
 	} else {
 		music.setSaved(kind, item.id, save, ToastError(controller));
 	}
-	controller->showToast(save
-		? tr::lng_pluma_music_added_to_library(tr::now)
-		: tr::lng_pluma_music_removed_from_library(tr::now));
+	if constexpr (std::is_same_v<Item, Track>) {
+		if (save) {
+			ShowDone(
+				controller,
+				tr::lng_pluma_music_added_to_liked(tr::now),
+				LibraryListPage{ Filter::Tracks });
+		} else {
+			controller->showToast(
+				tr::lng_pluma_music_removed_from_liked(tr::now));
+		}
+	} else {
+		controller->showToast(save
+			? tr::lng_pluma_music_added_to_library(tr::now)
+			: tr::lng_pluma_music_removed_from_library(tr::now));
+	}
 }
 
 void PlaylistBox(
@@ -112,6 +164,27 @@ void PlaylistBox(
 }
 
 } // namespace
+
+void ShowDone(
+		not_null<Window::SessionController*> controller,
+		const QString &text,
+		PageId page) {
+	auto config = Ui::Toast::Config{
+		.text = tr::marked(text + u"  "_q).append(
+			tr::link(tr::semibold(tr::lng_pluma_music_go(tr::now)))),
+		.filter = crl::guard(controller, [=](
+				const ClickHandlerPtr &,
+				Qt::MouseButton button) {
+			if (button == Qt::LeftButton) {
+				controller->hideLayer();
+				Open(controller, page);
+			}
+			return false;
+		}),
+		.duration = kGoDuration,
+	};
+	controller->showToast(std::move(config));
+}
 
 void ToggleSaved(
 		not_null<Window::SessionController*> controller,
@@ -256,10 +329,12 @@ void ShowCreatePlaylist(
 						if (const auto strong = weak.get()) {
 							strong->closeBox();
 						}
-						if (!tracks.empty()) {
-							controller->showToast(
+						if (!tracks.empty() && !open) {
+							ShowDone(
+								controller,
 								tr::lng_pluma_music_added_to_playlist(
-									tr::now));
+									tr::now),
+								PlaylistPage{ playlist });
 						}
 						if (open) {
 							Open(controller, PlaylistPage{ playlist });
@@ -309,6 +384,56 @@ void ShowEditPlaylist(
 				});
 			});
 	}));
+}
+
+void ChoosePlaylistCover(
+		not_null<Window::SessionController*> controller,
+		const Playlist &playlist) {
+	const auto weak = base::make_weak(controller);
+	const auto chosen = [=](FileDialog::OpenResult &&result) {
+		if (result.paths.isEmpty() && result.remoteContent.isEmpty()) {
+			return;
+		}
+		const auto path = result.paths.isEmpty()
+			? QString()
+			: result.paths.front();
+		crl::async([=, content = result.remoteContent] {
+			auto picture = PrepareCover(path, content);
+			crl::on_main(weak, [=, picture = std::move(picture)] {
+				const auto controller = weak.get();
+				if (picture.isEmpty()) {
+					controller->showToast(tr::lng_bad_photo(tr::now));
+					return;
+				}
+				controller->session().plumaMusic().setPlaylistCover(
+					playlist,
+					picture,
+					crl::guard(controller, [=](Playlist) {
+						controller->showToast(
+							tr::lng_pluma_music_cover_changed(tr::now));
+					}),
+					ToastError(controller));
+			});
+		});
+	};
+	FileDialog::GetOpenPath(
+		controller->content().get(),
+		tr::lng_pluma_music_choose_cover(tr::now),
+		FileDialog::ImagesFilter(),
+		chosen);
+}
+
+void DropPlaylistCover(
+		not_null<Window::SessionController*> controller,
+		const Playlist &playlist) {
+	controller->session().plumaMusic().setPlaylistCover(
+		playlist,
+		QByteArray(),
+		crl::guard(controller, [=](Playlist) {
+			controller->showToast(
+				tr::lng_pluma_music_cover_changed(tr::now));
+		}),
+		ToastError(controller));
 }
 
 void ShowDeletePlaylist(
@@ -401,10 +526,12 @@ void ShowAddToPlaylist(
 							music->editPlaylist(
 								playlist,
 								{ .add = tracks },
-								crl::guard(controller, [=](Playlist) {
-									controller->showToast(
+								crl::guard(controller, [=](Playlist now) {
+									ShowDone(
+										controller,
 										tr::lng_pluma_music_added_to_playlist(
-											tr::now));
+											tr::now),
+										PlaylistPage{ now });
 								}),
 								ToastError(controller));
 						});

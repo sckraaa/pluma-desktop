@@ -18,6 +18,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "main/session/session_show.h"
 #include "media/audio/media_audio.h"
 #include "media/player/media_player_instance.h"
+#include "media/streaming/media_streaming_instance.h"
+#include "media/streaming/media_streaming_player.h"
 #include "pluma_music/pluma_music_actions.h"
 #include "pluma_music/pluma_music_downloads.h"
 #include "pluma_music/pluma_music_ink.h"
@@ -46,10 +48,29 @@ constexpr auto kSong = AudioMsgId::Type::Song;
 constexpr auto kPreparingRetry = crl::time(1500);
 constexpr auto kPreparingLimit = 3 * 60 * crl::time(1000);
 constexpr auto kSeekStep = crl::time(5000);
+constexpr auto kSeekMarkDuration = crl::time(600);
+// Of a name that moves: how long it stands before each round, and pixels in a
+// second.
+constexpr auto kMovingPause = crl::time(2500);
+constexpr auto kMovingSpeed = 30;
 // The server looks for the clip of a track once it is played, in a while.
 constexpr auto kAskDelay = crl::time(6000);
 constexpr auto kBackdropSide = 40;
 constexpr auto kBackdropBlur = 9;
+
+
+// The decoder of the clip rounds the frames in its own thread by the masks it
+// was last asked with, so they stay for as long as the app runs.
+[[nodiscard]] const std::array<QImage, 4> &ClipCorners(bool small) {
+	if (small) {
+		static const auto Small = Images::CornersMask(
+			st::plumaMusicRowCoverRadius);
+		return Small;
+	}
+	static const auto Large = Images::CornersMask(
+		st::plumaMusicFullCoverRadius);
+	return Large;
+}
 
 } // namespace
 
@@ -134,7 +155,13 @@ PlayerLayer::PlayerLayer(
 	st::plumaMusicInkQueue)
 , _wanted(pane)
 , _clipRetry([=] { if (const auto again = _clipAgain) again(); })
-, _askTimer([=] { askAbout(_askedAbout); }) {
+, _askTimer([=] { askAbout(_askedAbout); })
+, _moving([=](crl::time now) {
+	if (now - _movingSince >= kMovingPause) {
+		updateFor(_titleRect);
+	}
+	return !anim::Disabled();
+}) {
 	setAttribute(Qt::WA_OpaquePaintEvent);
 	setupButtons();
 
@@ -151,6 +178,9 @@ PlayerLayer::PlayerLayer(
 		return (state.id.type() == kSong);
 	}) | rpl::on_next([=] {
 		refreshPosition();
+	}, lifetime());
+	_player->clipFrames() | rpl::on_next([=] {
+		updateFor(pictureRect());
 	}, lifetime());
 	_music->downloads().changes() | rpl::on_next([=] {
 		refreshDownload();
@@ -289,6 +319,8 @@ void PlayerLayer::refresh() {
 	const auto another = !_track || (_track->id != now->id);
 	_track = *now;
 	if (another) {
+		_movingSince = crl::now();
+		_moving.stop();
 		if (_clipFor != now->id) {
 			cancelClip();
 		}
@@ -324,6 +356,7 @@ void PlayerLayer::refresh() {
 	_heart->setAccessibleName(saved
 		? tr::lng_pluma_music_remove_from_library(tr::now)
 		: tr::lng_pluma_music_add_to_library(tr::now));
+	_clipButton->setOn(_player->watching());
 	if (_clipButton->isHidden() == now->hasClip) {
 		_clipButton->setVisible(now->hasClip);
 		updateLayout();
@@ -380,6 +413,9 @@ void PlayerLayer::askAbout(TrackId id) {
 void PlayerLayer::openClip() {
 	if (!_track) {
 		return;
+	} else if (_player->watching()) {
+		_player->stopWatching();
+		return;
 	} else if (_clipFor) {
 		cancelClip();
 		update();
@@ -388,21 +424,33 @@ void PlayerLayer::openClip() {
 	_clipFor = _track->id;
 	_clipButton->setProgress(-1.);
 	update();
-	requestClip(_clipFor, crl::now() + kPreparingLimit);
+	requestClip(_clipFor, crl::now() + kPreparingLimit, false);
 }
 
-void PlayerLayer::requestClip(TrackId id, crl::time till) {
+void PlayerLayer::openClipViewer() {
+	if (_track && !_clipFor) {
+		_clipFor = _track->id;
+		_clipButton->setProgress(-1.);
+		requestClip(_clipFor, crl::now() + kPreparingLimit, true);
+	}
+}
+
+void PlayerLayer::requestClip(TrackId id, crl::time till, bool viewer) {
 	_clipRequestId = _music->requestTrackClip(id, [=](
 			not_null<DocumentData*> document) {
 		_clipRequestId = 0;
 		cancelClip();
 		update();
-		// The app's viewer of videos; it stops the music itself.
-		_controller->openDocument(document, true, {});
+		if (viewer) {
+			// The app's viewer of videos; it stops the music itself.
+			_controller->openDocument(document, true, {});
+		} else {
+			_player->watch(document);
+		}
 	}, [=](Error error) {
 		_clipRequestId = 0;
 		if (error == Error::Preparing && crl::now() < till) {
-			_clipAgain = [=] { requestClip(id, till); };
+			_clipAgain = [=] { requestClip(id, till, viewer); };
 			_clipRetry.callOnce(kPreparingRetry);
 			return;
 		}
@@ -410,6 +458,8 @@ void PlayerLayer::requestClip(TrackId id, crl::time till) {
 		update();
 		_controller->showToast((error == Error::Unavailable)
 			? tr::lng_pluma_music_unavailable(tr::now)
+			: (error == Error::Gone)
+			? tr::lng_pluma_music_no_clip(tr::now)
 			: tr::lng_pluma_music_clip_unavailable(tr::now));
 	});
 }
@@ -438,15 +488,18 @@ void PlayerLayer::showMenu() {
 			}
 		}, &st::menuIconShowInChat);
 	}
+	if (_track->hasClip) {
+		add(tr::lng_pluma_music_clip(tr::now), [=] {
+			openClipViewer();
+		}, &st::plumaMusicMenuClip);
+	}
 	AddTrackActions(_controller, *_track, add);
 	_menu->popup(_more->mapToGlobal(QPoint(0, _more->height())));
 }
 
 QString PlayerLayer::statusText() const {
 	const auto status = _player->state().status;
-	return (status == Player::Status::Preparing)
-		? tr::lng_pluma_music_preparing(tr::now)
-		: (status == Player::Status::Failed)
+	return (status == Player::Status::Failed)
 		? PlayErrorText(_player->state().error)
 		: _clipFor
 		? tr::lng_pluma_music_clip_preparing(tr::now)
@@ -472,6 +525,7 @@ void PlayerLayer::updateLayout() {
 	// is under it stands a bit narrower.
 	const auto large = wide();
 	const auto inset = large ? side : 0;
+	_pictureArea = QRect(side, top, area - 2 * side, height() - top);
 	auto column = std::clamp(
 		area - 2 * side,
 		st::plumaMusicFullMin,
@@ -681,14 +735,22 @@ void PlayerLayer::paintEvent(QPaintEvent *e) {
 		return;
 	}
 	const auto small = (_coverRect.width() <= st::plumaMusicFullSmallCover);
-	if (!small) {
-		_coverShadow.paint(p, _coverRect, st::plumaMusicFullCoverRadius);
+	if (!paintClip(p)) {
+		if (!small) {
+			_coverShadow.paint(
+				p,
+				_coverRect,
+				st::plumaMusicFullCoverRadius);
+		}
+		_covers.paint(
+			p,
+			MakeCover(*_track),
+			_coverRect,
+			(small
+				? st::plumaMusicRowCoverRadius
+				: st::plumaMusicFullCoverRadius));
 	}
-	_covers.paint(
-		p,
-		MakeCover(*_track),
-		_coverRect,
-		small ? st::plumaMusicRowCoverRadius : st::plumaMusicFullCoverRadius);
+	paintSeekMark(p);
 
 	const auto &title = small
 		? st::plumaMusicFullSmallTitleFont
@@ -700,17 +762,11 @@ void PlayerLayer::paintEvent(QPaintEvent *e) {
 	auto top = _titleRect.y() + (_titleRect.height() - texts) / 2;
 	p.setFont(title);
 	p.setPen(InkColor());
-	p.drawText(
-		_titleRect.x(),
-		top + title->ascent,
-		title->elided(_track->title, _titleRect.width()));
+	paintMoving(p, _track->title, title, top);
 	top += title->height;
 	p.setFont(performer);
 	p.setPen(InkColor(0.7));
-	p.drawText(
-		_titleRect.x(),
-		top + performer->ascent,
-		performer->elided(_track->performer, _titleRect.width()));
+	paintMoving(p, _track->performer, performer, top);
 
 	const auto duration = _player->duration();
 	const auto position = _line->dragging()
@@ -757,6 +813,145 @@ void PlayerLayer::paintEvent(QPaintEvent *e) {
 	}
 }
 
+void PlayerLayer::updateFor(QRect rect) {
+	update(rect.marginsAdded({ 1, 1, 1, 1 }));
+}
+
+QRect PlayerLayer::pictureRect() const {
+	const auto clip = _player->clip();
+	const auto video = (clip && clip->player().ready())
+		? clip->info().video.size
+		: QSize();
+	if (video.isEmpty()) {
+		return _coverRect;
+	}
+	// A wide picture goes over the sides of the place of the cover.
+	const auto small = (_coverRect.width() <= st::plumaMusicFullSmallCover);
+	const auto left = small ? _coverRect.x() : _pictureArea.x();
+	const auto width = small ? _coverRect.width() : _pictureArea.width();
+	const auto size = video.scaled(
+		width,
+		_coverRect.height(),
+		Qt::KeepAspectRatio);
+	return QRect(
+		left + (width - size.width()) / 2,
+		_coverRect.y() + (_coverRect.height() - size.height()) / 2,
+		size.width(),
+		size.height());
+}
+
+bool PlayerLayer::paintClip(QPainter &p) {
+	const auto clip = _player->clip();
+	if (!clip
+		|| !clip->player().ready()
+		|| clip->info().video.size.isEmpty()) {
+		return false;
+	}
+	const auto rect = pictureRect();
+	const auto size = rect.size() * style::DevicePixelRatio();
+	const auto small = (_coverRect.width() <= st::plumaMusicFullSmallCover);
+	const auto frame = clip->frame({
+		.resize = size,
+		.outer = size,
+		.rounding = Images::CornersMaskRef(ClipCorners(small)),
+	});
+	if (frame.isNull()) {
+		return false;
+	}
+	p.drawImage(rect, frame);
+	return true;
+}
+
+void PlayerLayer::paintSeekMark(QPainter &p) {
+	const auto shown = _seekMark.value(0.);
+	if (shown <= 0. || !_seekMark.animating()) {
+		return;
+	}
+	const auto picture = pictureRect();
+	const auto size = st::plumaMusicFullSeekMark;
+	const auto half = picture.width() / 2;
+	const auto rect = QRect(
+		(picture.x()
+			+ (_seekMarkForward ? half : 0)
+			+ (half - size) / 2),
+		picture.y() + (picture.height() - size) / 2,
+		size,
+		size);
+	auto hq = PainterHighQualityEnabler(p);
+	p.setPen(Qt::NoPen);
+	p.setBrush(QColor(0, 0, 0, int(130 * shown)));
+	p.drawEllipse(rect);
+	p.setPen(QColor(255, 255, 255, int(255 * shown)));
+	p.setFont(st::plumaMusicFullSeekMarkFont);
+	const auto seconds = QString::number(kSeekStep / 1000);
+	p.drawText(
+		rect,
+		Qt::AlignCenter,
+		(_seekMarkForward ? u"+"_q : QString(QChar(0x2212))) + seconds);
+}
+
+void PlayerLayer::paintMoving(
+		QPainter &p,
+		const QString &text,
+		const style::font &font,
+		int top) {
+	const auto available = _titleRect.width();
+	const auto width = font->width(text);
+	const auto left = _titleRect.x();
+	if (width <= available || anim::Disabled()) {
+		p.drawText(
+			left,
+			top + font->ascent,
+			font->elided(text, available));
+		return;
+	}
+	if (!_moving.animating()) {
+		_moving.start();
+	}
+	// It stands, goes until its copy is where it was, and stands again.
+	const auto round = width + st::plumaMusicFullMarqueeSkip;
+	const auto duration = crl::time(round) * 1000
+		/ style::ConvertScale(kMovingSpeed);
+	const auto now = (crl::now() - _movingSince) % (kMovingPause + duration);
+	const auto shift = (now <= kMovingPause)
+		? 0.
+		: ((now - kMovingPause) * round / float64(duration));
+	p.save();
+	p.setClipRect(
+		QRect(left, top, available, font->height),
+		Qt::IntersectClip);
+	for (const auto x : { left - shift, left - shift + round }) {
+		p.drawText(QPointF(x, top + font->ascent), text);
+	}
+	p.restore();
+}
+
+void PlayerLayer::seekBy(crl::time by) {
+	_player->seek(std::clamp(
+		_player->position() + by,
+		crl::time(0),
+		_player->duration()));
+	_seekMarkForward = (by > 0);
+	_seekMark.stop();
+	_seekMark.start(
+		[=] { updateFor(pictureRect()); },
+		1.,
+		0.,
+		kSeekMarkDuration,
+		anim::easeInCubic);
+}
+
+void PlayerLayer::mouseDoubleClickEvent(QMouseEvent *e) {
+	const auto picture = pictureRect();
+	if (e->button() == Qt::LeftButton && picture.contains(e->pos())) {
+		seekBy((e->pos().x() < picture.center().x())
+			? -kSeekStep
+			: kSeekStep);
+	} else {
+		LayerWidget::mouseDoubleClickEvent(e);
+	}
+}
+
 void PlayerLayer::keyPressEvent(QKeyEvent *e) {
 	const auto key = e->key();
 	if (key == Qt::Key_Escape) {
@@ -764,11 +959,7 @@ void PlayerLayer::keyPressEvent(QKeyEvent *e) {
 	} else if (key == Qt::Key_Space) {
 		_player->playPause();
 	} else if (key == Qt::Key_Left || key == Qt::Key_Right) {
-		const auto by = (key == Qt::Key_Left) ? -kSeekStep : kSeekStep;
-		_player->seek(std::clamp(
-			_player->position() + by,
-			crl::time(0),
-			_player->duration()));
+		seekBy((key == Qt::Key_Left) ? -kSeekStep : kSeekStep);
 	} else {
 		e->ignore();
 		return;

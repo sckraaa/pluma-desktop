@@ -58,6 +58,7 @@ protected:
 	void resizeEvent(QResizeEvent *e) override;
 	void paintEvent(QPaintEvent *e) override;
 	void keyPressEvent(QKeyEvent *e) override;
+	void mouseDoubleClickEvent(QMouseEvent *e) override;
 	void doSetInnerFocus() override;
 
 private:
@@ -68,8 +69,20 @@ private:
 	void togglePane(PlayerPane pane);
 	void applyPane();
 	void openClip();
-	void requestClip(TrackId id, crl::time till);
+	void watchClip(not_null<DocumentData*> document);
+	void openClipViewer();
+	void updateFor(QRect rect);
+	[[nodiscard]] QRect pictureRect() const;
+	bool paintClip(QPainter &p);
+	void paintSeekMark(QPainter &p);
+	void paintMoving(
+		QPainter &p,
+		const QString &text,
+		const style::font &font,
+		int top);
+	void requestClip(TrackId id, crl::time till, bool viewer);
 	void cancelClip();
+	void seekBy(crl::time by);
 	void askAbout(TrackId id);
 	void showMenu();
 	void updateLayout();
@@ -104,8 +117,14 @@ private:
 	bool _unsized = true; // The pane is chosen by the first width.
 	PlayerPane _pane = PlayerPane::None;
 	QRect _coverRect;
+	QRect _pictureArea; // What a wide picture may take around the cover.
 	QRect _titleRect;
 	QRect _volumeRow;
+	// A name longer than its place moves through it.
+	Ui::Animations::Basic _moving;
+	crl::time _movingSince = 0;
+	Ui::Animations::Simple _seekMark;
+	bool _seekMarkForward = false;
 	QImage _backdrop;
 	qint64 _backdropKey = 0;
 	bool _backdropNight = false;

@@ -24,7 +24,7 @@
 plumaMusicTrack#c19f9336 flags:# explicit:flags.0?true has_clip:flags.1?true has_lyrics:flags.2?true unavailable:flags.6?true id:long title:string performer:string duration:int album_id:flags.3?long album:flags.3?string artist_id:flags.4?long cover:flags.5?Photo = PlumaMusicTrack;
 plumaMusicAlbum#6d885834 flags:# id:long title:string performer:string artist_id:flags.0?long year:flags.1?int cover:flags.2?Photo tracks_count:int duration:int = PlumaMusicAlbum;
 plumaMusicArtist#d468d5e6 flags:# id:long name:string photo:flags.0?Photo = PlumaMusicArtist;
-plumaMusicPlaylist#f1db9fcd flags:# creator:flags.0?true id:long access_hash:long owner_id:long title:string about:flags.1?string cover:flags.2?Photo tracks_count:int duration:int date:int = PlumaMusicPlaylist;
+plumaMusicPlaylist#f1db9fcd flags:# creator:flags.0?true own_cover:flags.3?true id:long access_hash:long owner_id:long title:string about:flags.1?string cover:flags.2?Photo tracks_count:int duration:int date:int = PlumaMusicPlaylist;
 inputPlumaMusicPlaylist#88b8c5df id:long access_hash:long = InputPlumaMusicPlaylist;
 
 inputPlumaMusicTrack#7443deaa id:long = InputPlumaMusicItem;
@@ -109,3 +109,41 @@ plumaMusic.getTrackClip#3410ede3 id:long = Document;
 plumaMusic.reportPlayback#1a4a75fa id:long position:int state:PlumaMusicPlaybackState = Bool;
 plumaMusic.getListening#4d99a125 id:Vector<InputUser> = Vector<PlumaUserListening>;
 
+// capability: music 2
+
+---types---
+
+plumaMusic.player#6c209120 flags:# index:int position:int date:int queue:Vector<PlumaMusicTrack> = plumaMusic.Player;
+
+---functions---
+
+plumaMusic.getHints#c9bd6ff3 q:string = plumaMusic.Items;
+plumaMusic.getPlayer#bef151a8 = plumaMusic.Player;
+plumaMusic.savePlayer#9df3f002 queue:Vector<long> index:int position:int = Bool;
+plumaMusic.setPlaylistCover#cb0ae2fc flags:# playlist:InputPlumaMusicPlaylist file:flags.0?InputFile = PlumaMusicPlaylist;
+
+// capability: music 3
+
+---types---
+
+plumaMusicTransfer#01ca62e2 flags:# done:flags.0?true favorites:flags.1?true id:long title:string listed:int total:int moved:int missing:int playlist:flags.2?PlumaMusicPlaylist = PlumaMusicTransfer;
+
+---functions---
+
+plumaMusic.startTransfer#a4d125d9 flags:# link:flags.0?string file:flags.1?InputFile = Vector<PlumaMusicTransfer>;
+plumaMusic.getTransfers#7f4a4f52 = Vector<PlumaMusicTransfer>;
+plumaMusic.getTransferMissing#6a75482f id:long = Vector<string>;
+plumaMusic.deleteTransfer#41b518bf id:long = Bool;
+
+// capability: music 4
+
+---types---
+
+plumaMusicSignIn#d0e36a2c flags:# reading:flags.0?true done:flags.1?true error:flags.2?string id:string service:string = PlumaMusicSignIn;
+
+---functions---
+
+plumaMusic.getSignInServices#21ebe488 = Vector<string>;
+plumaMusic.startSignIn#8ab540c5 service:string = PlumaMusicSignIn;
+plumaMusic.finishSignIn#dfe0c178 id:string ticket:string = PlumaMusicSignIn;
+plumaMusic.getSignIn#4b48c823 id:string = PlumaMusicSignIn;

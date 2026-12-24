@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "pluma_music/pluma_music_lyrics.h"
 
 #include "lang/lang_keys.h"
+#include "pluma_music/pluma_music_downloads.h"
 #include "pluma_music/pluma_music_ink.h"
 #include "ui/painter.h"
 #include "styles/style_pluma_music.h"
@@ -269,11 +270,23 @@ void LyricsPane::load() {
 	if (!_id) {
 		return;
 	}
-	_requestId = _music->requestLyrics(_id, [=](Lyrics lyrics) {
+	const auto id = _id;
+	const auto kept = _music->downloads().lyrics(id);
+	if (kept) {
+		showLines(*kept);
+	}
+	_requestId = _music->requestLyrics(id, [=](Lyrics lyrics) {
 		_requestId = 0;
-		showLines(lyrics);
+		// The words may have been mended since they were kept.
+		if (!kept || !(*kept == lyrics)) {
+			_music->downloads().keepLyrics(id, lyrics);
+			showLines(lyrics);
+		}
 	}, [=](Error error) {
 		_requestId = 0;
+		if (kept) {
+			return;
+		}
 		_failed = (error != Error::Gone);
 		_message = _failed
 			? (LoadErrorText(error)

@@ -121,8 +121,8 @@ private:
 	void updateStrips();
 	void updateSearch(const QString &query);
 	void searchNow();
-	void requestSuggestions();
-	void showSuggestions(const std::vector<QString> &list);
+	void requestHints();
+	void showHints(const Items &items);
 	void showRecent();
 	void chooseSuggestion(const QString &text);
 	void closeSearch();

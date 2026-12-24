@@ -6,6 +6,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "pluma_music/pluma_music_session.h"
 
+#include "api/api_common.h"
+#include "apiwrap.h"
+#include "base/random.h"
+#include "base/unixtime.h"
 #include "core/application.h"
 #include "core/core_settings.h"
 #include "data/data_document.h"
@@ -15,7 +19,11 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "pluma_music/pluma_music_downloads.h"
 #include "pluma_music/pluma_music_listening.h"
 #include "pluma_music/pluma_music_page.h"
+#include "pluma_music/pluma_music_place.h"
 #include "pluma_music/pluma_music_player.h"
+#include "pluma_music/pluma_music_transfers.h"
+#include "storage/file_upload.h"
+#include "storage/localimageloader.h"
 
 namespace PlumaMusic {
 namespace {
@@ -67,6 +75,15 @@ constexpr auto kPlaylistPage = 100;
 	return base::flat_set<int64>(result.begin(), result.end());
 }
 
+[[nodiscard]] std::vector<QString> ToList(const MTPVector<MTPstring> &list) {
+	auto result = std::vector<QString>();
+	result.reserve(list.v.size());
+	for (const auto &entry : list.v) {
+		result.push_back(qs(entry));
+	}
+	return result;
+}
+
 [[nodiscard]] std::string AvailableKey(not_null<Main::Session*> session) {
 	return "pluma-music-available-" + std::to_string(session->uniqueId());
 }
@@ -87,6 +104,8 @@ Music::Music(not_null<Main::Session*> session)
 , _sectionState(std::make_unique<SectionState>())
 , _downloads(std::make_unique<Downloads>(this))
 , _listening(std::make_unique<Listening>(this))
+, _place(std::make_unique<PlaceStore>(this))
+, _transfers(std::make_unique<Transfers>(this))
 , _player(std::make_unique<Player>(this)) {
 	trackAvailable();
 }
@@ -130,6 +149,14 @@ Downloads &Music::downloads() const {
 
 Listening &Music::listening() const {
 	return *_listening;
+}
+
+PlaceStore &Music::place() const {
+	return *_place;
+}
+
+Transfers &Music::transfers() const {
+	return *_transfers;
 }
 
 SectionState &Music::sectionState() const {
@@ -235,21 +262,20 @@ auto Music::requestItems(
 	});
 }
 
-auto Music::requestSuggestions(
+auto Music::requestHints(
 		const QString &text,
-		Done<std::vector<QString>> done) -> RequestId {
-	return _api.request(MTPplumaMusic_GetSuggestions(
+		Done<Items> done) -> RequestId {
+	return _api.request(MTPplumaMusic_GetHints(
 		MTP_string(text)
-	)).done([=](const MTPVector<MTPstring> &result) {
-		auto list = std::vector<QString>();
-		list.reserve(result.v.size());
-		for (const auto &suggestion : result.v) {
-			list.push_back(qs(suggestion));
-		}
-		done(std::move(list));
+	)).done([=](const MTPplumaMusic_Items &result) {
+		result.match([&](const MTPDplumaMusic_items &data) {
+			done(ParseItems(&_session->data(), data));
+		}, [&](const MTPDplumaMusic_itemsNotModified &) {
+			done(Items());
+		});
 	}).fail([=] {
 		// The search itself says what is wrong; it goes without them.
-		done({});
+		done(Items());
 	}).send();
 }
 
@@ -438,6 +464,184 @@ void Music::cancel(RequestId id) {
 	}
 }
 
+auto Music::requestPlace(Done<Place> done, Fail fail) -> RequestId {
+	return _api.request(MTPplumaMusic_GetPlayer(
+	)).done([=](const MTPplumaMusic_Player &result) {
+		done(ParsePlace(&_session->data(), result));
+	}).fail(FailHandler(std::move(fail))).send();
+}
+
+void Music::savePlace(
+		const std::vector<TrackId> &queue,
+		int index,
+		int position) {
+	// A failure is made good by the next change; the computer has the place.
+	_api.request(MTPplumaMusic_SavePlayer(
+		ToTL(queue),
+		MTP_int(index),
+		MTP_int(position)
+	)).send();
+}
+
+void Music::upload(
+		const QString &name,
+		const QString &mime,
+		const QByteArray &bytes,
+		Fn<void(const MTPInputFile &)> done,
+		Fail fail) {
+	auto &uploader = _session->uploader();
+	if (!std::exchange(_uploadsWatched, true)) {
+		// The uploader is not there yet when the section is made.
+		uploader.documentReady(
+		) | rpl::on_next([=](const Storage::UploadedMedia &data) {
+			if (const auto upload = _uploads.take(data.fullId)) {
+				upload->done(data.info.file);
+			}
+		}, _lifetime);
+		uploader.documentFailed(
+		) | rpl::on_next([=](FullMsgId id) {
+			if (const auto upload = _uploads.take(id)) {
+				upload->fail(Error::Failed);
+			}
+		}, _lifetime);
+	}
+	const auto id = base::RandomValue<DocumentId>();
+	const auto file = MakePreparedFile({
+		.id = id,
+		.type = SendMediaType::File,
+	});
+	file->filename = name;
+	file->filemime = mime;
+	file->content = bytes;
+	file->filesize = bytes.size();
+	file->setFileData(bytes);
+	file->document = MTP_document(
+		MTP_flags(0),
+		MTP_long(id),
+		MTP_long(0),
+		MTP_bytes(),
+		MTP_int(base::unixtime::now()),
+		MTP_string(mime),
+		MTP_long(bytes.size()),
+		MTP_vector<MTPPhotoSize>(),
+		MTPVector<MTPVideoSize>(),
+		MTP_int(_session->mainDcId()),
+		MTP_vector<MTPDocumentAttribute>(
+			1,
+			MTP_documentAttributeFilename(MTP_string(name))));
+	const auto itemId = FullMsgId(
+		_session->userPeerId(),
+		_session->data().nextLocalMessageId());
+	_uploads.emplace(itemId, Upload{ std::move(done), std::move(fail) });
+	uploader.upload(itemId, file);
+}
+
+auto Music::requestTransfers(
+		Done<std::vector<Transfer>> done,
+		Fail fail) -> RequestId {
+	return _api.request(MTPplumaMusic_GetTransfers(
+	)).done([=](const MTPVector<MTPPlumaMusicTransfer> &result) {
+		done(ParseTransfers(&_session->data(), result));
+	}).fail(FailHandler(std::move(fail))).send();
+}
+
+void Music::startTransfer(
+		const QString &link,
+		Done<std::vector<Transfer>> done,
+		Fail fail) {
+	using Flag = MTPplumaMusic_StartTransfer::Flag;
+	_api.request(MTPplumaMusic_StartTransfer(
+		MTP_flags(Flag::f_link),
+		MTP_string(link),
+		MTPInputFile()
+	)).done([=](const MTPVector<MTPPlumaMusicTransfer> &result) {
+		done(ParseTransfers(&_session->data(), result));
+	}).fail(FailHandler(std::move(fail))).send();
+}
+
+void Music::startTransfer(
+		const QString &name,
+		const QByteArray &file,
+		Done<std::vector<Transfer>> done,
+		Fail fail) {
+	upload(name, u"application/octet-stream"_q, file, [=](
+			const MTPInputFile &file) {
+		using Flag = MTPplumaMusic_StartTransfer::Flag;
+		_api.request(MTPplumaMusic_StartTransfer(
+			MTP_flags(Flag::f_file),
+			MTPstring(),
+			file
+		)).done([=](const MTPVector<MTPPlumaMusicTransfer> &result) {
+			done(ParseTransfers(&_session->data(), result));
+		}).fail(FailHandler(fail)).send();
+	}, fail);
+}
+
+auto Music::requestTransferMissing(
+		int64 id,
+		Done<std::vector<QString>> done,
+		Fail fail) -> RequestId {
+	return _api.request(MTPplumaMusic_GetTransferMissing(
+		MTP_long(id)
+	)).done([=](const MTPVector<MTPstring> &result) {
+		done(ToList(result));
+	}).fail(FailHandler(std::move(fail))).send();
+}
+
+void Music::deleteTransfer(int64 id, Done<> done, Fail fail) {
+	_api.request(MTPplumaMusic_DeleteTransfer(
+		MTP_long(id)
+	)).done([=] {
+		done();
+	}).fail(FailHandler(std::move(fail))).send();
+}
+
+auto Music::requestSignInServices(
+		Done<std::vector<QString>> done) -> RequestId {
+	return _api.request(MTPplumaMusic_GetSignInServices(
+	)).done([=](const MTPVector<MTPstring> &result) {
+		done(ToList(result));
+	}).fail([=] {
+		// The links and the files are there without them.
+		done({});
+	}).send();
+}
+
+auto Music::startSignIn(
+		const QString &service,
+		Done<SignIn> done,
+		Fail fail) -> RequestId {
+	return _api.request(MTPplumaMusic_StartSignIn(
+		MTP_string(service)
+	)).done([=](const MTPPlumaMusicSignIn &result) {
+		done(ParseSignIn(result));
+	}).fail(FailHandler(std::move(fail))).send();
+}
+
+auto Music::finishSignIn(
+		const QString &id,
+		const QString &ticket,
+		Done<SignIn> done,
+		Fail fail) -> RequestId {
+	return _api.request(MTPplumaMusic_FinishSignIn(
+		MTP_string(id),
+		MTP_string(ticket)
+	)).done([=](const MTPPlumaMusicSignIn &result) {
+		done(ParseSignIn(result));
+	}).fail(FailHandler(std::move(fail))).send();
+}
+
+auto Music::requestSignIn(
+		const QString &id,
+		Done<SignIn> done,
+		Fail fail) -> RequestId {
+	return _api.request(MTPplumaMusic_GetSignIn(
+		MTP_string(id)
+	)).done([=](const MTPPlumaMusicSignIn &result) {
+		done(ParseSignIn(result));
+	}).fail(FailHandler(std::move(fail))).send();
+}
+
 bool Music::saved(Kind kind, int64 id) const {
 	if (!_savedRequested) {
 		const auto that = const_cast<Music*>(this);
@@ -612,6 +816,30 @@ void Music::editPlaylist(
 		_libraryChanges.fire({});
 		done(playlist);
 	}).fail(FailHandler(std::move(fail))).send();
+}
+
+void Music::setPlaylistCover(
+		const Playlist &playlist,
+		const QByteArray &picture,
+		Done<Playlist> done,
+		Fail fail) {
+	using Flag = MTPplumaMusic_SetPlaylistCover::Flag;
+	const auto send = [=](std::optional<MTPInputFile> file) {
+		_api.request(MTPplumaMusic_SetPlaylistCover(
+			MTP_flags(file ? Flag::f_file : Flag(0)),
+			ToTL(playlist),
+			file.value_or(MTPInputFile())
+		)).done([=](const MTPPlumaMusicPlaylist &result) {
+			const auto playlist = ParsePlaylist(&_session->data(), result);
+			_libraryChanges.fire({});
+			done(playlist);
+		}).fail(FailHandler(fail)).send();
+	};
+	if (picture.isEmpty()) {
+		send(std::nullopt);
+	} else {
+		upload(u"cover.jpg"_q, u"image/jpeg"_q, picture, send, fail);
+	}
 }
 
 void Music::deletePlaylist(

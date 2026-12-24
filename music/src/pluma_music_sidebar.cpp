@@ -23,8 +23,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 namespace PlumaMusic {
 namespace {
 
-// Of the list of the liked tracks: no playlist has these colours.
-constexpr auto kFavoritesPalette = Palette{ 0x6FA4FF, 0x8B6BFF, 0xB9A8FF };
 constexpr auto kChosenOpacity = 0.18;
 
 void PaintRound(QPainter &p, QRect rect, int radius, const QColor &color) {
@@ -232,11 +230,8 @@ Sidebar::Sidebar(
 	});
 	addHeader();
 	addRow(LibraryListPage{ Filter::Tracks }, {
-		.cover = {
-			.palette = kFavoritesPalette,
-			.symbol = Cover::Symbol::Heart,
-		},
-		.title = tr::lng_pluma_music_favorite_tracks(tr::now),
+		.cover = LikedCover(),
+		.title = tr::lng_pluma_music_liked(tr::now),
 		.about = tr::lng_pluma_music_favorite_tracks_about(tr::now),
 	});
 	for (const auto &playlist : playlists) {
