@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #pragma once
 
 class PhotoData;
+class QJsonObject;
+class QJsonValue;
 
 namespace Data {
 class Session;
@@ -61,6 +63,7 @@ struct Playlist {
 	PhotoData *cover = nullptr;
 	int count = 0;
 	bool mine = false;
+	bool ownCover = false; // Chosen by the person, not drawn by the server.
 };
 
 struct HomeSection {
@@ -103,6 +106,51 @@ struct PlaylistFull {
 	std::vector<Track> tracks;
 };
 
+// Where the account stopped listening, on any of its devices.
+struct Place {
+	std::vector<Track> queue;
+	int index = 0;
+	int position = 0; // In seconds.
+	TimeId date = 0;
+
+	[[nodiscard]] const Track *track() const {
+		return (index >= 0 && index < int(queue.size()))
+			? &queue[index]
+			: nullptr;
+	}
+};
+
+// A list on its way from another service. The server moves it, so it goes on
+// without the app.
+struct Transfer {
+	int64 id = 0;
+	QString title;
+	int listed = 0; // What the service says the list has.
+	int total = 0; // What it gave.
+	int moved = 0;
+	int missing = 0;
+	bool done = false;
+	bool favorites = false;
+	std::optional<Playlist> playlist;
+};
+
+// A sign-in to another service: begun, then the server reads the library,
+// then its lists are transfers.
+struct SignIn {
+	enum class Failure {
+		None,
+		Empty,
+		Refused,
+		Limited,
+		Partial,
+		TooMuch,
+		Failed,
+	};
+	QString id;
+	bool done = false;
+	Failure failure = Failure::None;
+};
+
 enum class Filter {
 	All,
 	Tracks,
@@ -123,6 +171,10 @@ enum class Error {
 	Gone, // The source has lost it.
 	Unavailable, // The section does not work right now.
 	NoPlaylist, // Deleted, or not the person's to change.
+	NoSignIn, // It is over, or was never begun.
+	BadLink, // It opens no list.
+	BadFile, // It has no list.
+	TooManyTransfers,
 	Failed,
 };
 
@@ -138,6 +190,13 @@ enum class Error {
 [[nodiscard]] Playlist ParsePlaylist(
 	not_null<Data::Session*> owner,
 	const MTPPlumaMusicPlaylist &data);
+[[nodiscard]] Place ParsePlace(
+	not_null<Data::Session*> owner,
+	const MTPplumaMusic_Player &data);
+[[nodiscard]] std::vector<Transfer> ParseTransfers(
+	not_null<Data::Session*> owner,
+	const MTPVector<MTPPlumaMusicTransfer> &list);
+[[nodiscard]] SignIn ParseSignIn(const MTPPlumaMusicSignIn &data);
 [[nodiscard]] HomeSection ParseHomeSection(
 	not_null<Data::Session*> owner,
 	const MTPPlumaMusicSection &data);
@@ -154,6 +213,15 @@ enum class Error {
 [[nodiscard]] QString PlayErrorText(Error error);
 [[nodiscard]] QString LoadErrorText(Error error);
 [[nodiscard]] QString ActionErrorText(Error error);
+[[nodiscard]] QString TransferErrorText(Error error);
+[[nodiscard]] QString SignInFailureText(SignIn::Failure failure);
+
+// A track without its picture, as the files of the section have it.
+[[nodiscard]] QJsonObject ToJson(const Track &track);
+[[nodiscard]] Track TrackFromJson(const QJsonObject &data);
+// Numbers of JSON do not hold all of an id.
+[[nodiscard]] QString IdToJson(int64 id);
+[[nodiscard]] int64 IdFromJson(const QJsonValue &value);
 
 // "1:12", a moment of a track.
 [[nodiscard]] QString MomentText(int seconds);

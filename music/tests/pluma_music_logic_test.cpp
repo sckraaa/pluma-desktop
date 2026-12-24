@@ -43,6 +43,23 @@ using Keys = std::vector<Key>;
 
 const auto Any = [](Key) { return true; };
 
+void TestPlace() {
+	const auto same = [](QueuePart part, int from, int till) {
+		return part.from == from && part.till == till;
+	};
+	CHECK(same(KeptPart(10, 9, 200, 50), 0, 10));
+	CHECK(same(KeptPart(1000, 0, 200, 50), 0, 200));
+	CHECK(same(KeptPart(1000, 400, 200, 50), 350, 550));
+	// Near the end more of what was before stays.
+	CHECK(same(KeptPart(1000, 999, 200, 50), 800, 1000));
+
+	CHECK(TakeOver(61'000, 200'000) == 61'000);
+	CHECK(TakeOver(198'500, 200'000) == 0);
+	CHECK(TakeOver(250'000, 200'000) == 0);
+	CHECK(TakeOver(-5, 200'000) == 0);
+	CHECK(TakeOver(61'000, 0) == 61'000);
+}
+
 void TestOrder() {
 	auto order = Make({ 1, 2, 3, 4 }, 2);
 	CHECK(order.step(1, Any) == Key(3));
@@ -242,6 +259,7 @@ void TestLayout() {
 } // namespace
 
 int main() {
+	TestPlace();
 	TestOrder();
 	TestShuffle();
 	TestInsert();

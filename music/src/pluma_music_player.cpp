@@ -21,9 +21,12 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "main/main_session.h"
 #include "media/audio/media_audio.h"
 #include "media/streaming/media_streaming_common.h"
+#include "media/streaming/media_streaming_instance.h"
+#include "media/streaming/media_streaming_player.h"
 #include "media/media_common.h"
 #include "pluma_music/pluma_music_downloads.h"
 #include "pluma_music/pluma_music_media.h"
+#include "pluma_music/pluma_music_place.h"
 #include "window/window_controller.h"
 
 namespace PlumaMusic {
@@ -92,7 +95,17 @@ Player::Player(not_null<Music*> music)
 
 	instance->closePlayerRequests(
 	) | rpl::on_next([=] {
+		// The person closed it: the place waits for the next start.
+		_restingHidden = true;
 		release();
+	}, _lifetime);
+
+	_music->place().changes(
+	) | rpl::on_next([=] {
+		_restingChanges.fire({});
+	}, _lifetime);
+	_state.changes() | rpl::on_next([=] {
+		_restingChanges.fire({});
 	}, _lifetime);
 
 	auto &settings = Core::App().settings();
@@ -215,6 +228,7 @@ void Player::play(std::vector<Track> tracks, int index, PlayOptions options) {
 	load(key, {
 		.position = options.position,
 		.step = options.anyTrack ? 1 : 0,
+		.paused = options.paused,
 	});
 	if (options.query && !options.nextOffset.isEmpty()) {
 		loadRest(std::move(options), _queue);
@@ -441,6 +455,146 @@ crl::time Player::listenedPosition() const {
 	return _before ? _before->position : _position;
 }
 
+bool Player::free() const {
+	const auto other = Media::Player::instance()->getState(kSong);
+	return !_order.current()
+		&& (!other.id || Media::Player::IsStoppedOrStopping(other.state));
+}
+
+const Place *Player::resting() const {
+	const auto &place = _music->place().current();
+	return (free() && !_restingHidden && place && place->track())
+		? &*place
+		: nullptr;
+}
+
+rpl::producer<> Player::restingChanges() const {
+	return _restingChanges.events();
+}
+
+void Player::hideResting() {
+	_restingHidden = true;
+	_restingChanges.fire({});
+}
+
+void Player::askPlace() {
+	_music->place().ask(crl::guard(this, [=] { return free(); }));
+}
+
+void Player::resume(int offset, bool paused) {
+	const auto place = resting();
+	if (!place) {
+		return;
+	}
+	const auto queue = place->queue;
+	const auto index = place->index + offset;
+	if (index < 0 || index >= int(queue.size())) {
+		return;
+	}
+	play(queue, index, {
+		.position = (offset
+			? std::optional<crl::time>()
+			: TakeOver(
+				place->position * crl::time(1000),
+				queue[index].duration * crl::time(1000))),
+		.anyTrack = (offset != 0),
+		.paused = paused,
+	});
+}
+
+void Player::keepPlace(bool stopped) {
+	const auto now = current();
+	if (_before || !now) {
+		return;
+	}
+	auto tracks = std::vector<Track>();
+	auto index = 0;
+	for (const auto key : _order.playing()) {
+		const auto i = _entries.find(key);
+		if (i != end(_entries)) {
+			if (key == _order.current()) {
+				index = int(tracks.size());
+			}
+			tracks.push_back(i->second.track);
+		}
+	}
+	_music->place().keep(tracks, index, int(_position / 1000), stopped);
+}
+
+bool Player::watching() const {
+	return clip() != nullptr;
+}
+
+Media::Streaming::Instance *Player::clip() const {
+	const auto instance = Media::Player::instance();
+	return (state().id && Playing(instance->getState(kSong).id) == this)
+		? instance->plumaClip()
+		: nullptr;
+}
+
+rpl::producer<> Player::clipFrames() const {
+	return _clipFrames.events();
+}
+
+void Player::watch(not_null<DocumentData*> clip) {
+	const auto key = _order.current();
+	const auto status = state().status;
+	if (!key
+		|| _playing.empty()
+		|| _playing.back().key != *key
+		|| (status != Status::Playing && status != Status::Paused)) {
+		return;
+	}
+	const auto &playing = _playing.back();
+	const auto instance = Media::Player::instance();
+	const auto position = TakeOver(_position, clip->duration());
+	_starting = true;
+	const auto started = instance->plumaPlayClip(
+		AudioMsgId(playing.document, playing.id),
+		clip,
+		position);
+	if (started && status == Status::Paused) {
+		instance->pause(kSong);
+	}
+	_starting = false;
+	if (!started) {
+		if (const auto window = Core::App().activeWindow()) {
+			window->showToast(
+				tr::lng_pluma_music_clip_unavailable(tr::now));
+		}
+		return;
+	}
+	_position = position;
+	_clipLifetime.destroy();
+	instance->plumaClip()->player().updates(
+	) | rpl::on_next_error([=](Media::Streaming::Update &&update) {
+		if (v::is<Media::Streaming::UpdateVideo>(update.data)
+			|| v::is<Media::Streaming::Information>(update.data)) {
+			// The sound goes on when nobody shows the picture.
+			if (const auto now = this->clip()) {
+				now->markFrameShown();
+			}
+			_clipFrames.fire({});
+		}
+	}, [](Media::Streaming::Error &&) {
+		// The app's player tells of it (streamFailed).
+	}, _clipLifetime);
+	QueueChangesStream().fire({});
+}
+
+void Player::stopWatching() {
+	const auto key = _order.current();
+	const auto now = current();
+	if (!key || !now || !watching()) {
+		return;
+	}
+	const auto paused = (state().status == Status::Paused);
+	load(*key, {
+		.position = TakeOver(_position, now->duration * crl::time(1000)),
+		.paused = paused,
+	});
+}
+
 void Player::seek(crl::time position) {
 	const auto status = state().status;
 	if (status == Status::Preparing) {
@@ -451,9 +605,16 @@ void Player::seek(crl::time position) {
 	const auto length = duration();
 	if (length > 0) {
 		_position = position;
-		Media::Player::instance()->finishSeeking(
-			kSong,
-			position / float64(length));
+		const auto instance = Media::Player::instance();
+		const auto progress = position / float64(length);
+		if (status == Status::Paused) {
+			// Another moment of a paused track is not a wish to hear it.
+			instance->updateSeeking(kSong, progress);
+			instance->cancelSeeking(kSong);
+			_keepable = true;
+		} else {
+			instance->finishSeeking(kSong, progress);
+		}
 	}
 }
 
@@ -734,6 +895,7 @@ const Player::File *Player::knownFile(TrackId id) const {
 }
 
 void Player::load(Key key, Load args) {
+	_clipLifetime.destroy();
 	_music->cancel(base::take(_fileRequestId));
 	_fileRetryTimer.cancel();
 	_order.setCurrent(key);
@@ -865,6 +1027,7 @@ void Player::start(
 		.started = crl::now(),
 	});
 
+	_restingHidden = false;
 	_state = State{ .id = id, .status = Status::Playing };
 	_starting = true;
 	const auto instance = Media::Player::instance();
@@ -993,6 +1156,8 @@ void Player::playPause() {
 	case Status::Idle: {
 		if (key) {
 			load(*key, {});
+		} else {
+			resume();
 		}
 	} break;
 	}
@@ -1055,6 +1220,7 @@ void Player::streamFailed(FullMsgId itemId) {
 	}
 	const auto key = playing->key;
 	const auto position = _position;
+	const auto clip = watching();
 	const auto file = _files.find(playing->entry.track.id);
 	const auto fresh = (file != end(_files))
 		&& (file->second.received > playing->started);
@@ -1064,6 +1230,17 @@ void Player::streamFailed(FullMsgId itemId) {
 	// Not from inside of the player, which is about to drop the stream.
 	crl::on_main(this, [=] {
 		if (_order.current() != key) {
+			return;
+		} else if (clip) {
+			// Its sound goes on from the same second.
+			if (const auto window = Core::App().activeWindow()) {
+				window->showToast(
+					tr::lng_pluma_music_clip_unavailable(tr::now));
+			}
+			const auto now = current();
+			load(key, { .position = TakeOver(
+				position,
+				now ? (now->duration * crl::time(1000)) : 0) });
 			return;
 		} else if (again) {
 			_lastLoad = { .position = position, .fresh = true };
@@ -1121,9 +1298,15 @@ void Player::handleUpdate(const Media::Player::TrackState &update) {
 		? Status::Paused
 		: Status::Playing;
 	const auto now = State{ .id = playing->entry.track.id, .status = status };
+	const auto stopped = (status == Status::Paused)
+		&& (_state.current().status == Status::Playing);
 	if (_state.current() != now) {
 		_state = now;
 		fetchNext();
+	}
+	if (status == Status::Playing || stopped) {
+		keepPlace(stopped);
+		_keepable = (status == Status::Playing);
 	}
 	report();
 }
@@ -1131,6 +1314,15 @@ void Player::handleUpdate(const Media::Player::TrackState &update) {
 void Player::handleStopped() {
 	const auto status = state().status;
 	if (status == Status::Playing || status == Status::Paused) {
+		if (base::take(_keepable)) {
+			// Heard to its end, or cut short by the end of the session: the
+			// place is where it was left then.
+			const auto now = current();
+			_position = TakeOver(
+				_position,
+				now ? (now->duration * crl::time(1000)) : 0);
+			keepPlace(true);
+		}
 		_position = 0;
 		_state = State();
 		report();
@@ -1147,6 +1339,11 @@ void Player::setFailed(Error error) {
 }
 
 void Player::release() {
+	if (base::take(_keepable)) {
+		// The last second stays.
+		keepPlace(true);
+	}
+	_clipLifetime.destroy();
 	++_queue;
 	_music->cancel(base::take(_fileRequestId));
 	_fileRetryTimer.cancel();

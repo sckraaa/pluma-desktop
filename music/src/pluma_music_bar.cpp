@@ -85,6 +85,7 @@ Bar::Bar(
 	rpl::merge(
 		_player->stateValue() | rpl::to_empty,
 		Player::QueueChanges(),
+		_player->restingChanges(),
 		_music->savedChanges()
 	) | rpl::on_next([=] {
 		// Not from inside of the player.
@@ -101,19 +102,19 @@ Bar::Bar(
 
 Bar::~Bar() = default;
 
+bool Bar::needed() const {
+	return _needed.current();
+}
+
 rpl::producer<bool> Bar::neededValue() const {
 	return _needed.value();
 }
 
 void Bar::setupButtons() {
 	_previous->setAccessibleName(tr::lng_shortcuts_media_previous(tr::now));
-	_previous->setClickedCallback([=] {
-		Media::Player::instance()->previous(kSong);
-	});
+	_previous->setClickedCallback([=] { step(-1); });
 	_next->setAccessibleName(tr::lng_shortcuts_media_next(tr::now));
-	_next->setClickedCallback([=] {
-		Media::Player::instance()->next(kSong);
-	});
+	_next->setClickedCallback([=] { step(1); });
 	_play->setClickedCallback([=] { _player->playPause(); });
 	_heart->setClickedCallback([=] {
 		if (_track) {
@@ -143,9 +144,25 @@ void Bar::setupButtons() {
 	}, _line->lifetime());
 }
 
+void Bar::step(int by) {
+	if (_resting) {
+		_player->resume(by);
+	} else if (by < 0) {
+		Media::Player::instance()->previous(kSong);
+	} else {
+		Media::Player::instance()->next(kSong);
+	}
+}
+
 void Bar::refresh() {
 	const auto now = _player->current();
-	_track = now ? *now : std::optional<Track>();
+	const auto resting = _player->resting();
+	_resting = (resting != nullptr);
+	_track = now
+		? *now
+		: resting
+		? *resting->track()
+		: std::optional<Track>();
 	_state = _player->state();
 	_needed = _track.has_value();
 	if (!_track) {
@@ -163,9 +180,14 @@ void Bar::refresh() {
 		? std::make_optional(-1.)
 		: std::nullopt);
 	const auto instance = Media::Player::instance();
-	_previous->setDisabled(!instance->previousAvailable(kSong));
+	const auto count = resting ? int(resting->queue.size()) : 0;
+	_previous->setDisabled(resting
+		? (resting->index <= 0)
+		: !instance->previousAvailable(kSong));
 	_previous->update();
-	_next->setDisabled(!instance->nextAvailable(kSong));
+	_next->setDisabled(resting
+		? (resting->index + 1 >= count)
+		: !instance->nextAvailable(kSong));
 	_next->update();
 	const auto saved = _music->saved(Music::Kind::Track, _track->id);
 	_heart->setIcon(saved
@@ -180,18 +202,21 @@ void Bar::refresh() {
 }
 
 void Bar::refreshPosition() {
-	const auto duration = _player->duration();
-	_line->setValue(duration
-		? (_player->position() / float64(duration))
-		: 0.);
+	const auto resting = _resting ? _player->resting() : nullptr;
+	const auto duration = (resting && resting->track())
+		? (resting->track()->duration * crl::time(1000))
+		: _player->duration();
+	const auto position = resting
+		? (resting->position * crl::time(1000))
+		: _player->position();
+	_line->setAttribute(Qt::WA_TransparentForMouseEvents, _resting);
+	_line->setValue(duration ? (position / float64(duration)) : 0.);
 	_line->setStep(duration ? (kSeekStep / float64(duration)) : 0.);
 }
 
 QString Bar::secondText() const {
 	return !_track
 		? QString()
-		: (_state.status == Player::Status::Preparing)
-		? tr::lng_pluma_music_preparing(tr::now)
 		: (_state.status == Player::Status::Failed)
 		? PlayErrorText(_state.error)
 		: _track->performer;
@@ -277,6 +302,10 @@ void Bar::mouseReleaseEvent(QMouseEvent *e) {
 	if (e->button() == Qt::LeftButton
 		&& base::take(_pressed)
 		&& rect().contains(e->pos())) {
+		if (_resting) {
+			// Opened as it was left; the person starts it.
+			_player->resume(0, true);
+		}
 		ShowPlayer(_controller);
 	}
 }

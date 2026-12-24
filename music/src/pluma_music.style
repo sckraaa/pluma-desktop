@@ -167,6 +167,9 @@ plumaMusicCoverIconLarge: icon {{ "pluma_music/note-72x72", videoPlayIconFg }};
 plumaMusicCoverArtist: icon {{ "pluma_music/artist-24x24", videoPlayIconFg }};
 plumaMusicCoverArtistMedium: icon {{ "pluma_music/artist-48x48", videoPlayIconFg }};
 plumaMusicCoverHeart: icon {{ "chat/input_liked", videoPlayIconFg }};
+plumaMusicCoverHeartMedium: icon {{ "pluma_music/heart-48x48", videoPlayIconFg }};
+plumaMusicCoverHistory: icon {{ "pluma_music/clock-48x48", videoPlayIconFg }};
+plumaMusicCoverDownload: icon {{ "pluma_music/download-48x48", videoPlayIconFg }};
 
 plumaMusicLibraryButton: SettingsButton(defaultSettingsButton) {
 	textBg: transparent;
@@ -189,6 +192,7 @@ plumaMusicLibraryArtists: icon {{ "pluma_music/artist-24x24", windowActiveTextFg
 plumaMusicLibraryAlbums: icon {{ "pluma_music/album-24x24", windowActiveTextFg }};
 plumaMusicLibraryTracks: icon {{ "pluma_music/note-24x24", windowActiveTextFg }};
 plumaMusicLibraryHistory: icon {{ "menu/reschedule", windowActiveTextFg }};
+plumaMusicLibraryTransfer: icon {{ "pluma_music/transfer-24x24", windowActiveTextFg }};
 plumaMusicLibraryAdd: icon {{ "menu/add", windowActiveTextFg }};
 plumaMusicMenuAlbum: icon {{ "pluma_music/album-24x24", menuIconColor }};
 plumaMusicMenuArtist: icon {{ "pluma_music/artist-24x24", menuIconColor }};
@@ -247,6 +251,24 @@ plumaMusicHeaderIcon: IconButton(defaultIconButton) {
 	rippleAreaPosition: point(1px, 0px);
 	rippleAreaSize: 34px;
 	ripple: defaultRippleAnimationBgOver;
+}
+plumaMusicTransferNote: FlatLabel(defaultFlatLabel) {
+	textFg: windowSubTextFg;
+	minWidth: 80px;
+}
+plumaMusicTransferNotePadding: margins(28px, 6px, 28px, 10px);
+plumaMusicTransferField: InputField(defaultInputField) {
+	textBg: transparent;
+}
+plumaMusicTransferFieldPadding: margins(28px, 4px, 28px, 8px);
+plumaMusicTransferButtonPadding: margins(28px, 0px, 28px, 14px);
+plumaMusicTransferProgress: 3px;
+plumaMusicMissing: FlatLabel(defaultFlatLabel) {
+	textFg: windowFg;
+	minWidth: 80px;
+	style: TextStyle(defaultTextStyle) {
+		lineHeight: 24px;
+	}
 }
 plumaMusicHeaderDone: icon {{ "player/player_check", windowActiveTextFg }};
 plumaMusicHeaderMenu: icon {{ "title_menu_dots", windowSubTextFg }};
@@ -408,6 +430,9 @@ plumaMusicFullBottom: 22px;
 plumaMusicFullTitleHeight: 54px;
 plumaMusicFullTimeHeight: 18px;
 plumaMusicFullTimeFont: font(12px semibold);
+plumaMusicFullMarqueeSkip: 40px;
+plumaMusicFullSeekMark: 64px;
+plumaMusicFullSeekMarkFont: font(16px semibold);
 plumaMusicFullTitleFont: font(20px semibold);
 plumaMusicFullPerformerFont: font(17px);
 plumaMusicFullSmallTitleFont: font(15px semibold);
@@ -424,6 +449,7 @@ plumaMusicFullStepSkip: 22px;
 
 plumaMusicMenuDownload: icon {{ "pluma_music/download-24x24", menuIconColor }};
 plumaMusicMenuDownloaded: icon {{ "pluma_music/downloaded-24x24", menuIconColor }};
+plumaMusicMenuClip: icon {{ "pluma_music/clip-24x24", menuIconColor }};
 plumaMusicMenuForward: icon {{ "menu/forward", menuIconColor }};
 plumaMusicRowDownloaded: icon {{ "pluma_music/saved_small-14x14", windowActiveTextFg }};
 plumaMusicRowDownloadedSkip: 4px;

@@ -64,6 +64,11 @@ public:
 		return _listed;
 	}
 
+	// All of them in the order they play.
+	[[nodiscard]] const std::vector<Key> &playing() const {
+		return _playing;
+	}
+
 	// At the end of the queue.
 	void append(const std::vector<Key> &keys) {
 		_listed.insert(_listed.end(), keys.begin(), keys.end());
@@ -192,5 +197,32 @@ private:
 	bool _repeat = false;
 
 };
+
+// The part of a long queue that is kept for another start or another device:
+// from and till, with no more than before places in front of the track.
+struct QueuePart {
+	int from = 0;
+	int till = 0;
+};
+[[nodiscard]] inline QueuePart KeptPart(
+		int count,
+		int index,
+		int limit,
+		int before) {
+	const auto from = std::max(std::min(index - before, count - limit), 0);
+	return { from, std::min(from + limit, count) };
+}
+
+// The moment, in milliseconds, where a clip takes over from its song, the song
+// from its clip, or a track is gone on with: from the beginning when it is
+// over or as good as over.
+[[nodiscard]] inline long long TakeOver(
+		long long position,
+		long long duration) {
+	constexpr auto kEnd = 2000;
+	return (duration > 0 && position >= duration - kEnd)
+		? 0
+		: std::max(position, 0LL);
+}
 
 } // namespace PlumaMusic

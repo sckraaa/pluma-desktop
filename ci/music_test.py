@@ -45,8 +45,8 @@ class RepositoryTest(unittest.TestCase):
                 with self.subTest(repo=repo, file=rel):
                     self.assertEqual((pathlib.Path(repo) / rel).read_bytes(), (music.ROOT / rel).read_bytes())
 
-    def test_no_address_allowed_yet(self):
-        self.assertEqual(music.ALLOWED_HOSTS, frozenset())
+    def test_the_one_address_allowed(self):
+        self.assertEqual(music.ALLOWED_HOSTS, frozenset({"oauth.sckra.dev"}))
 
 
 class EngineNameTest(unittest.TestCase):

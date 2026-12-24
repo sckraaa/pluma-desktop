@@ -20,13 +20,22 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 namespace PlumaMusic {
 namespace {
 
+constexpr auto kLikedPalette = Palette{ 0x6FA4FF, 0x8B6BFF, 0xB9A8FF };
+constexpr auto kHistoryPalette = Palette{ 0xFF9A62, 0xF0567A, 0xFFC7A0 };
+constexpr auto kDownloadsPalette = Palette{ 0x4CC9A0, 0x2A8FBD, 0xA5F0D2 };
+
 [[nodiscard]] QColor FromHex(uint32 rgb) {
 	return QColor(QRgb(rgb) | 0xFF000000U);
 }
 
 [[nodiscard]] const style::icon &SymbolIcon(Cover::Symbol symbol, int size) {
 	switch (symbol) {
-	case Cover::Symbol::Heart: return st::plumaMusicCoverHeart;
+	case Cover::Symbol::Heart:
+		return (size >= 2 * st::plumaMusicCoverHeartMedium.width())
+			? st::plumaMusicCoverHeartMedium
+			: st::plumaMusicCoverHeart;
+	case Cover::Symbol::History: return st::plumaMusicCoverHistory;
+	case Cover::Symbol::Download: return st::plumaMusicCoverDownload;
 	case Cover::Symbol::Artist:
 		return (size >= 2 * st::plumaMusicCoverArtistMedium.width())
 			? st::plumaMusicCoverArtistMedium
@@ -50,6 +59,18 @@ namespace {
 }
 
 } // namespace
+
+Cover LikedCover() {
+	return { .palette = kLikedPalette, .symbol = Cover::Symbol::Heart };
+}
+
+Cover HistoryCover() {
+	return { .palette = kHistoryPalette, .symbol = Cover::Symbol::History };
+}
+
+Cover DownloadsCover() {
+	return { .palette = kDownloadsPalette, .symbol = Cover::Symbol::Download };
+}
 
 Cover MakeCover(const Track &track) {
 	return {

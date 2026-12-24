@@ -17,6 +17,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "pluma_music/pluma_music_share.h"
 #include "pluma_music/pluma_music_shelf.h"
 #include "pluma_music/pluma_music_tracks.h"
+#include "pluma_music/pluma_music_transfer_view.h"
 #include "ui/widgets/menu/menu_add_action_callback.h"
 #include "ui/widgets/menu/menu_add_action_callback_factory.h"
 #include "ui/effects/radial_animation.h"
@@ -27,6 +28,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/text/format_values.h"
 #include "ui/painter.h"
 #include "window/window_session_controller.h"
+#include "styles/style_layers.h"
 #include "styles/style_menu_icons.h"
 #include "styles/style_pluma_music.h"
 #include "styles/style_widgets.h"
@@ -40,8 +42,15 @@ constexpr auto kRecentlyAdded = 20;
 constexpr auto kChartHead = 5;
 constexpr auto kArtistHead = 10;
 constexpr auto kHistoryDelay = crl::time(3000);
+constexpr auto kLongReload = crl::time(5000);
 constexpr auto kSearchHead = 6;
 constexpr auto kFanCovers = 3;
+// The person is asked before more tracks than that are downloaded or deleted.
+constexpr auto kLongList = 50;
+// Of a track, to say how much room a list takes before it is downloaded.
+constexpr auto kBitrate = 219'000;
+// Those that wait are shown as many: the rest of a long list says nothing new.
+constexpr auto kUnfinishedShown = 20;
 
 // Where the rows of coloured cards start in the palettes, so that two rows
 // one under another differ too.
@@ -116,18 +125,23 @@ struct Page::HeaderDescriptor {
 	// What the button of the downloads keeps on this computer.
 	std::optional<DownloadedList> download;
 	std::vector<Track> downloadTracks;
+	bool downloadWhole = true; // All of the tracks are here.
 };
 
 QString PageTitle(const PageId &id) {
 	return v::match(id, [](const HomePage &) {
 		return tr::lng_pluma_music_main(tr::now);
+	}, [](const TransferPage &) {
+		return tr::lng_pluma_music_transfer_from(tr::now);
+	}, [](const TransferMissingPage &) {
+		return tr::lng_pluma_music_transfer_missing(tr::now);
 	}, [](const LibraryPage &) {
 		return tr::lng_pluma_music_library(tr::now);
 	}, [](const SearchPage &data) {
 		return data.text;
 	}, [](const LibraryListPage &data) {
 		return (data.filter == Filter::Tracks)
-			? tr::lng_pluma_music_favorite_tracks(tr::now)
+			? tr::lng_pluma_music_liked(tr::now)
 			: FilterTitleNow(data.filter);
 	}, [](const HistoryPage &) {
 		return tr::lng_pluma_music_history(tr::now);
@@ -169,6 +183,10 @@ bool SamePage(const PageId &a, const PageId &b) {
 		return true;
 	}, [](const DownloadsPage &) {
 		return true;
+	}, [](const TransferPage &) {
+		return true;
+	}, [&](const TransferMissingPage &data) {
+		return (data.id == v::get<TransferMissingPage>(b).id);
 	}, [&](const ChartPage &data) {
 		return (data.chart == v::get<ChartPage>(b).chart);
 	}, [&](const AlbumPage &data) {
@@ -233,11 +251,13 @@ Page::Page(
 		_music->downloads().changes(
 		) | rpl::map([=] {
 			auto &downloads = _music->downloads();
-			return std::pair(
-				downloads.tracks().size(),
-				downloads.unfinished().size());
+			return std::pair(downloads.count(), downloads.pending());
 		}) | rpl::distinct_until_changed() | rpl::on_next([=] {
-			_reloadTimer.callOnce(0);
+			// Of a long list one comes after another.
+			_reloadTimer.callOnce(
+				(_music->downloads().pending() > kLongList)
+					? kLongReload
+					: 0);
 		}, lifetime());
 	}
 	if (v::is<HistoryPage>(_id)) {
@@ -258,6 +278,7 @@ Page::Page(
 Page::~Page() {
 	_music->cancel(_requestId);
 	_music->cancel(_moreRequestId);
+	_music->cancel(_collectRequestId);
 }
 
 const PageId &Page::id() const {
@@ -358,6 +379,14 @@ void Page::load() {
 		loadList();
 	}, [&](const DownloadsPage &) {
 		fillDownloads();
+	}, [&](const TransferPage &) {
+		fillTransfers();
+	}, [&](const TransferMissingPage &data) {
+		_requestId = _music->requestTransferMissing(data.id, [=](
+				std::vector<QString> names) {
+			_requestId = 0;
+			fillMissing(names);
+		}, fail);
 	}, [&](const ChartPage &data) {
 		_query = Music::ChartQuery{ data.chart };
 		loadList();
@@ -389,7 +418,7 @@ void Page::loadList() {
 		fillList(std::move(items));
 	}, [=](Error error) {
 		_requestId = 0;
-		if (!_filled) {
+		if (!_filled && !_onDisk) {
 			showError(error);
 		}
 	});
@@ -436,6 +465,7 @@ void Page::loadMore() {
 
 void Page::startOver() {
 	_music->cancel(base::take(_moreRequestId));
+	_restoreTop = _filled ? _visibleTop : 0;
 	_moreFailed = false;
 	_paged = false;
 	_onDisk = false;
@@ -455,10 +485,13 @@ bool Page::showDownloaded() {
 	auto &downloads = _music->downloads();
 	const auto album = std::get_if<AlbumPage>(&_id);
 	const auto playlist = std::get_if<PlaylistPage>(&_id);
+	const auto library = std::get_if<LibraryListPage>(&_id);
 	const auto list = album
 		? downloads.list(Music::Kind::Album, album->id)
 		: playlist
 		? downloads.list(Music::Kind::Playlist, playlist->playlist.id)
+		: (library && library->filter == Filter::Tracks)
+		? downloads.liked()
 		: nullptr;
 	auto tracks = list ? downloads.tracks(*list) : std::vector<Track>();
 	if (tracks.empty()) {
@@ -470,6 +503,8 @@ bool Page::showDownloaded() {
 	}, [&](const Playlist &playlist) {
 		const auto count = int(tracks.size());
 		fillPlaylist({ playlist, count, std::move(tracks) });
+	}, [&](const Liked &) {
+		fillList({ .tracks = std::move(tracks) });
 	});
 	_fromDisk = false;
 	_onDisk = true;
@@ -498,10 +533,19 @@ void Page::finish() {
 		this,
 		st::plumaMusicBottomSkip));
 	resizeToWidth(width());
+	if (const auto top = base::take(_restoreTop)) {
+		// Filled anew, it stays where the person was.
+		_scrollToRequests.fire({
+			top,
+			top + std::max(_visibleBottom - _visibleTop, 1),
+		});
+	}
 }
 
 void Page::visibleTopBottomUpdated(int visibleTop, int visibleBottom) {
 	VerticalLayout::visibleTopBottomUpdated(visibleTop, visibleBottom);
+	_visibleTop = visibleTop;
+	_visibleBottom = visibleBottom;
 	const auto visible = visibleBottom - visibleTop;
 	if (!_nextOffset.isEmpty()
 		&& visible > 0
@@ -645,8 +689,39 @@ void Page::fillHome(const std::vector<HomeSection> &sections) {
 	finish();
 }
 
+void Page::addLibraryCards() {
+	const auto controller = _controller;
+	const auto card = [&](Cover cover, const QString &title, PageId page) {
+		return Shelf::Card{
+			.cover = std::move(cover),
+			.title = title,
+			.open = [=] { Open(controller, page); },
+		};
+	};
+	add(object_ptr<Shelf>(
+		this,
+		&_controller->session(),
+		Shelf::Kind::Square,
+		std::vector<Shelf::Card>{
+			card(
+				LikedCover(),
+				tr::lng_pluma_music_liked(tr::now),
+				LibraryListPage{ Filter::Tracks }),
+			card(
+				HistoryCover(),
+				tr::lng_pluma_music_home_recent(tr::now),
+				HistoryPage()),
+			card(
+				DownloadsCover(),
+				tr::lng_pluma_music_downloaded(tr::now),
+				DownloadsPage()),
+		}));
+}
+
 void Page::addLibraryRows() {
 	const auto controller = _controller;
+	add(object_ptr<Ui::FixedHeightWidget>(this, st::plumaMusicLibraryTop));
+	addLibraryCards();
 	add(object_ptr<Ui::FixedHeightWidget>(this, st::plumaMusicLibraryTop));
 	auto tiles = std::vector<IconTile>();
 	const auto add = [&](
@@ -665,15 +740,10 @@ void Page::addLibraryRows() {
 	list(Filter::Playlists, st::plumaMusicLibraryPlaylists);
 	list(Filter::Artists, st::plumaMusicLibraryArtists);
 	list(Filter::Albums, st::plumaMusicLibraryAlbums);
-	list(Filter::Tracks, st::plumaMusicLibraryTracks);
 	add(
-		tr::lng_pluma_music_history(),
-		st::plumaMusicLibraryHistory,
-		HistoryPage());
-	add(
-		tr::lng_pluma_music_downloaded(),
-		st::plumaMusicLibraryDownloads,
-		DownloadsPage());
+		tr::lng_pluma_music_transfer(),
+		st::plumaMusicLibraryTransfer,
+		TransferPage());
 	AddIconTiles(this, std::move(tiles));
 }
 
@@ -683,6 +753,10 @@ void Page::fillDownloads() {
 	const auto controller = _controller;
 	auto tracks = downloads.tracks();
 	auto unfinished = downloads.unfinished();
+	const auto waiting = int(unfinished.size());
+	if (waiting > kUnfinishedShown) {
+		unfinished.resize(kUnfinishedShown);
+	}
 	if (tracks.empty() && unfinished.empty()) {
 		AddMessage(
 			this,
@@ -703,7 +777,10 @@ void Page::fillDownloads() {
 		addPlayButtons();
 	}
 	if (!unfinished.empty()) {
-		AddShelfTitle(this, tr::lng_pluma_music_downloading());
+		AddShelfTitle(this, tr::lng_pluma_music_downloading(
+		) | rpl::map([=](const QString &text) {
+			return text + u" \u00B7 "_q + QString::number(waiting);
+		}));
 		addTracks(
 			std::move(unfinished),
 			QString(),
@@ -714,11 +791,22 @@ void Page::fillDownloads() {
 	}
 	auto albums = std::vector<Album>();
 	auto playlists = std::vector<Playlist>();
+	auto liked = false;
 	for (const auto &list : downloads.lists()) {
 		v::match(list.what, [&](const Album &album) {
 			albums.push_back(album);
 		}, [&](const Playlist &playlist) {
 			playlists.push_back(playlist);
+		}, [&](const Liked &) {
+			liked = true;
+		});
+	}
+	if (liked) {
+		AddCoverRow(this, &_controller->session(), {
+			.cover = LikedCover(),
+			.title = tr::lng_pluma_music_liked(tr::now),
+		})->setClickedCallback([=] {
+			Open(controller, LibraryListPage{ Filter::Tracks });
 		});
 	}
 	if (!playlists.empty()) {
@@ -929,10 +1017,9 @@ void Page::fillPlaylist(PlaylistFull full) {
 		.about = playlist.about,
 		.playable = !full.tracks.empty(),
 	};
-	if (int(full.tracks.size()) >= full.count) {
-		header.download = DownloadedList{ playlist };
-		header.downloadTracks = full.tracks;
-	}
+	header.download = DownloadedList{ playlist };
+	header.downloadTracks = full.tracks;
+	header.downloadWhole = (int(full.tracks.size()) >= full.count);
 	const auto forward = [=](const Ui::Menu::MenuCallback &add) {
 		add(tr::lng_context_forward_msg(tr::now), [=] {
 			ShowShare(controller->uiShow(), playlist);
@@ -945,6 +1032,14 @@ void Page::fillPlaylist(PlaylistFull full) {
 			add(tr::lng_pluma_music_edit_playlist(tr::now), [=] {
 				ShowEditPlaylist(controller, playlist);
 			}, &st::menuIconEdit);
+			add(tr::lng_pluma_music_choose_cover(tr::now), [=] {
+				ChoosePlaylistCover(controller, playlist);
+			}, &st::menuIconPhoto);
+			if (playlist.ownCover) {
+				add(tr::lng_pluma_music_automatic_cover(tr::now), [=] {
+					DropPlaylistCover(controller, playlist);
+				}, &st::menuIconPalette);
+			}
 			if (_tracks && _tracks->tracks().size() > 1) {
 				add(tr::lng_pluma_music_change_order(tr::now), [=] {
 					toggleReordering();
@@ -1051,6 +1146,8 @@ void Page::fillList(Items items) {
 				? tr::lng_pluma_music_nothing_found_text(tr::now)
 				: v::is<HistoryPage>(_id)
 				? tr::lng_pluma_music_empty_history_text(tr::now)
+				: (library && library->filter == Filter::Tracks)
+				? tr::lng_pluma_music_liked_text(tr::now)
 				: (library && library->filter != Filter::Playlists)
 				? tr::lng_pluma_music_empty_library_text(tr::now)
 				: QString()));
@@ -1062,6 +1159,9 @@ void Page::fillList(Items items) {
 		if (!v::is<SearchPage>(_id)) {
 			addPlayButtons();
 		}
+		if (library) {
+			addDownloadRow();
+		}
 		addTracks(
 			std::move(items.tracks),
 			items.nextOffset,
@@ -1070,6 +1170,9 @@ void Page::fillList(Items items) {
 			std::nullopt,
 			_query);
 		finish();
+		if (library && !_fromDisk) {
+			updateLikedDownloads();
+		}
 	} else {
 		_nextOffset = items.nextOffset;
 		addListRows(items);
@@ -1385,7 +1488,8 @@ void Page::addHeader(HeaderDescriptor descriptor) {
 		addDownloadButton(
 			button,
 			*descriptor.download,
-			descriptor.downloadTracks);
+			descriptor.downloadTracks,
+			descriptor.downloadWhole);
 		icons.push_back(button);
 	}
 	if (const auto fill = descriptor.fillMenu) {
@@ -1473,30 +1577,230 @@ void Page::addHeader(HeaderDescriptor descriptor) {
 	side->show();
 }
 
+std::vector<TrackId> Page::downloadIds(
+		const DownloadedList &list,
+		const std::vector<Track> &tracks) const {
+	const auto &downloads = _music->downloads();
+	const auto kept = v::match(list.what, [&](const Album &album) {
+		return downloads.list(Music::Kind::Album, album.id);
+	}, [&](const Playlist &playlist) {
+		return downloads.list(Music::Kind::Playlist, playlist.id);
+	}, [&](const Liked &) {
+		return downloads.liked();
+	});
+	auto result = std::vector<TrackId>();
+	for (const auto &track : tracks) {
+		if (!_music->player().gone(track)) {
+			result.push_back(track.id);
+		}
+	}
+	// The rest of a long list is known once it was asked for.
+	return (kept && kept->tracks.size() > result.size())
+		? kept->tracks
+		: result;
+}
+
+void Page::collect(
+		Music::Query query,
+		const QString &offset,
+		std::vector<Track> known,
+		Fn<void(std::vector<Track>)> done,
+		Fn<void(Error)> fail) {
+	_collectRequestId = _music->requestItems(query, offset, kListPage, [=](
+			Items items) {
+		_collectRequestId = 0;
+		auto all = known;
+		all.insert(
+			end(all),
+			std::make_move_iterator(begin(items.tracks)),
+			std::make_move_iterator(end(items.tracks)));
+		if (items.tracks.empty() || items.nextOffset.isEmpty()) {
+			done(std::move(all));
+		} else {
+			collect(query, items.nextOffset, std::move(all), done, fail);
+		}
+	}, [=](Error error) {
+		_collectRequestId = 0;
+		fail(error);
+	});
+}
+
+void Page::updateLikedDownloads() {
+	if (!_music->downloads().liked() || _collectRequestId) {
+		return;
+	}
+	collect(Music::LibraryQuery{ Filter::Tracks }, QString(), {}, [=](
+			std::vector<Track> tracks) {
+		_music->downloads().updateLiked(std::move(tracks));
+	}, [](Error) {
+		// They come when the page is opened the next time.
+	});
+}
+
+void Page::toggleDownload(
+		DownloadedList list,
+		std::vector<Track> tracks,
+		bool whole) {
+	const auto downloads = &_music->downloads();
+	const auto controller = _controller;
+	const auto ids = downloadIds(list, tracks);
+	const auto state = downloads->state(ids);
+	if (_collecting.current()) {
+		_music->cancel(base::take(_collectRequestId));
+		_collecting = false;
+		return;
+	} else if (state.waiting > 0) {
+		// What has come stays, and goes on from there when asked again.
+		downloads->stop(ids);
+		return;
+	} else if (state.finished()) {
+		auto known = list;
+		known.tracks = ids;
+		const auto remove = crl::guard(downloads, [=] {
+			downloads->remove(known);
+			controller->showToast(
+				tr::lng_pluma_music_download_removed(tr::now));
+		});
+		if (int(ids.size()) <= kLongList) {
+			remove();
+			return;
+		}
+		controller->show(Ui::MakeConfirmBox({
+			.text = tr::lng_pluma_music_remove_all_downloads_text(),
+			.confirmed = [=](Fn<void()> close) {
+				remove();
+				close();
+			},
+			.confirmText = tr::lng_box_delete(),
+			.confirmStyle = &st::attentionBoxButton,
+			.title = tr::lng_pluma_music_remove_download(),
+		}));
+		return;
+	}
+	const auto start = [=](std::vector<Track> all) {
+		const auto add = crl::guard(downloads, [=] {
+			downloads->add(list, all);
+			controller->showToast(tr::lng_pluma_music_downloading(tr::now));
+		});
+		auto count = 0;
+		auto seconds = int64(0);
+		for (const auto &track : all) {
+			if (!downloads->has(track.id) && !_music->player().gone(track)) {
+				++count;
+				seconds += track.duration;
+			}
+		}
+		if (count <= kLongList) {
+			add();
+			return;
+		}
+		const auto text = tr::lng_pluma_music_tracks(tr::now)
+			+ u": "_q
+			+ QString::number(count)
+			+ u" \u00B7 "_q
+			+ Ui::FormatSizeText(seconds * kBitrate / 8)
+			+ QString(2, QChar('\n'))
+			+ tr::lng_pluma_music_download_all_text(tr::now);
+		controller->show(Ui::MakeConfirmBox({
+			.text = text,
+			.confirmed = [=](Fn<void()> close) {
+				add();
+				close();
+			},
+			.confirmText = tr::lng_pluma_music_download(),
+			.title = tr::lng_pluma_music_download_all(),
+		}));
+	};
+	if (whole) {
+		start(std::move(tracks));
+		return;
+	}
+	const auto query = v::match(list.what, [](const Playlist &playlist) {
+		return Music::Query(Music::PlaylistQuery{ playlist });
+	}, [](const auto &) {
+		return Music::Query(Music::LibraryQuery{ Filter::Tracks });
+	});
+	_music->cancel(base::take(_collectRequestId));
+	_collecting = true;
+	collect(query, QString(), {}, [=](std::vector<Track> all) {
+		_collecting = false;
+		start(std::move(all));
+	}, [=](Error error) {
+		_collecting = false;
+		controller->showToast(LoadErrorText(error));
+	});
+}
+
+void Page::addDownloadRow() {
+	const auto downloads = &_music->downloads();
+	const auto list = DownloadedList{ Liked() };
+	// Counted by the tracks of the list itself, as its pages come.
+	const auto text = [=] {
+		const auto state = downloads->state(downloadIds(
+			list,
+			_tracks ? _tracks->tracks() : std::vector<Track>()));
+		const auto whole = downloads->liked()
+			|| (_tracks && _tracks->nextOffset().isEmpty());
+		return _collecting.current()
+			? tr::lng_pluma_music_download_waiting(tr::now)
+			: (state.waiting > 0 && downloads->liked())
+			? (tr::lng_pluma_music_downloading(tr::now)
+				+ u" \u00B7 %1 / %2"_q.arg(state.done).arg(state.total))
+			: (whole && state.finished())
+			? tr::lng_pluma_music_downloaded(tr::now)
+			: tr::lng_pluma_music_download_all(tr::now);
+	};
+	AddIconRow(
+		this,
+		rpl::single(rpl::empty) | rpl::then(rpl::merge(
+			downloads->changes(),
+			_collecting.changes() | rpl::to_empty
+		)) | rpl::map(text) | rpl::distinct_until_changed(),
+		st::plumaMusicLibraryDownloads
+	)->setClickedCallback([=] {
+		if (_tracks) {
+			const auto whole = _tracks->nextOffset().isEmpty();
+			if (downloads->liked() || whole) {
+				toggleDownload(list, _tracks->tracks(), whole);
+			} else {
+				// Those of the first page may be here one by one.
+				toggleDownload(list, {}, false);
+			}
+		}
+	});
+}
+
+void Page::fillTransfers() {
+	startOver();
+	add(object_ptr<TransfersView>(this, _controller));
+	finish();
+}
+
+void Page::fillMissing(const std::vector<QString> &names) {
+	startOver();
+	if (names.empty()) {
+		AddMessage(this, tr::lng_pluma_music_empty(tr::now));
+	} else {
+		auto text = QStringList();
+		for (const auto &name : names) {
+			text.push_back(name);
+		}
+		add(
+			object_ptr<Ui::FlatLabel>(
+				this,
+				text.join(QChar('\n')),
+				st::plumaMusicMissing),
+			st::plumaMusicHeaderPadding)->setSelectable(true);
+	}
+	finish();
+}
+
 void Page::addDownloadButton(
 		not_null<Ui::IconButton*> button,
 		DownloadedList list,
-		std::vector<Track> tracks) {
-	using Status = DownloadState::Status;
+		std::vector<Track> tracks,
+		bool whole) {
 	const auto downloads = &_music->downloads();
-	const auto count = [=](auto &&check) {
-		return int(ranges::count_if(tracks, [&](const Track &track) {
-			return check(downloads->state(track.id).status);
-		}));
-	};
-	const auto total = int(ranges::count_if(tracks, [&](const Track &track) {
-		return !_music->player().gone(track);
-	}));
-	const auto done = [=] {
-		return total > 0 && count([](Status status) {
-			return (status == Status::Done);
-		}) >= total;
-	};
-	const auto active = [=] {
-		return count([](Status status) {
-			return (status == Status::Queued) || (status == Status::Loading);
-		}) > 0;
-	};
 	const auto loading = button->lifetime().make_state<
 		Ui::InfiniteRadialAnimation>(
 			[=] { button->update(); },
@@ -1514,10 +1818,16 @@ void Page::addDownloadButton(
 		}
 	}, button->lifetime());
 	rpl::single(rpl::empty) | rpl::then(
-		downloads->changes()
+		rpl::merge(
+			downloads->changes(),
+			_collecting.changes() | rpl::to_empty)
 	) | rpl::on_next([=] {
-		const auto now = done();
-		const auto working = !now && active();
+		const auto ids = downloadIds(list, tracks);
+		const auto state = downloads->state(ids);
+		const auto now = state.finished()
+			&& (whole || ids.size() > tracks.size());
+		const auto working = !now
+			&& (state.waiting > 0 || _collecting.current());
 		if (working && !loading->animating()) {
 			loading->start();
 		} else if (!working && loading->animating()) {
@@ -1541,21 +1851,7 @@ void Page::addDownloadButton(
 			: tr::lng_pluma_music_download(tr::now));
 	}, button->lifetime());
 	button->setClickedCallback([=] {
-		if (!done() && !active()) {
-			downloads->add(list, tracks);
-			_controller->showToast(tr::lng_pluma_music_downloading(tr::now));
-			return;
-		}
-		const auto finished = done();
-		auto known = list;
-		known.tracks = tracks
-			| ranges::views::transform(&Track::id)
-			| ranges::to_vector;
-		downloads->remove(known);
-		if (finished) {
-			_controller->showToast(
-				tr::lng_pluma_music_download_removed(tr::now));
-		}
+		toggleDownload(list, tracks, whole);
 	});
 }
 

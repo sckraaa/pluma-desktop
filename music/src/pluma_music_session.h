@@ -19,16 +19,24 @@ namespace PlumaMusic {
 
 class Downloads;
 class Listening;
+class PlaceStore;
 class Player;
+class Transfers;
 struct SectionState;
 
 struct LyricsLine {
 	crl::time time = -1; // None if the text is not timed.
 	QString text;
+
+	friend inline bool operator==(
+		const LyricsLine &,
+		const LyricsLine &) = default;
 };
 struct Lyrics {
 	bool synced = false;
 	std::vector<LyricsLine> lines;
+
+	friend inline bool operator==(const Lyrics &, const Lyrics &) = default;
 };
 
 // The Music section of an account: its requests, what is in the person's
@@ -85,6 +93,8 @@ public:
 	[[nodiscard]] Player &player() const;
 	[[nodiscard]] Downloads &downloads() const;
 	[[nodiscard]] Listening &listening() const;
+	[[nodiscard]] PlaceStore &place() const;
+	[[nodiscard]] Transfers &transfers() const;
 
 	// Whether the server has the section. The app keeps no config between its
 	// starts, so without the network it is what the last start knew: the
@@ -107,9 +117,8 @@ public:
 		int limit,
 		Done<Items> done,
 		Fail fail);
-	RequestId requestSuggestions(
-		const QString &text,
-		Done<std::vector<QString>> done);
+	// What a word being typed may be of: tracks, artists and albums.
+	RequestId requestHints(const QString &text, Done<Items> done);
 	RequestId requestAlbum(AlbumId id, Done<AlbumFull> done, Fail fail);
 	RequestId requestArtist(ArtistId id, Done<ArtistFull> done, Fail fail);
 	RequestId requestPlaylist(
@@ -142,6 +151,41 @@ public:
 		Fn<void(crl::time wait)> limited);
 	void cancel(RequestId id);
 
+	// Where the account stopped listening.
+	RequestId requestPlace(Done<Place> done, Fail fail);
+	void savePlace(
+		const std::vector<TrackId> &queue,
+		int index,
+		int position);
+
+	// The lists that are moved from other services.
+	RequestId requestTransfers(Done<std::vector<Transfer>> done, Fail fail);
+	void startTransfer(
+		const QString &link,
+		Done<std::vector<Transfer>> done,
+		Fail fail);
+	void startTransfer(
+		const QString &name,
+		const QByteArray &file,
+		Done<std::vector<Transfer>> done,
+		Fail fail);
+	RequestId requestTransferMissing(
+		int64 id,
+		Done<std::vector<QString>> done,
+		Fail fail);
+	void deleteTransfer(int64 id, Done<> done, Fail fail);
+	RequestId requestSignInServices(Done<std::vector<QString>> done);
+	RequestId startSignIn(
+		const QString &service,
+		Done<SignIn> done,
+		Fail fail);
+	RequestId finishSignIn(
+		const QString &id,
+		const QString &ticket,
+		Done<SignIn> done,
+		Fail fail);
+	RequestId requestSignIn(const QString &id, Done<SignIn> done, Fail fail);
+
 	// The library.
 	[[nodiscard]] bool saved(Kind kind, int64 id) const;
 	void setSaved(Kind kind, int64 id, bool saved, Fail fail);
@@ -162,11 +206,23 @@ public:
 		const PlaylistEdit &edit,
 		Done<Playlist> done,
 		Fail fail);
+	// The bytes of a JPEG; empty: the server draws the cover again.
+	void setPlaylistCover(
+		const Playlist &playlist,
+		const QByteArray &picture,
+		Done<Playlist> done,
+		Fail fail);
 	void deletePlaylist(const Playlist &playlist, Done<> done, Fail fail);
 	void clearHistory(Done<> done, Fail fail);
 
 private:
 	void trackAvailable();
+	void upload(
+		const QString &name,
+		const QString &mime,
+		const QByteArray &bytes,
+		Fn<void(const MTPInputFile &)> done,
+		Fail fail);
 	void requestLibraryIds();
 	void applySaved(Kind kind, int64 id, bool saved);
 	void sendSaved(
@@ -180,6 +236,13 @@ private:
 	MTP::Sender _api;
 
 	bool _available = false;
+
+	struct Upload {
+		Fn<void(const MTPInputFile &)> done;
+		Fail fail;
+	};
+	base::flat_map<FullMsgId, Upload> _uploads;
+	bool _uploadsWatched = false;
 
 	std::optional<std::vector<HomeSection>> _home;
 	uint64 _homeHash = 0;
@@ -200,6 +263,8 @@ private:
 	const std::unique_ptr<SectionState> _sectionState;
 	std::unique_ptr<Downloads> _downloads;
 	std::unique_ptr<Listening> _listening;
+	std::unique_ptr<PlaceStore> _place;
+	std::unique_ptr<Transfers> _transfers;
 	std::unique_ptr<Player> _player;
 	rpl::lifetime _lifetime;
 

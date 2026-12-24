@@ -20,7 +20,7 @@ build like any file of the app.
     local message around the document of `plumaMusic.getTrackFile`; the player
     asks the queue for the next and the previous track. The next file is asked
     for ahead; `MUSIC_TRACK_PREPARING` is waited for, and the strip of `_notice`
-    says so. A reference that expired is got anew, and when the server dropped
+    shows the track. A reference that expired is got anew, and when the server dropped
     the copy meanwhile the track goes on from its place with the new document.
     A track of a message plays as that message (`toggleMessage`): the bubble
     shows its progress and the app's own playlist of the chat goes on from it,
@@ -50,7 +50,14 @@ build like any file of the app.
     `_attach`: the window under the paperclip; `_line`: the line itself.
   - `_full` (`PlayerLayer`): the full player over the whole window, with `_lyrics` and `_queue` beside
     the cover or in place of it; `_ink`: its colours, over those of the cover.
-    The clip of a track opens from here in the app's viewer of videos.
+    The clip of a track plays in place of its cover, in the app's player as the
+    track itself (`Instance::plumaPlayClip`), and opens in the app's viewer of
+    videos from the menu.
+  - `_place` (`PlaceStore`): where the account stopped listening, kept beside
+    the downloaded music and by the server; the bars offer it while nothing plays.
+  - `_transfers` (`Transfers`), `_transfer_view`: the lists moved from other
+    services. The sign-in is in the browser; its page opens the app back with
+    `plm://musicsignin` (`SignedInByLink`).
   - `_listening`: what people listen to: the title of a chat, the mark in the
     list of chats, the strip of a profile; `_privacy`: the setting of its key.
   - `_downloads`: the music kept on this computer, by the ids of the tracks, in

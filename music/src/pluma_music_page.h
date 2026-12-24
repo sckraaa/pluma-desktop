@@ -42,6 +42,13 @@ struct HistoryPage {
 };
 struct DownloadsPage {
 };
+// The lists that are moved from other services, and what of one of them was
+// not found.
+struct TransferPage {
+};
+struct TransferMissingPage {
+	int64 id = 0;
+};
 struct ChartPage {
 	Chart chart = Chart::Cis;
 };
@@ -66,6 +73,8 @@ using PageId = std::variant<
 	LibraryListPage,
 	HistoryPage,
 	DownloadsPage,
+	TransferPage,
+	TransferMissingPage,
 	ChartPage,
 	AlbumPage,
 	ArtistPage,
@@ -129,6 +138,25 @@ private:
 	void fillArtist(ArtistFull full);
 	void fillPlaylist(PlaylistFull full);
 	void fillMix(const MixPage &mix);
+	void fillTransfers();
+	void fillMissing(const std::vector<QString> &names);
+	void addLibraryCards();
+	void addDownloadRow();
+	void updateLikedDownloads();
+	// A list may be of thousands of tracks: its pages come one after another.
+	void collect(
+		Music::Query query,
+		const QString &offset,
+		std::vector<Track> known,
+		Fn<void(std::vector<Track>)> done,
+		Fn<void(Error)> fail);
+	void toggleDownload(
+		DownloadedList list,
+		std::vector<Track> tracks,
+		bool whole);
+	[[nodiscard]] std::vector<TrackId> downloadIds(
+		const DownloadedList &list,
+		const std::vector<Track> &tracks) const;
 	void fillList(Items items);
 	void addListRows(const Items &items);
 
@@ -136,7 +164,8 @@ private:
 	void addDownloadButton(
 		not_null<Ui::IconButton*> button,
 		DownloadedList list,
-		std::vector<Track> tracks);
+		std::vector<Track> tracks,
+		bool whole);
 	bool showDownloaded();
 	void addPlayButtons();
 	void addShelf(
@@ -164,6 +193,11 @@ private:
 
 	Music::RequestId _requestId = 0;
 	Music::RequestId _moreRequestId = 0;
+	Music::RequestId _collectRequestId = 0;
+	rpl::variable<bool> _collecting = false;
+	int _visibleTop = 0;
+	int _visibleBottom = 0;
+	int _restoreTop = 0;
 	std::optional<Music::Query> _query;
 	QString _nextOffset; // Of a list that is not of tracks.
 	bool _moreFailed = false;

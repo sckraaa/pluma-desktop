@@ -41,9 +41,10 @@ KEY_FORMS = {
 }
 LANGUAGE = re.compile(r"[a-z]{2,3}(?:-[a-z0-9]+)?")
 
-# Pluma's addresses a file of the catalog may name. None yet: what the section
-# fetches goes through MTProto to the server the app is built for.
-ALLOWED_HOSTS = frozenset()
+# Pluma's addresses a file of the catalog may name. What the section fetches goes
+# through MTProto to the server the app is built for; the one page it opens is the
+# sign-in to another music service, in the browser of the system.
+ALLOWED_HOSTS = frozenset({"oauth.sckra.dev"})
 
 # The engine's name, by its code points, so that this file does not carry it.
 # Its trademark rules keep it out of our code, names, strings and requests.

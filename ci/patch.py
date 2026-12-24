@@ -10850,8 +10850,9 @@ MUSIC_KEY_USE = re.compile(r"\btr::(lng_pluma_music\w*)\b")
 MUSIC_SOURCES_AFTER = "nice_target_sources(Telegram ${src_loc}\nPRIVATE\n    ${style_files}\n\n"
 MUSIC_STYLES_BEFORE = ")\n\nset(dependent_style_files\n"
 MUSIC_STRINGS_BEFORE = "\n// Keys finished\n"
-# The hosts the section may name, Pluma's own: none yet, the server gives them.
-MUSIC_HOSTS_ALLOWED = frozenset()
+# The hosts the section may name, Pluma's own: the one a sign-in to another music
+# service starts at, which the links of the app must not lead away from.
+MUSIC_HOSTS_ALLOWED = frozenset({"oauth.sckra.dev"})
 # The widgets and calls that show the text they are given. A literal with a
 # letter in their arguments is a text the user sees, which must be a key of
 # the table instead.
@@ -11202,11 +11203,17 @@ MUSIC_MEDIA_MATCHES = {HISTORY_ITEM_HELPERS: 1, HISTORY_ITEM: 1, EXPORT_TYPES: 1
 
 def music_schema_lines():
     """The constructors and the methods of music/pluma_own.tl, their lines alone."""
-    text = MUSIC_SCHEMA.read_text(encoding="utf-8")
-    if text.count(MUSIC_FUNCTIONS) != 1:
-        raise PatchError("music/pluma_own.tl: not constructors and then methods")
-    constructors, methods = ("".join(line + "\n" for line in part.splitlines() if line and not line.startswith("//"))
-                             for part in text.split(MUSIC_FUNCTIONS))
+    # A version of the capability has its own part: constructors, then methods.
+    parts = {"types": "", "functions": ""}
+    now = "types"
+    for line in MUSIC_SCHEMA.read_text(encoding="utf-8").splitlines():
+        if line.startswith("---"):
+            now = line.strip("-")
+            if now not in parts:
+                raise PatchError(f"music/pluma_own.tl: {line!r} is neither constructors nor methods")
+        elif line and not line.startswith("//"):
+            parts[now] += line + "\n"
+    constructors, methods = parts["types"], parts["functions"]
     if not constructors or not methods:
         raise PatchError("music/pluma_own.tl: no constructors or no methods")
     return constructors, methods
@@ -11392,9 +11399,14 @@ MUSIC_SECTION_EDITS = (
         "\tvoid playPause(\n\t\tconst AudioMsgId &audioId,\n",
         "\t// pluma: from a place that is stronger than the one remembered.\n"
         "\tvoid playFrom(\n\t\tconst AudioMsgId &audioId,\n\t\tcrl::time position,\n"
-        "\t\tstd::optional<PlaylistContext> context = {});\n")),
+        "\t\tstd::optional<PlaylistContext> context = {});\n"
+        "\t// The clip of a track plays as the track itself; what it is shown by.\n"
+        "\tbool plumaPlayClip(\n\t\tconst AudioMsgId &audioId,\n\t\tnot_null<DocumentData*> clip,\n"
+        "\t\tcrl::time position);\n"
+        "\t[[nodiscard]] Streaming::Instance *plumaClip() const;\n")),
     (MUSIC_PLAYER_H, "\tAudioMsgId _pendingContextFor;\n",
-     "\tAudioMsgId _pendingContextFor;\n\tstd::optional<crl::time> _playFrom; // pluma\n"),
+     "\tAudioMsgId _pendingContextFor;\n\tstd::optional<crl::time> _playFrom; // pluma\n"
+     "\tbool _plumaClip = false; // pluma: what starts now is the clip of a track\n"),
     (MUSIC_PLAYER, *_before('#include "storage/storage_account.h"\n', MUSIC_PLAYER_INCLUDE)),
     (MUSIC_PLAYER, *_before(
         "\tif (moveInItem(data, delta, autonext)) {\n",
@@ -11419,7 +11431,31 @@ MUSIC_SECTION_EDITS = (
         "\t_playFrom = std::max(position, crl::time(0));\n"
         "\tplay(audioId, context);\n"
         "\t_playFrom = std::nullopt;\n"
+        "}\n\n"
+        "bool Instance::plumaPlayClip(\n\t\tconst AudioMsgId &audioId,\n\t\tnot_null<DocumentData*> clip,\n"
+        "\t\tcrl::time position) {\n"
+        "\tauto shared = clip->owner().streaming().sharedDocument(\n\t\tclip,\n\t\taudioId.contextId());\n"
+        "\tif (!shared) {\n\t\treturn false;\n\t}\n"
+        "\t_plumaClip = true;\n"
+        "\t_playFrom = std::max(position, crl::time(0));\n"
+        "\tplayStreamed(audioId, std::move(shared));\n"
+        "\t_playFrom = std::nullopt;\n"
+        "\t_plumaClip = false;\n"
+        "\treturn true;\n"
+        "}\n\n"
+        "Streaming::Instance *Instance::plumaClip() const {\n"
+        "\tconst auto data = getData(AudioMsgId::Type::Song);\n"
+        "\tconst auto streamed = data ? data->streamed.get() : nullptr;\n"
+        "\treturn (streamed && streamed->plumaClip)\n\t\t? &streamed->instance\n\t\t: nullptr;\n"
         "}\n\n")),
+    (MUSIC_PLAYER, "\tQSize videoSize;\n\tbool clearing = false;\n",
+     "\tQSize videoSize;\n\tbool plumaClip = false; // pluma\n\tbool clearing = false;\n"),
+    (MUSIC_PLAYER, "\tdata->streamed->instance.lockPlayer();\n",
+     "\tdata->streamed->plumaClip = _plumaClip; // pluma\n\tdata->streamed->instance.lockPlayer();\n"),
+    (MUSIC_PLAYER, "\tresult.mode = (document && document->isVideoMessage())\n",
+     "\tconst auto now = getData(audioId.type()); // pluma\n"
+     "\tconst auto clip = now && now->streamed && now->streamed->plumaClip;\n"
+     "\tresult.mode = (clip || (document && document->isVideoMessage()))\n"),
     (MUSIC_PLAYER, "\tdata->streamed->instance.play(streamingOptions(audioId));\n",
      "\tdata->streamed->instance.play(streamingOptions(\n"
      "\t\taudioId,\n\t\t_playFrom.value_or(-1))); // pluma\n"),
@@ -11428,6 +11464,17 @@ MUSIC_SECTION_EDITS = (
      "\t\t// pluma: the queue goes on with a new document of the track.\n"
      "\t\tplayer->streamFailed(contextId);\n"
      "\t} else if (error == Streaming::Error::NotStreamable\n"),
+    # The page of a sign-in to another music service opens the app back (task 166).
+    (LOCAL_URL_HANDLERS, *_before('#include "main/main_session.h"\n', '#include "pluma_music/pluma_music_transfers.h" // pluma\n')),
+    (LOCAL_URL_HANDLERS, *_before(
+        "bool OpenMediaTimestamp(\n",
+        "// pluma: the Music section.\n"
+        "bool FinishMusicSignIn(\n\t\tWindow::SessionController *controller,\n\t\tconst Match &match,\n"
+        "\t\tconst QVariant &context) {\n"
+        "\treturn PlumaMusic::SignedInByLink(match->captured(1));\n}\n\n")),
+    (LOCAL_URL_HANDLERS, "\t\t{\n\t\t\tu\"^join/?\\\\?invite=",
+     "\t\t{ // pluma\n\t\t\tu\"^musicsignin/?\\\\?(.+)$\"_q,\n\t\t\tFinishMusicSignIn\n\t\t},\n"
+     "\t\t{\n\t\t\tu\"^join/?\\\\?invite="),
     (MUSIC_LISTEN_TRACKER, *_before('#include "main/main_session.h"\n', MUSIC_PLAYER_INCLUDE)),
     (MUSIC_LISTEN_TRACKER, "\tif (!document || !document->isSong()) {\n",
      "\tif (!document\n\t\t|| !document->isSong()\n"

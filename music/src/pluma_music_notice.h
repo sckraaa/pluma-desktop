@@ -17,8 +17,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 namespace PlumaMusic {
 
 // The strip at the bottom of the section while the chosen track is not
-// playing yet: the server prepares it, or it did not start. A track that
-// plays has the app's own bar over the chats.
+// playing yet or did not start, and where the account stopped listening while
+// nothing plays. A track that plays has the app's own bar over the chats.
 class Notice final : public Ui::RpWidget {
 public:
 	// elsewhere says that another strip of the window shows the same.
@@ -47,6 +47,7 @@ private:
 	const Fn<bool()> _elsewhere;
 	Player::State _state;
 	std::optional<Track> _track;
+	bool _resting = false;
 	Covers _covers;
 	Ui::InfiniteRadialAnimation _loading;
 	const object_ptr<Ui::IconButton> _cancel;

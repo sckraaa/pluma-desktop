@@ -3190,11 +3190,8 @@ class UpstreamTest(unittest.TestCase):
         build does not declare."""
         tree, c = self.run_patch()
         api = tree.read(patch.API_TL)
-        lines = [line for line in patch.MUSIC_SCHEMA.read_text(encoding="utf-8").splitlines()
-                 if line and not line.startswith("//")]
-        at = lines.index("---functions---")
-        constructors, methods = lines[:at], lines[at + 1:]
-        self.assertEqual((len(constructors), len(methods)), (49, 22))
+        constructors, methods = (part.splitlines() for part in patch.music_schema_lines())
+        self.assertEqual((len(constructors), len(methods)), (52, 34))
         written = api.splitlines()
         functions = written.index("---functions---")
         for line in constructors:
@@ -3218,7 +3215,7 @@ class UpstreamTest(unittest.TestCase):
         session = tree.read(patch.SESSION_PRIVATE)
         self.assertIn("\t\t\tMTP_jsonObject(PlumaMusic::WithCapability(prepareInitParams())), // pluma: the Music section\n", session)
         self.assertIn('MTP_string("pluma_cdn")', session)
-        self.assertEqual(patch.music_capability(tree.read(patch.MUSIC_CAPABILITY_H)), 1)
+        self.assertEqual(patch.music_capability(tree.read(patch.MUSIC_CAPABILITY_H)), 4)
         # tdesktop stores no messages (MUSIC_SCHEMA in ci/patch.py): none among its storage keys.
         account = tree.read(S + "/storage/storage_account.cpp")
         keys = re.findall(r"\blsk(\w+) = 0x", account[account.index("enum { // Local Storage Keys"):])
@@ -4268,16 +4265,16 @@ class MusicTest(unittest.TestCase):
         self.assertEqual(set(files), {f"{patch.SOURCES}/pluma_music/pluma_music{name}" for name in (
             ".style", "_capability.h", "_layout.h", "_order.h", "_palette.h", "_report.h",
             *(f"_{part}.{suffix}" for part in ("actions", "attach", "bar", "bubble", "chat", "cover", "downloads", "full", "glass",
-                                               "home", "ink", "line", "listening", "lyrics", "media", "notice", "page", "player",
+                                               "home", "ink", "line", "listening", "lyrics", "media", "notice", "page", "place", "player",
                                                "privacy", "queue", "rows", "section", "session", "share", "shelf", "sidebar",
-                                               "storage", "tracks", "types") for suffix in ("cpp", "h")))})
+                                               "storage", "tracks", "transfer_view", "transfers", "types") for suffix in ("cpp", "h")))})
         strings = patch.music_strings()
         self.assertEqual(strings["lng_pluma_music_title"], "Music")
         # The charts are "CIS" and "World" (owner, 2026-12-21), not a country.
         self.assertEqual((strings["lng_pluma_music_home_chart_cis"], strings["lng_pluma_music_home_chart_world"]),
                          ("Top: CIS", "Top: World"))
         patch.check_music_sources(files, strings)
-        self.assertEqual(patch.MUSIC_HOSTS_ALLOWED, frozenset())
+        self.assertEqual(patch.MUSIC_HOSTS_ALLOWED, frozenset({"oauth.sckra.dev"}))
         # The style the section includes is the one the catalog's .style generates.
         self.assertIn('#include "styles/style_pluma_music.h"\n', files[f"{patch.SOURCES}/pluma_music/pluma_music_section.cpp"])
 
@@ -4474,7 +4471,7 @@ class MusicSchemaTest(unittest.TestCase):
         # line whose id is another), and every line is under the capability "music".
         constructors, methods = patch.music_schema_lines()
         lines = constructors.splitlines() + methods.splitlines()
-        self.assertEqual((len(constructors.splitlines()), len(methods.splitlines())), (49, 22))
+        self.assertEqual((len(constructors.splitlines()), len(methods.splitlines())), (52, 34))
         for line in lines:
             with self.subTest(line=line.partition(" ")[0]):
                 m = self.LINE.fullmatch(line)
@@ -4484,21 +4481,21 @@ class MusicSchemaTest(unittest.TestCase):
                 self.assertEqual(m.group(2), f"{binascii.crc32(clean.encode()):08x}")
         names = [line.partition("#")[0] for line in lines]
         ids = [line.partition("#")[2][:8] for line in lines]
-        self.assertEqual((len(set(names)), len(set(ids))), (71, 71))
+        self.assertEqual((len(set(names)), len(set(ids))), (86, 86))
         text = patch.MUSIC_SCHEMA.read_text(encoding="utf-8")
-        self.assertEqual(re.findall(r"(?m)^// capability: (.+)$", text), ["music 1"])
+        self.assertEqual(re.findall(r"(?m)^// capability: (.+)$", text), ["music 1", "music 2", "music 3", "music 4"])
         self.assertLess(text.index("// capability: music 1"), text.index(lines[0]))
 
     def test_capability_is_gated(self):
         # The build declares the section; 0 is a build that declares nothing.
         source = patch.music_sources()[patch.MUSIC_CAPABILITY_H]
-        self.assertEqual(patch.music_capability(source), 1)
+        self.assertEqual(patch.music_capability(source), 4)
         self.assertIn("\tif constexpr (kCapability > 0) {\n\t\tauto list = params.v;\n", source)
         self.assertIn("\t} else {\n\t\treturn params;\n\t}\n", source)
-        none = source.replace("kCapability = 1;", "kCapability = 0;")
+        none = source.replace("kCapability = 4;", "kCapability = 0;")
         self.assertEqual(patch.music_capability(none), 0)
-        with self.assertRaisesRegex(patch.PatchError, "kCapability 2, music/pluma_own.tl has"):
-            patch.music_capability(source.replace("kCapability = 1;", "kCapability = 2;"))
+        with self.assertRaisesRegex(patch.PatchError, "kCapability 5, music/pluma_own.tl has"):
+            patch.music_capability(source.replace("kCapability = 4;", "kCapability = 5;"))
         with self.assertRaisesRegex(patch.PatchError, "0 definitions"):
             patch.music_capability("")
 
