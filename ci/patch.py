@@ -2778,7 +2778,7 @@ def check_upstream(tree, c):
                 + speech_language_edited()
                 + call_parameters_edited() + service_account_edited() + group_calls_e2e_edited()
                 + call_colors_edited() + cdn_https_edited() + edges_edited() + paths_edited()
-                + maplibre_picker_edited() + ui_polish_edited() + mention_all_edited() + music_edited()
+                + maplibre_picker_edited() + ui_polish_edited() + mention_all_edited() + (ROUND_VIDEO_RECORDER,) + music_edited()
                 + music_schema_edited() + music_section_edited()):
         tree.lf_only(rel)
 
@@ -2980,6 +2980,7 @@ def patch(tree, c):
     ui_polish(tree)
     mention_all(tree)
     error_texts(tree)
+    round_video_length(tree)
     music(tree)
     music_schema(tree)
     music_section(tree)
@@ -3140,6 +3141,7 @@ def verify(tree, c):
     verify_ui_polish(tree)
     verify_mention_all(tree)
     verify_error_texts(tree)
+    verify_round_video_length(tree)
     verify_music(tree)
     verify_music_schema(tree)
     verify_music_section(tree)
@@ -10985,6 +10987,81 @@ def code_user_texts(text):
             if any(ch.isalpha() for ch in literal):
                 found.append(f'{m.group(0)}"{literal}"')
     return found
+
+
+# --- round videos longer than a minute ------------------------------------------
+# Owner, 2026-12-26 (task 169): a round video is not cut at 60 seconds. It is
+# recorded up to the length of a voice message (history_view_voice_record_bar.cpp,
+# kAudioVoiceMaxLength, 100 minutes); the ring fills once a minute. The strip of
+# little frames shown over the recording keeps the size upstream gives it for a
+# minute: when it is full, every other frame goes, and the next ones are taken
+# half as often.
+ROUND_VIDEO_RECORDER = SOURCES + "/ui/controls/round_video_recorder.cpp"
+ROUND_VIDEO_LENGTH_EDITS = (
+    (ROUND_VIDEO_RECORDER,
+     "constexpr auto kMaxDuration = 60 * crl::time(1000);\n",
+     "// pluma: no limit of a minute, only the voice messages'; the ring and the\n"
+     "// minithumbs are of a minute.\n"
+     "constexpr auto kMaxDuration = 100 * 60 * crl::time(1000);\n"
+     "constexpr auto kRingDuration = 60 * crl::time(1000);\n"),
+    (ROUND_VIDEO_RECORDER,
+     "\tcrl::time _minithumbNextTimestamp = 0;\n",
+     "\tcrl::time _minithumbNextTimestamp = 0;\n"
+     "\tcrl::time _minithumbStep = crl::time(1000) / kMinithumbsPerSecond;\n"),
+    (ROUND_VIDEO_RECORDER,
+     "\t_minithumbNextTimestamp = 0;\n\t_finished = false;\n",
+     "\t_minithumbNextTimestamp = 0;\n"
+     "\tif (_minithumbsCount > 0) {\n"
+     "\t\t_minithumbStep = std::max(\n"
+     "\t\t\t_minithumbStep,\n"
+     "\t\t\t_previous.duration / _minithumbsCount);\n"
+     "\t}\n"
+     "\t_finished = false;\n"),
+    (ROUND_VIDEO_RECORDER,
+     "\t_minithumbNextTimestamp += crl::time(1000) / kMinithumbsPerSecond;\n",
+     "\tconst auto capacity = kMinithumbsInRow\n"
+     "\t\t* (_minithumbs.height() / _minithumbSize);\n"
+     "\tif (_minithumbsCount >= capacity) {\n"
+     "\t\tconst auto tile = [&](int index) {\n"
+     "\t\t\treturn QRect(\n"
+     "\t\t\t\t(index % kMinithumbsInRow) * _minithumbSize,\n"
+     "\t\t\t\t(index / kMinithumbsInRow) * _minithumbSize,\n"
+     "\t\t\t\t_minithumbSize,\n"
+     "\t\t\t\t_minithumbSize);\n"
+     "\t\t};\n"
+     "\t\tconst auto half = _minithumbsCount / 2;\n"
+     "\t\tauto p = QPainter(&_minithumbs);\n"
+     "\t\tp.setCompositionMode(QPainter::CompositionMode_Source);\n"
+     "\t\tfor (auto i = 1; i < half; ++i) {\n"
+     "\t\t\tp.drawImage(tile(i), _minithumbs.copy(tile(i * 2)));\n"
+     "\t\t}\n"
+     "\t\t_minithumbsCount = half;\n"
+     "\t\t_minithumbStep *= 2;\n"
+     "\t}\n"
+     "\t_minithumbNextTimestamp += _minithumbStep;\n"),
+    (ROUND_VIDEO_RECORDER,
+     "\tconst auto seconds = (kMaxDuration + 999) / 1000;\n",
+     "\tconst auto seconds = (kRingDuration + 999) / 1000;\n"),
+    (ROUND_VIDEO_RECORDER,
+     "\t\tconst auto progress = (update.samples * crl::time(1000))\n"
+     "\t\t\t/ float64(kAudioFrequency * kMaxDuration);\n",
+     "\t\tconst auto recorded = (update.samples * crl::time(1000))\n"
+     "\t\t\t/ kAudioFrequency;\n"
+     "\t\tconst auto progress = (recorded % kRingDuration)\n"
+     "\t\t\t/ float64(kRingDuration);\n"),
+)
+
+
+def round_video_length(tree):
+    for rel, old, new in ROUND_VIDEO_LENGTH_EDITS:
+        tree.replace(rel, old, new)
+
+
+def verify_round_video_length(tree):
+    for rel, old, new in ROUND_VIDEO_LENGTH_EDITS:
+        text = tree.read(rel)
+        if text.count(new) != 1 or old in text.replace(new, ""):
+            raise PatchError(f"{rel}: a round video still ends at a minute")
 
 
 def music_sources():
