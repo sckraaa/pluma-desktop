@@ -2778,7 +2778,7 @@ def check_upstream(tree, c):
                 + speech_language_edited()
                 + call_parameters_edited() + service_account_edited() + group_calls_e2e_edited()
                 + call_colors_edited() + cdn_https_edited() + edges_edited() + paths_edited()
-                + maplibre_picker_edited() + ui_polish_edited() + mention_all_edited() + (ROUND_VIDEO_RECORDER,) + music_edited()
+                + maplibre_picker_edited() + ui_polish_edited() + mention_all_edited() + (ROUND_VIDEO_RECORDER, ROUND_VIDEO_RECORDER_H) + music_edited()
                 + music_schema_edited() + music_section_edited()):
         tree.lf_only(rel)
 
@@ -10992,18 +10992,25 @@ def code_user_texts(text):
 # --- round videos longer than a minute ------------------------------------------
 # Owner, 2026-12-26 (task 169): a round video is not cut at 60 seconds. It is
 # recorded up to the length of a voice message (history_view_voice_record_bar.cpp,
-# kAudioVoiceMaxLength, 100 minutes); the ring fills once a minute. The strip of
+# kAudioVoiceMaxLength, 100 minutes).
+# Owner, 2026-12-27 (task 170): the ring that counted the minute is a living
+# contour: two soft waves around the circle grow with the voice, a thin ring
+# stays; on a pause the waves lie down. One formula in the five clients, in
+# units of 1/166 of the circle's radius. The loudness is counted here: the
+# recorder's own level takes the samples as unsigned, so any sound is loudest.
+# The strip of
 # little frames shown over the recording keeps the size upstream gives it for a
 # minute: when it is full, every other frame goes, and the next ones are taken
 # half as often.
 ROUND_VIDEO_RECORDER = SOURCES + "/ui/controls/round_video_recorder.cpp"
+ROUND_VIDEO_RECORDER_H = SOURCES + "/ui/controls/round_video_recorder.h"
 ROUND_VIDEO_LENGTH_EDITS = (
     (ROUND_VIDEO_RECORDER,
      "constexpr auto kMaxDuration = 60 * crl::time(1000);\n",
-     "// pluma: no limit of a minute, only the voice messages'; the ring and the\n"
+     "// pluma: no limit of a minute, only the voice messages'; the\n"
      "// minithumbs are of a minute.\n"
      "constexpr auto kMaxDuration = 100 * 60 * crl::time(1000);\n"
-     "constexpr auto kRingDuration = 60 * crl::time(1000);\n"),
+     "constexpr auto kThumbsDuration = 60 * crl::time(1000);\n"),
     (ROUND_VIDEO_RECORDER,
      "\tcrl::time _minithumbNextTimestamp = 0;\n",
      "\tcrl::time _minithumbNextTimestamp = 0;\n"
@@ -11041,14 +11048,159 @@ ROUND_VIDEO_LENGTH_EDITS = (
      "\t_minithumbNextTimestamp += _minithumbStep;\n"),
     (ROUND_VIDEO_RECORDER,
      "\tconst auto seconds = (kMaxDuration + 999) / 1000;\n",
-     "\tconst auto seconds = (kRingDuration + 999) / 1000;\n"),
+     "\tconst auto seconds = (kThumbsDuration + 999) / 1000;\n"),
     (ROUND_VIDEO_RECORDER,
      "\t\tconst auto progress = (update.samples * crl::time(1000))\n"
-     "\t\t\t/ float64(kAudioFrequency * kMaxDuration);\n",
-     "\t\tconst auto recorded = (update.samples * crl::time(1000))\n"
-     "\t\t\t/ kAudioFrequency;\n"
-     "\t\tconst auto progress = (recorded % kRingDuration)\n"
-     "\t\t\t/ float64(kRingDuration);\n"),
+     "\t\t\t/ float64(kAudioFrequency * kMaxDuration);\n"
+     "\t\tprogressTo(progress);\n",
+     "\t\tif (update.samples > 0) {\n"
+     "\t\t\tprogressTo(1.);\n"
+     "\t\t\tif (!_contourAnimation.animating()) {\n"
+     "\t\t\t\t_contourLast = 0;\n"
+     "\t\t\t\t_contourAnimation.start();\n"
+     "\t\t\t}\n"
+     "\t\t}\n"),
+    (ROUND_VIDEO_RECORDER,
+     "Fn<void(Media::Capture::Chunk)> RoundVideoRecorder::audioChunkProcessor() {\n"
+     "\treturn [weak = _private.weak()](Media::Capture::Chunk chunk) {\n",
+     "Fn<void(Media::Capture::Chunk)> RoundVideoRecorder::audioChunkProcessor() {\n"
+     "\treturn [weak = _private.weak(), voice = _voice](\n"
+     "\t\t\tMedia::Capture::Chunk chunk) {\n"
+     "\t\tvoice->store(VoiceLevel(chunk));\n"),
+    (ROUND_VIDEO_RECORDER,
+     "[[nodiscard]] QImage CircularTextImage(\n",
+     "// pluma: 0 at -45 dB and below, 1 at -12 dB and above.\n"
+     "[[nodiscard]] float64 VoiceLevel(const Media::Capture::Chunk &chunk) {\n"
+     "\tconst auto count = int(chunk.samples.size() / sizeof(int16));\n"
+     "\tif (!count) {\n"
+     "\t\treturn 0.;\n"
+     "\t}\n"
+     "\tconst auto data = reinterpret_cast<const int16*>(\n"
+     "\t\tchunk.samples.constData());\n"
+     "\tauto sum = 0.;\n"
+     "\tfor (auto i = 0; i != count; ++i) {\n"
+     "\t\tconst auto value = data[i] / 32768.;\n"
+     "\t\tsum += value * value;\n"
+     "\t}\n"
+     "\tconst auto decibels = 10. * std::log10(std::max(1e-10, sum / count));\n"
+     "\treturn std::clamp((decibels + 45.) / 33., 0., 1.);\n"
+     "}\n\n"
+     "// pluma: a soft wave around the circle being recorded.\n"
+     "[[nodiscard]] QPainterPath ContourWave(\n"
+     "\t\tQPointF center,\n"
+     "\t\tfloat64 radius,\n"
+     "\t\tfloat64 amplitude,\n"
+     "\t\tfloat64 phase) {\n"
+     "\tconstexpr auto kPoints = 120;\n"
+     "\tauto points = QPolygonF();\n"
+     "\tpoints.reserve(kPoints);\n"
+     "\tfor (auto i = 0; i != kPoints; ++i) {\n"
+     "\t\tconst auto angle = i * 2. * M_PI / kPoints;\n"
+     "\t\tconst auto wave = std::sin(angle * 3 + phase)\n"
+     "\t\t\t+ 0.7 * std::sin(angle * 5 - phase * 1.3)\n"
+     "\t\t\t+ 0.5 * std::sin(angle * 2 + phase * 0.7);\n"
+     "\t\tconst auto r = radius + amplitude * (1. + wave * 0.42);\n"
+     "\t\tpoints.push_back(center\n"
+     "\t\t\t+ QPointF(std::cos(angle) * r, std::sin(angle) * r));\n"
+     "\t}\n"
+     "\tauto result = QPainterPath();\n"
+     "\tresult.addPolygon(points);\n"
+     "\tresult.closeSubpath();\n"
+     "\treturn result;\n"
+     "}\n\n"
+     "[[nodiscard]] QImage CircularTextImage(\n"),
+    (ROUND_VIDEO_RECORDER,
+     "\treturn progressAnimationCallback(now);\n}) {\n",
+     "\treturn progressAnimationCallback(now);\n})\n"
+     ", _contourAnimation([=](crl::time now) {\n"
+     "\treturn contourAnimationCallback(now);\n}) {\n"),
+    (ROUND_VIDEO_RECORDER,
+     "void RoundVideoRecorder::preparePlaceholder(const QImage &placeholder) {\n",
+     "bool RoundVideoRecorder::contourAnimationCallback(crl::time now) {\n"
+     "\tconst auto dt = _contourLast\n"
+     "\t\t? std::min((now - _contourLast) / 1000., 0.05)\n"
+     "\t\t: 0.;\n"
+     "\t_contourLast = now;\n"
+     "\tconst auto level = _paused ? 0. : _voice->load();\n"
+     "\t_contourLevel += (level - _contourLevel)\n"
+     "\t\t* std::min(1., dt * (level > _contourLevel ? 14. : 5.));\n"
+     "\t_contourLive += ((_paused ? 0. : 1.) - _contourLive)\n"
+     "\t\t* std::min(1., dt * 6.);\n"
+     "\t_contourTime += dt * _contourLive;\n"
+     "\t_preview->update();\n"
+     "\tif (_paused && _contourLive < 0.01) {\n"
+     "\t\t_contourLive = 0.;\n"
+     "\t\treturn false;\n"
+     "\t}\n"
+     "\treturn true;\n"
+     "}\n\n"
+     "void RoundVideoRecorder::preparePlaceholder(const QImage &placeholder) {\n"),
+    (ROUND_VIDEO_RECORDER,
+     "\t\t\tp.drawImage(inner, _framePrepared);\n\n"
+     "\t\t\tauto hq = PainterHighQualityEnabler(p);\n"
+     "\t\t\tp.setPen(QPen(\n"
+     "\t\t\t\tQt::white,\n"
+     "\t\t\t\t_progressStroke,\n"
+     "\t\t\t\tQt::SolidLine,\n"
+     "\t\t\t\tQt::RoundCap));\n"
+     "\t\t\tp.setBrush(Qt::NoBrush);\n"
+     "\t\t\tconst auto add = _progressStroke * 3 / 2.;\n"
+     "\t\t\tconst auto full = arc::kFullLength;\n"
+     "\t\t\tconst auto length = int(base::SafeRound(\n"
+     "\t\t\t\t_progressShown.current() * full));\n"
+     "\t\t\tp.drawArc(\n"
+     "\t\t\t\tQRectF(inner).marginsAdded({ add, add, add, add }),\n"
+     "\t\t\t\t(full / 4) - length,\n"
+     "\t\t\t\tlength);\n",
+     "\t\t\tauto hq = PainterHighQualityEnabler(p);\n"
+     "\t\t\tconst auto dark = (st::windowBg->c.lightness() < 128);\n"
+     "\t\t\tconst auto unit = inner.width() / 332.;\n"
+     "\t\t\tconst auto center = QRectF(inner).center();\n"
+     "\t\t\tconst auto radius = inner.width() / 2. + unit;\n"
+     "\t\t\tif (_contourLive > 0. && !anim::Disabled()) {\n"
+     "\t\t\t\tconst auto loud = std::sqrt(_contourLevel);\n"
+     "\t\t\t\tauto wave = dark\n"
+     "\t\t\t\t\t? QColor(0x9d, 0xbb, 0x9f)\n"
+     "\t\t\t\t\t: QColor(0x5b, 0x7a, 0x5e);\n"
+     "\t\t\t\tp.setPen(Qt::NoPen);\n"
+     "\t\t\t\twave.setAlphaF(0.3);\n"
+     "\t\t\t\tp.setBrush(wave);\n"
+     "\t\t\t\tp.drawPath(ContourWave(\n"
+     "\t\t\t\t\tcenter,\n"
+     "\t\t\t\t\tradius,\n"
+     "\t\t\t\t\t(4.5 + 9. * loud) * _contourLive * unit,\n"
+     "\t\t\t\t\t_contourTime * 1.1));\n"
+     "\t\t\t\twave.setAlphaF(0.45);\n"
+     "\t\t\t\tp.setBrush(wave);\n"
+     "\t\t\t\tp.drawPath(ContourWave(\n"
+     "\t\t\t\t\tcenter,\n"
+     "\t\t\t\t\tradius,\n"
+     "\t\t\t\t\t(2.8 + 5.2 * loud) * _contourLive * unit,\n"
+     "\t\t\t\t\t2. - _contourTime * 1.5));\n"
+     "\t\t\t}\n"
+     "\t\t\tp.drawImage(inner, _framePrepared);\n\n"
+     "\t\t\tauto ring = dark\n"
+     "\t\t\t\t? QColor(0xb2, 0xce, 0xb4)\n"
+     "\t\t\t\t: QColor(0x6f, 0x8f, 0x72);\n"
+     "\t\t\tring.setAlphaF(0.45 + 0.55 * _contourLive);\n"
+     "\t\t\tp.setPen(QPen(ring, _progressStroke));\n"
+     "\t\t\tp.setBrush(Qt::NoBrush);\n"
+     "\t\t\tp.drawEllipse(center, radius, radius);\n"),
+    (ROUND_VIDEO_RECORDER_H,
+     "\tbool progressAnimationCallback(crl::time now);\n",
+     "\tbool progressAnimationCallback(crl::time now);\n"
+     "\tbool contourAnimationCallback(crl::time now); // pluma\n"),
+    (ROUND_VIDEO_RECORDER_H,
+     "\tUi::Animations::Basic _progressAnimation;\n",
+     "\tUi::Animations::Basic _progressAnimation;\n"
+     "\t// pluma: the living contour.\n"
+     "\tUi::Animations::Basic _contourAnimation;\n"
+     "\tstd::shared_ptr<std::atomic<float64>> _voice\n"
+     "\t\t= std::make_shared<std::atomic<float64>>(0.);\n"
+     "\tfloat64 _contourLevel = 0.;\n"
+     "\tfloat64 _contourLive = 0.;\n"
+     "\tfloat64 _contourTime = 0.;\n"
+     "\tcrl::time _contourLast = 0;\n"),
 )
 
 

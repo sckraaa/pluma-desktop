@@ -1,1 +1,1 @@
-A round video can now be longer than a minute: the ring around it counts the minutes. The comments of an album show all of its photos and videos, not just the first.
+A round video being recorded now has a living contour: soft waves that answer your voice.
