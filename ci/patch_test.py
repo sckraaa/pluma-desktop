@@ -2394,7 +2394,9 @@ class UpstreamTest(unittest.TestCase):
         self.assertIn('\t\t: (_proxy.type == ProxyData::Type::None && IsEdgeAddress(address))\n'
                       '\t\t? std::make_unique<EdgeSocket>(thread())\n', tree.read(patch.CONNECTION_TCP))
         self.assertIn("\tEdgePlan _edges;\n", tree.read(patch.SESSION_PRIVATE_H))
-        self.assertIn("\t\t\tconst auto edge = _data.find(u\"pluma_edge\"_q);\n", tree.read(patch.MAIN_APP_CONFIG))
+        self.assertIn("\t\t\tconst auto lan = _data.find(u\"pluma_lan\"_q);\n"
+                      "\t\t\tconst auto edge = (lan != end(_data))\n\t\t\t\t? lan\n"
+                      "\t\t\t\t: _data.find(u\"pluma_edge\"_q);\n", tree.read(patch.MAIN_APP_CONFIG))
         self.assertIn("    mtproto/details/mtproto_edge_route.cpp\n    mtproto/details/mtproto_edge_route.h\n"
                       "    mtproto/details/mtproto_edge_socket.cpp\n    mtproto/details/mtproto_edge_socket.h\n"
                       "    mtproto/details/mtproto_path_rules.h\n", tree.read(patch.CMAKE_APP))
