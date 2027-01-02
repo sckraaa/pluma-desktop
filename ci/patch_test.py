@@ -2366,8 +2366,12 @@ class UpstreamTest(unittest.TestCase):
                   'cWorkingDir() + u"tdata/pluma_edge"_q', 'address.startsWith(u"wss://"_q)',
                   "ws.toArray().size() > kMaxEdges", "ranges::contains(result.urls, url)"):
             self.assertEqual(route.count(s), 1, s)
+        # The server in the local network (task 173): without TLS, at a
+        # private address only.
+        for s in ('address.startsWith(u"ws://"_q)', "url.port() <= 0 || !IsPrivateAddress(url.host())"):
+            self.assertEqual(route.count(s), 1, s)
         socket = tree.read(patch.EDGE_SOCKET)
-        for s in ('_client->userAgent = u"Pluma"_q;', 'u"binary"_q);', "constexpr auto kSilenceTimeout = 45 * crl::time(1000);",
+        for s in ('_client->plain = (url.scheme() == u"ws"_q);', '_client->userAgent = u"Pluma"_q;', 'u"binary"_q);', "constexpr auto kSilenceTimeout = 45 * crl::time(1000);",
                   "constexpr auto kMaxMessageSize = 1024 * 1024;", "_silence.callOnce(kSilenceTimeout);"):
             self.assertIn(s, socket)
         # The client answers ping with pong itself, as the contract asks.

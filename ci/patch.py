@@ -8017,6 +8017,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include <QtCore/QSaveFile>
 #include <QtCore/QUrl>
 
+#include <array>
 #include <cmath>
 #include <mutex>
 
@@ -8066,11 +8067,35 @@ struct State {
 \treturn cWorkingDir() + u"tdata/pluma_edge"_q;
 }
 
+// The server in the network of the client (task 173), without TLS: MTProto
+// is encrypted and knows the server by its key, as at the direct address.
+[[nodiscard]] bool IsPrivateAddress(const QString &host) {
+\tconst auto parts = host.split('.');
+\tif (parts.size() != 4) {
+\t\treturn false;
+\t}
+\tauto bytes = std::array<uint, 4>();
+\tfor (auto i = 0; i != 4; ++i) {
+\t\tauto ok = false;
+\t\tbytes[i] = parts[i].toUInt(&ok);
+\t\tif (!ok || bytes[i] > 255) {
+\t\t\treturn false;
+\t\t}
+\t}
+\treturn (bytes[0] == 10)
+\t\t|| (bytes[0] == 172 && bytes[1] >= 16 && bytes[1] < 32)
+\t\t|| (bytes[0] == 192 && bytes[1] == 168);
+}
+
 [[nodiscard]] bool IsEdgeUrl(const QString &text) {
 \tif (!IsEdgeAddress(text)) {
 \t\treturn false;
 \t}
 \tconst auto url = QUrl(text, QUrl::StrictMode);
+\tif (url.scheme() == u"ws"_q
+\t\t&& (url.port() <= 0 || !IsPrivateAddress(url.host()))) {
+\t\treturn false;
+\t}
 \treturn url.isValid()
 \t\t&& !url.host().isEmpty()
 \t\t&& url.userInfo().isEmpty()
@@ -8251,7 +8276,8 @@ void EdgeApplyAppConfig(const MTPJSONValue *value) {
 }
 
 bool IsEdgeAddress(const QString &address) {
-\treturn address.startsWith(u"wss://"_q);
+\treturn address.startsWith(u"wss://"_q)
+\t\t|| address.startsWith(u"ws://"_q);
 }
 
 QJsonValue EdgeJson(const MTPJSONValue &value) {
@@ -8372,6 +8398,7 @@ void EdgeSocket::connectToHost(const QString &address, int port) {
 \tconst auto url = QUrl(address);
 \t_client = std::make_unique<Core::WebSocketClient>();
 \t_client->userAgent = u"Pluma"_q;
+\t_client->plain = (url.scheme() == u"ws"_q);
 \t_client->onConnected = [=] {
 \t\tclientConnected();
 \t};
@@ -8559,7 +8586,25 @@ EDGE_EDITS = (
      "\n"
      "\t// pluma: the User-Agent of the upgrade request, none when empty (the\n"
      "\t// edges of task 109).\n"
-     "\tQString userAgent;\n"),
+     "\tQString userAgent;\n"
+     "\n"
+     "\t// pluma: no TLS, for the server in the local network (task 173).\n"
+     "\tbool plain = false;\n"),
+    (WEBSOCKET_CLIENT,
+     "\tconnect(&_socket, &QSslSocket::readyRead, this, [=] {\n",
+     "\tconnect(&_socket, &QSslSocket::connected, this, [=] {\n"
+     "\t\tif (plain) { // pluma: task 173\n"
+     "\t\t\tonSslConnected();\n"
+     "\t\t}\n"
+     "\t});\n"
+     "\tconnect(&_socket, &QSslSocket::readyRead, this, [=] {\n"),
+    (WEBSOCKET_CLIENT,
+     "\t_socket.connectToHostEncrypted(host, quint16(port));\n",
+     "\tif (plain) { // pluma: task 173\n"
+     "\t\t_socket.connectToHost(host, quint16(port));\n"
+     "\t\treturn;\n"
+     "\t}\n"
+     "\t_socket.connectToHostEncrypted(host, quint16(port));\n"),
     (WEBSOCKET_CLIENT,
      "\tif (!_subprotocol.isEmpty()) {\n"
      "\t\trequest += u\"Sec-WebSocket-Protocol: \"_q + _subprotocol + u\"\\r\\n\"_q;\n"
@@ -8873,7 +8918,12 @@ EDGE_EDITS = (
      "\t\t\tupdateIgnoredRestrictionReasons(std::move(was));\n"
      "\n"
      "\t\t\t// pluma: the edges of the Pluma server (task 109).\n"
-     "\t\t\tconst auto edge = _data.find(u\"pluma_edge\"_q);\n"
+     "\t\t\t// For a client in the network of the server itself they come\n"
+     "\t\t\t// in pluma_lan, its local address first (task 173).\n"
+     "\t\t\tconst auto lan = _data.find(u\"pluma_lan\"_q);\n"
+     "\t\t\tconst auto edge = (lan != end(_data))\n"
+     "\t\t\t\t? lan\n"
+     "\t\t\t\t: _data.find(u\"pluma_edge\"_q);\n"
      "\t\t\tMTP::details::EdgeApplyAppConfig(\n"
      "\t\t\t\t(edge != end(_data)) ? &edge->second : nullptr);\n"
      "\n"
