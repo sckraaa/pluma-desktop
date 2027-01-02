@@ -1,1 +1,1 @@
-A round video being recorded now has a living contour: soft waves that answer your voice.
+At home, on the same network as the server, files are sent and downloaded directly, much faster.
